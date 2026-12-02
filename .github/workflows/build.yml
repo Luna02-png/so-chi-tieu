@@ -14,6 +14,10 @@ jobs:
         with: { node-version: '20' }
       - name: Kiểm tra máy chủ Apps Script trên bản sao file QUẢN LÝ CHI TIÊU
         run: node tests/test.js apps-script/Code.gs
+      - name: Kiểm tra giao diện app nối với máy chủ (biểu đồ xu hướng, lọc, chạm điểm)
+        run: |
+          npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+          node tests/ui-e2e.js apps-script/Code.gs
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4

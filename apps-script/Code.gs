@@ -79,6 +79,10 @@ function handle_(p) {
     case 'list':
       lock.waitLock(20000);
       try { base.rows = list_(String(p.month || '')); return base; } finally { lock.releaseLock(); }
+    case 'series':
+      lock.waitLock(20000);
+      try { return { ok: true, series: series_(String(p.unit || 'month'), Number(p.n) || 0, String(p.end || ''), String(p.cat || '')) }; }
+      finally { lock.releaseLock(); }
     case 'add':
     case 'update':
       lock.waitLock(20000);
@@ -246,4 +250,50 @@ function remove_(id) {
   const r = findRow_(sh, id);
   if (r) { sh.getRange(r, 1, 1, 8).clearContent(); sh.getRange(r, ID_COL).clearContent(); } // xoá nội dung, không xoá dòng (giữ nguyên bảng và phần hướng dẫn)
   return !!r;
+}
+
+/* ---------- biểu đồ xu hướng: tổng Thu / Chi theo tuần, tháng, quý, năm ---------- */
+function ymd_(t) { const d = new Date(t); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
+function utc_(s) { const m = s.split('-').map(Number); return Date.UTC(m[0], m[1] - 1, m[2]); }
+
+/** Danh sách kỳ (cũ → mới) kết thúc ở kỳ chứa ngày `end`. */
+function buckets_(unit, n, end) {
+  const t = utc_(end), d = new Date(t), y = d.getUTCFullYear(), mo = d.getUTCMonth();
+  const out = [];
+  const pad = x => ('0' + x).slice(-2);
+  for (let i = n - 1; i >= 0; i--) {
+    let a, b, label;
+    if (unit === 'week') {
+      const dow = (d.getUTCDay() + 6) % 7;                 // thứ 2 = 0
+      a = t - (dow + 7 * i) * 864e5; b = a + 6 * 864e5;
+      const da = new Date(a); label = pad(da.getUTCDate()) + '/' + pad(da.getUTCMonth() + 1);
+    } else if (unit === 'quarter') {
+      const q0 = Math.floor(mo / 3) - i, yy = y + Math.floor(q0 / 4), q = ((q0 % 4) + 4) % 4;
+      a = Date.UTC(yy, q * 3, 1); b = Date.UTC(yy, q * 3 + 3, 0); label = 'Q' + (q + 1) + '/' + String(yy).slice(2);
+    } else if (unit === 'year') {
+      a = Date.UTC(y - i, 0, 1); b = Date.UTC(y - i, 11, 31); label = String(y - i);
+    } else {
+      a = Date.UTC(y, mo - i, 1); b = Date.UTC(y, mo - i + 1, 0);
+      const da = new Date(a); label = 'T' + (da.getUTCMonth() + 1) + '/' + String(da.getUTCFullYear()).slice(2);
+    }
+    out.push({ label: label, from: ymd_(a), to: ymd_(b), thu: 0, chi: 0, count: 0 });
+  }
+  return out;
+}
+
+function series_(unit, n, end, cat) {
+  if (['week', 'month', 'quarter', 'year'].indexOf(unit) < 0) unit = 'month';
+  const def = { week: 12, month: 12, quarter: 8, year: 5 }[unit];
+  n = Math.max(2, Math.min(n || def, 60));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) end = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  const bs = buckets_(unit, n, end);
+  const from = bs[0].from, to = bs[bs.length - 1].to;
+  list_('').forEach(r => {
+    if (r.date < from || r.date > to) return;
+    if (cat && r.cat !== cat) return;
+    for (const b of bs) {
+      if (r.date >= b.from && r.date <= b.to) { b[r.type] += r.amount; b.count++; break; }
+    }
+  });
+  return bs;
 }

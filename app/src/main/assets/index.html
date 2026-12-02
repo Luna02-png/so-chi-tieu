@@ -68,6 +68,16 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .bud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .toast{position:fixed;left:12px;right:12px;bottom:16px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;display:none;gap:12px;align-items:center;justify-content:space-between;z-index:9;font-size:15px}
 .toast.on{display:flex}.toast button{background:none;border:0;color:var(--cobi);font:700 15px Roboto,sans-serif;min-height:36px;filter:invert(1) hue-rotate(180deg)}
+.seg2{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--zone);padding:4px;border-radius:12px}
+.seg2 button{min-height:40px;border:0;border-radius:9px;background:none;color:var(--ink);font:600 14px Roboto,sans-serif}
+.seg2 button[aria-pressed=true]{background:var(--cob);color:#fff}
+.trf{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin:10px 0 4px}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1.5px solid var(--line);border-radius:99px;padding:0 10px;min-height:36px;background:var(--card);color:var(--ink)}
+.lg i{width:14px;height:3px;border-radius:2px;display:inline-block}.lg[aria-pressed=false]{opacity:.45}
+.chart{position:relative;height:230px;touch-action:pan-y}.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.tip div{background:var(--zone);border-radius:10px;padding:8px 10px}.tip b{display:block;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tiph{font-weight:600;margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -126,6 +136,16 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
   </div>
   <div id="pending" class="warn" hidden></div>
   <p class="note" id="sync"></p>
+</section>
+
+<section class="band" id="trend">
+  <h2>Xu hướng thu chi</h2>
+  <div class="seg2" role="group" aria-label="Xem theo"><button data-u="week">Tuần</button><button data-u="month" aria-pressed="true">Tháng</button><button data-u="quarter">Quý</button><button data-u="year">Năm</button></div>
+  <div class="trf"><select id="trCat" aria-label="Lọc nhóm"></select><button class="lg" id="lgThu" aria-pressed="true"><i style="background:var(--grn)"></i>Thu</button><button class="lg" id="lgChi" aria-pressed="true"><i style="background:var(--red)"></i>Chi</button></div>
+  <div class="chart" id="chart"><svg id="trSvg" aria-label="Biểu đồ xu hướng thu chi"></svg></div>
+  <div class="tiph"><span id="tipLbl"></span><span class="cap" id="tipCmp"></span></div>
+  <div class="tip"><div><span class="cap">Thu</span><b id="tipThu" style="color:var(--grn)"></b></div><div><span class="cap">Chi</span><b id="tipChi" style="color:var(--red)"></b></div><div><span class="cap">Chênh lệch</span><b id="tipBal"></b></div></div>
+  <p class="note" id="trSum"></p>
 </section>
 
 <section class="band"><h2>Chi theo danh mục</h2><div id="byCat"></div></section>
@@ -279,7 +299,7 @@ async function load(){
   S.rows=r.rows||[];S.members=r.members||S.members;S.budgets=r.budgets||{};applyLists(r);
   ls.set('members',S.members);ls.set('budgets',S.budgets);cacheMonth();
   const d=new Date();$('sync').textContent='Đã đồng bộ lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+' · '+S.rows.length+' khoản trong tháng';
-  render();drawSettings();
+  render();drawSettings();trCats();loadTrend();
 }
 async function showPending(){CFG=getCfg();const n=CFG.queue||0;$('pending').hidden=!n;if(n)$('pending').innerHTML=`${n} khoản ghi lúc mất mạng đang chờ gửi. <button class="chip sm" id="retry" style="margin-left:6px">Gửi ngay</button>`}
 $('pending').onclick=async e=>{if(!e.target.closest('#retry'))return;const r=await bridge('flush','');toast(r.left?'Vẫn chưa có mạng ('+r.left+' khoản chờ)':'Đã gửi hết');showPending();load()};
@@ -368,7 +388,64 @@ $('saveSet').onclick=async()=>{
 $('changeMe').onclick=()=>{showSetup();$('sGo').click()};
 $('disc').onclick=()=>showSetup();
 
-function startApp(){$('setup').hidden=true;$('app').hidden=false;$('date').value=today();drawSettings();showPending();load()}
+
+/* ===== Xu hướng (biểu đồ đường) ===== */
+const UN={week:['tuần',12],month:['tháng',12],quarter:['quý',8],year:['năm',5]};
+const T={unit:ls.get('trUnit','month'),cat:'',data:[],sel:-1,thu:true,chi:true,req:0};
+const vi=s=>{const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+function trCats(){const c=$('trCat'),v=c.value;c.innerHTML='<option value="">Tất cả nhóm chi</option>'+S.catsOut.map(x=>`<option>${esc(x)}</option>`).join('');c.value=S.catsOut.includes(v)?v:''}
+async function loadTrend(){
+  document.querySelectorAll('.seg2 button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===T.unit));
+  const ck='tr_'+T.unit+'_'+T.cat;T.data=ls.get(ck,[]);T.sel=T.data.length-1;drawTrend();
+  const id=++T.req;const r=await call({action:'series',unit:T.unit,n:UN[T.unit][1],end:today(),cat:T.cat});
+  if(id!==T.req)return;
+  if(r.ok&&Array.isArray(r.series)){T.data=r.series;ls.set(ck,T.data);T.sel=T.data.length-1;drawTrend()}
+  else if(!T.data.length)$('trSum').textContent='Chưa tải được dữ liệu xu hướng: '+(r.error||'mất mạng');
+}
+function drawTrend(){
+  const sv=$('trSvg'),W=sv.clientWidth,H=sv.clientHeight,D=T.data;
+  if(!W||!D.length){sv.innerHTML='';showTip();return}
+  const pl=46,pr=12,pt=12,pb=26,n=D.length,iw=W-pl-pr,ih=H-pt-pb;
+  const showThu=T.thu&&!T.cat,showChi=T.chi||!!T.cat;$('lgThu').hidden=!!T.cat;
+  const vals=D.flatMap(b=>[showThu?b.thu:0,showChi?b.chi:0]);let mx=Math.max(1,...vals);
+  const step=Math.pow(10,Math.floor(Math.log10(mx)));mx=Math.ceil(mx*1.08/step)*step;
+  const X=i=>pl+(n===1?iw/2:i*iw/(n-1)),Y=v=>pt+ih-v/mx*ih;
+  let o='';
+  for(let k=0;k<=4;k++){const v=mx*k/4,y=Y(v);o+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="${k?'3 4':''}"/><text x="${pl-6}" y="${y+4}" font-size="11" text-anchor="end" fill="var(--mute)">${k?short(Math.round(v)):'0'}</text>`}
+  const every=Math.ceil(n/(W<420?5:7));
+  D.forEach((b,i)=>{if((i%every===0&&n-1-i>=every)||i===n-1)o+=`<text x="${X(i)}" y="${H-7}" font-size="11" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" fill="var(--mute)">${esc(b.label)}</text>`});
+  if(T.sel>=0)o+=`<line x1="${X(T.sel)}" x2="${X(T.sel)}" y1="${pt}" y2="${pt+ih}" stroke="var(--cobi)" stroke-width="1.5"/>`;
+  const line=(k,col)=>{const pts=D.map((b,i)=>X(i)+','+Y(b[k])).join(' ');
+    o+=`<polygon points="${X(0)},${pt+ih} ${pts} ${X(n-1)},${pt+ih}" fill="${col}" opacity=".08"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    D.forEach((b,i)=>{o+=`<circle cx="${X(i)}" cy="${Y(b[k])}" r="${i===T.sel?5:3}" fill="${i===T.sel?col:'var(--bg)'}" stroke="${col}" stroke-width="2"/>`})};
+  const cs=getComputedStyle(document.documentElement);
+  if(showThu)line('thu',cs.getPropertyValue('--grn').trim()||'#127a45');
+  if(showChi)line('chi',cs.getPropertyValue('--red').trim()||'#c8321f');
+  sv.innerHTML=o;showTip();
+}
+function showTip(){
+  const D=T.data,b=D[T.sel];
+  if(!b){$('tipLbl').textContent='Chưa có dữ liệu';$('tipCmp').textContent='';['tipThu','tipChi','tipBal'].forEach(i=>$(i).textContent='–');$('trSum').textContent='';return}
+  const nm=UN[T.unit][0];
+  $('tipLbl').textContent=(T.unit==='year'?'Năm '+b.label:T.unit==='quarter'?'Quý '+b.label.slice(1).replace('/','/20'):T.unit==='month'?'Tháng '+b.label.slice(1).replace('/','/20'):'Tuần '+vi(b.from)+' – '+vi(b.to));
+  $('tipThu').parentElement.hidden=!!T.cat;$('tipBal').parentElement.hidden=!!T.cat;
+  $('tipThu').textContent=vnd(b.thu);$('tipChi').textContent=vnd(b.chi);
+  const bal=b.thu-b.chi;$('tipBal').textContent=(bal<0?'−':'')+vnd(Math.abs(bal));$('tipBal').style.color=bal<0?'var(--red)':'';
+  const pv=D[T.sel-1];
+  $('tipCmp').textContent=pv&&pv.chi?('Chi '+(b.chi>=pv.chi?'tăng ':'giảm ')+Math.abs(Math.round((b.chi-pv.chi)/pv.chi*100))+'% so với '+nm+' trước'):'';
+  const tc=D.reduce((a,x)=>a+x.chi,0),tt=D.reduce((a,x)=>a+x.thu,0),mxb=D.reduce((a,x)=>x.chi>a.chi?x:a,D[0]);
+  $('trSum').textContent=`${D.length} ${nm} gần nhất${T.cat?' · nhóm '+T.cat:''}: ${T.cat?'':'tổng thu '+vnd(tt)+', '}tổng chi ${vnd(tc)}, chi trung bình ${vnd(tc/D.length)}/${nm}`+(mxb.chi?`, chi nhiều nhất ${mxb.label} (${vnd(mxb.chi)}).`:'.');
+}
+const pick=e=>{const sv=$('trSvg'),r=sv.getBoundingClientRect(),n=T.data.length;if(!n)return;const pl=46,pr=12,x=e.clientX-r.left;
+  T.sel=Math.max(0,Math.min(n-1,Math.round((x-pl)/((r.width-pl-pr)/Math.max(1,n-1)))));drawTrend()};
+$('chart').addEventListener('pointerdown',pick);$('chart').addEventListener('pointermove',e=>{if(e.buttons)pick(e)});
+document.querySelector('.seg2').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;T.unit=b.dataset.u;ls.set('trUnit',T.unit);loadTrend()};
+$('trCat').onchange=()=>{T.cat=$('trCat').value;loadTrend()};
+$('lgThu').onclick=()=>{T.thu=!T.thu||!T.chi;$('lgThu').setAttribute('aria-pressed',T.thu);drawTrend()};
+$('lgChi').onclick=()=>{T.chi=!T.chi||!T.thu;$('lgChi').setAttribute('aria-pressed',T.chi);drawTrend()};
+const tro=new ResizeObserver(()=>drawTrend());tro.observe($('chart'));
+
+function startApp(){$('setup').hidden=true;$('app').hidden=false;$('date').value=today();drawSettings();trCats();showPending();load()}
 if(CFG.url&&CFG.key&&CFG.name)startApp();else showSetup();
 }
 </script>

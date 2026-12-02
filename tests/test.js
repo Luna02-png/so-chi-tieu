@@ -69,4 +69,25 @@ console.log('10. lỗi đầu vào');
 ok(api({action:'add',key,row:{type:'chi',amount:0}}).ok===false,'từ chối số tiền 0');
 ok(api({action:'xyz',key}).ok===false,'từ chối lệnh lạ');
 
+console.log('11. biểu đồ xu hướng');
+api({action:'add',key,row:{id:'tQ3',type:'chi',amount:100000,cat:'Ăn uống',note:'test',who:'Mẹ',method:'Tiền mặt',date:'2026-07-15'}});
+api({action:'add',key,row:{id:'tY25',type:'chi',amount:70000,cat:'Ăn uống',note:'test',who:'Mẹ',method:'Tiền mặt',date:'2025-12-31'}});
+let sr=api({action:'series',key,unit:'month',n:12,end:'2026-12-02'}).series;
+ok(sr.length===12&&sr[11].label==='T12/26'&&sr[0].label==='T1/26','12 tháng, từ T1/26 đến T12/26');
+ok(sr[11].chi===200000+300000&&sr[11].thu===15000000,'tháng 12: chi 500k (xăng+áo), thu 15tr');
+ok(sr[8].chi===40000&&sr[6].chi===100000,'tháng 9 = 40k, tháng 7 = 100k');
+const totalChi=sr.reduce((a,b)=>a+b.chi,0);ok(totalChi===sumMonth('Chi',2026,12)+sumMonth('Chi',2026,9)+sumMonth('Chi',2026,7),'tổng chi khớp công thức kiểu DASHBOARD');
+sr=api({action:'series',key,unit:'quarter',n:8,end:'2026-12-02'}).series;
+ok(sr[7].label==='Q4/26'&&sr[7].chi===500000&&sr[6].label==='Q3/26'&&sr[6].chi===140000&&sr[3].label==='Q4/25'&&sr[3].chi===70000,'theo quý: Q4/26=500k, Q3/26=140k, Q4/25=70k');
+sr=api({action:'series',key,unit:'year',n:5,end:'2026-12-02'}).series;
+ok(sr[4].label==='2026'&&sr[4].chi===640000&&sr[3].chi===70000,'theo năm: 2026=640k, 2025=70k');
+sr=api({action:'series',key,unit:'week',n:12,end:'2026-12-02'}).series;
+ok(sr[11].from==='2026-11-30'&&sr[11].to==='2026-12-06'&&sr[11].chi===500000,'tuần (thứ 2→CN) 30/11–06/12 = 500k');
+ok(sr[10].from==='2026-11-23'&&sr[10].chi===0,'tuần trước = 0');
+sr=api({action:'series',key,unit:'month',n:12,end:'2026-12-02',cat:'Đi lại'}).series;
+ok(sr[11].chi===200000,'lọc nhóm Đi lại: tháng 12 = 200k');
+sr=api({action:'series',key,unit:'month',n:3,end:'2026-01-20'}).series;
+ok(sr.map(b=>b.label).join()==='T11/25,T12/25,T1/26'&&sr[1].chi===70000,'qua năm: T11/25, T12/25, T1/26');
+ok(api({action:'series',key,unit:'bậy'}).series.length===12,'đơn vị lạ → mặc định 12 tháng');
+
 console.log(`\nKẾT QUẢ: ${pass} đạt, ${fail} lỗi`);process.exit(fail?1:0);
