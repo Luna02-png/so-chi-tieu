@@ -14,6 +14,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import org.json.JSONArray;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -35,7 +38,27 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
+        loadPreset();
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Bản app làm riêng cho một gia đình có sẵn assets/family.json {url,key}: tự điền, không cần dán. */
+    private void loadPreset() {
+        if (!Store.get(this, "url", "").isEmpty()) return;
+        try (InputStream in = getAssets().open("family.json")) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            JSONObject o = new JSONObject(bo.toString("UTF-8"));
+            String url = o.optString("url").trim(), key = o.optString("key").trim();
+            if (url.startsWith("https://") && !key.isEmpty()) {
+                Store.put(this, "url", url);
+                Store.put(this, "key", key);
+            }
+        } catch (Exception ignored) {
+            // bản chung (không có family.json): người dùng dán thông tin cài đặt như bình thường
+        }
     }
 
     @Override

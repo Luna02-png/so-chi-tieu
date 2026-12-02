@@ -39,4 +39,12 @@ const URL_='https://script.google.com/macros/s/AKfycbwEXAMPLExyzABCDEF123456/exe
  console.log('D. dán thẳng cả tin nhắn vào ô link');
  const Q=await page({url:'',key:'',name:'',notify:false,presets:[],queue:0},'');
  await Q.fill('#sUrl',msg);await Q.waitForTimeout(100);ok(await Q.inputValue('#sUrl')===URL_&&await Q.inputValue('#sKey')===key,'ô link tự tách link và mã');
+ console.log('E. bản app có sẵn sổ gia đình (không cần dán)');
+ const F=await page({url:URL_,key,name:'',notify:false,presets:[],queue:0},'');await F.waitForTimeout(500);
+ ok(await F.isHidden('#sManual')&&await F.isVisible('#sWho'),'mở app là hiện ngay "Bạn là ai", không có ô dán/nhập');
+ await F.click('#sMembers [data-m="Con"]');await F.click('#sDone');await F.waitForTimeout(500);
+ ok((await F.textContent('#hello'))==='Chào Con','chọn tên xong vào thẳng app');
+ await F.screenshot({path:'/tmp/preset-pick.png'});fail+=F._errs.length;
+ const Fx=await page({url:'https://script.google.com/macros/s/SAI/exec',key,name:'',notify:false,presets:[],queue:0},'');await Fx.waitForTimeout(500);
+ ok(await Fx.isVisible('#sErr')&&await Fx.isVisible('#sGo'),'không kết nối được (mất mạng) → báo lỗi + hiện nút Kết nối để thử lại');fail+=Fx._errs.length;
  fail+=A._errs.length+B._errs.length;console.log(fail?'SETUP_FAIL':'SETUP_OK');await b.close();process.exit(fail?1:0)})();

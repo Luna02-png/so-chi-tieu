@@ -88,12 +88,15 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
   <header class="strip"><h1>Sổ chi tiêu gia đình</h1></header>
   <div class="band">
     <h2>Kết nối Google Sheet của gia đình</h2>
+    <p class="note" id="sAuto" hidden style="margin-top:0">Đang kết nối tới sổ chi tiêu của gia đình…</p>
+    <div id="sManual">
     <p class="note" style="margin-top:0">Người cài Google Sheet bấm <b>"Gửi cài đặt cho người nhà"</b> trong app và gửi qua Zalo. Bạn chỉ cần sao chép cả tin nhắn đó rồi bấm nút dưới đây.</p>
     <div class="actions" style="margin-top:6px"><button class="btn" id="sPaste" type="button">Dán thông tin cài đặt</button></div>
     <p class="note">Hoặc tự nhập:</p>
     <label for="sUrl">Link máy chủ</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocapitalize="off" autocorrect="off">
     <label for="sKey">Mã gia đình</label><input id="sKey" placeholder="VD: K7Q2ZP" autocapitalize="characters" autocorrect="off">
     <div class="actions"><button class="btn ghost" id="sGo">Kết nối</button></div>
+    </div>
     <div id="sErr" class="warn" hidden></div>
     <div id="sWho" hidden>
       <label>Bạn là ai trong nhà?</label>
@@ -231,7 +234,7 @@ const cats=()=>S.type==='chi'?OUT:IN;
 
 /* ===== Kết nối lần đầu ===== */
 let pickName='';
-function showSetup(){ $('app').hidden=true;$('setup').hidden=false;$('sUrl').value=CFG.url||'';$('sKey').value=CFG.key||'';$('sWho').hidden=true;$('sErr').hidden=true }
+function showSetup(auto){ $('sManual').hidden=!!auto;$('sAuto').hidden=!auto;$('app').hidden=true;$('setup').hidden=false;$('sUrl').value=CFG.url||'';$('sKey').value=CFG.key||'';$('sWho').hidden=true;$('sErr').hidden=true }
 function memberChips(box,list,cur,onPick){box.innerHTML=list.map(m=>`<button type="button" class="chip" aria-pressed="${m===cur}" data-m="${esc(m)}">${esc(m)}</button>`).join('');box.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;onPick(b.dataset.m);memberChips(box,list,b.dataset.m,onPick)}}
 /* Tách link máy chủ + mã gia đình từ một đoạn chữ bất kỳ (tin nhắn Zalo) */
 function parseSetup(t){t=String(t||'');
@@ -253,7 +256,8 @@ $('sGo').onclick=async()=>{
   $('sGo').disabled=true;$('sGo').textContent='Đang kết nối…';
   const r=await call({action:'ping',_url:url,key});
   $('sGo').disabled=false;$('sGo').textContent='Kết nối';
-  if(!r.ok){$('sErr').textContent=r.error||'Không kết nối được';$('sErr').hidden=false;return}
+  if(!r.ok){$('sErr').textContent=(r.error||'Không kết nối được')+'. Kiểm tra mạng rồi bấm Kết nối lại.';$('sErr').hidden=false;$('sManual').hidden=false;$('sAuto').hidden=true;return}
+  $('sAuto').hidden=true;
   S.members=r.members||S.members;S.budgets=r.budgets||{};ls.set('members',S.members);ls.set('budgets',S.budgets);
   setCfg({url,key});applyLists(r);CFG=getCfg();
   $('sWho').hidden=false;pickName=CFG.name&&S.members.includes(CFG.name)?CFG.name:'';$('sDone').disabled=!pickName;
@@ -469,7 +473,9 @@ $('lgChi').onclick=()=>{T.chi=!T.chi||!T.thu;$('lgChi').setAttribute('aria-press
 const tro=new ResizeObserver(()=>drawTrend());tro.observe($('chart'));
 
 function startApp(){$('setup').hidden=true;$('app').hidden=false;$('date').value=today();drawSettings();trCats();showPending();load()}
-if(CFG.url&&CFG.key&&CFG.name)startApp();else showSetup();
+if(CFG.url&&CFG.key&&CFG.name)startApp();
+else if(CFG.url&&CFG.key){showSetup(true);$('sGo').click()}   // bản app có sẵn sổ của gia đình: chỉ cần chọn tên
+else showSetup();
 }
 </script>
 </body>
