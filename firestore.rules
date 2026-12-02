@@ -1,0 +1,66 @@
+rules_version = '2';
+// Sổ chi tiêu: mỗi người đăng nhập Google; dữ liệu nằm trong "sổ" (books).
+// Chỉ thành viên của sổ mới đọc/ghi được sổ đó. Tham gia sổ nhóm bằng mã mời.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function bookPath(b) { return /databases/$(db)/documents/books/$(b); }
+    function isMember(b) { return signedIn() && exists(/databases/$(db)/documents/books/$(b)/members/$(me())); }
+    function isMemberAfter(b) { return signedIn() && existsAfter(/databases/$(db)/documents/books/$(b)/members/$(me())); }
+    function isOwner(b) { return signedIn() && get(bookPath(b)).data.ownerUid == me(); }
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+
+    // Hồ sơ riêng của mỗi người (danh sách sổ, sổ đang dùng)
+    match /users/{uid} {
+      allow read, write: if signedIn() && uid == me();
+    }
+
+    // Mã mời: ai đăng nhập cũng tra được ĐÚNG một mã (không liệt kê được danh sách mã)
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == me() && isMemberAfter(request.resource.data.bookId)
+                    && getAfter(bookPath(request.resource.data.bookId)).data.inviteCode == code;
+      allow update: if false;
+      allow delete: if signedIn() && isMember(resource.data.bookId);
+    }
+
+    match /books/{b} {
+      allow create: if signedIn() && request.resource.data.ownerUid == me()
+                    && shortStr(request.resource.data.name, 80);
+      allow read: if isMember(b);
+      allow update: if isMember(b) && request.resource.data.ownerUid == resource.data.ownerUid
+                    && shortStr(request.resource.data.name, 80);
+      allow delete: if isOwner(b);
+
+      match /members/{uid} {
+        allow read: if isMember(b);
+        // Chủ sổ tự thêm mình khi tạo sổ; người khác tham gia bằng đúng mã mời hiện tại của sổ
+        allow create: if signedIn() && uid == me() && shortStr(request.resource.data.name, 60) && (
+              (getAfter(bookPath(b)).data.ownerUid == me() && request.resource.data.role == 'owner')
+           || (request.resource.data.role == 'member' && request.resource.data.code is string
+               && get(bookPath(b)).data.inviteCode == request.resource.data.code));
+        // Tự đổi tên hiển thị của mình, không tự nâng quyền
+        allow update: if signedIn() && uid == me() && request.resource.data.role == resource.data.role
+                      && shortStr(request.resource.data.name, 60);
+        // Tự rời sổ, hoặc chủ sổ mời ra
+        allow delete: if signedIn() && (uid == me() || isOwner(b));
+      }
+
+      match /tx/{t} {
+        function validTx() {
+          let d = request.resource.data;
+          return d.amount is number && d.amount > 0 && d.amount < 1e13
+              && d.type in ['chi', 'thu']
+              && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+              && d.month == d.date[0:7]
+              && shortStr(d.cat, 60) && shortStr(d.note, 300) && shortStr(d.who, 60) && shortStr(d.method, 40);
+        }
+        allow read: if isMember(b);
+        allow create, update: if isMember(b) && validTx();
+        allow delete: if isMember(b);
+      }
+    }
+  }
+}

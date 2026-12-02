@@ -8,6 +8,30 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+import androidx.webkit.WebViewAssetLoader;
+
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.auth.GoogleAuthProvider;
+
+import java.util.concurrent.Executor;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -15,8 +39,6 @@ import android.webkit.WebViewClient;
 
 import org.json.JSONArray;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -33,32 +55,21 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setTextZoom(100);
-        web.setWebViewClient(new WebViewClient());
+        // Phục vụ giao diện qua https://appassets.androidplatform.net để Firebase (đăng nhập, lưu ngoại tuyến) chạy đúng
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                return loader.shouldInterceptRequest(req.getUrl());
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
-        loadPreset();
-        web.loadUrl("file:///android_asset/index.html");
-    }
-
-    /** Bản app làm riêng cho một gia đình có sẵn assets/family.json {url,key}: tự điền, không cần dán. */
-    private void loadPreset() {
-        if (!Store.get(this, "url", "").isEmpty()) return;
-        try (InputStream in = getAssets().open("family.json")) {
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096];
-            int n;
-            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            JSONObject o = new JSONObject(bo.toString("UTF-8"));
-            String url = o.optString("url").trim(), key = o.optString("key").trim();
-            if (url.startsWith("https://") && !key.isEmpty()) {
-                Store.put(this, "url", url);
-                Store.put(this, "key", key);
-            }
-        } catch (Exception ignored) {
-            // bản chung (không có family.json): người dùng dán thông tin cài đặt như bình thường
-        }
+        Fb.app(this);
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
 
     @Override
@@ -106,6 +117,8 @@ public class MainActivity extends Activity {
                 if (o.has("key")) Store.put(MainActivity.this, "key", o.optString("key").trim());
                 if (o.has("name")) Store.put(MainActivity.this, "name", o.optString("name").trim());
                 if (o.has("method")) Store.put(MainActivity.this, "method", o.optString("method").trim());
+                if (o.has("bookId")) Store.put(MainActivity.this, "bookId", o.optString("bookId").trim());
+                if (o.has("bookName")) Store.put(MainActivity.this, "bookName", o.optString("bookName").trim());
                 if (o.optJSONArray("catsOut") != null) Store.put(MainActivity.this, "catsOut", o.optJSONArray("catsOut").toString());
                 if (o.optJSONArray("catsIn") != null) Store.put(MainActivity.this, "catsIn", o.optJSONArray("catsIn").toString());
                 if (o.has("presets")) {
@@ -129,6 +142,61 @@ public class MainActivity extends Activity {
                 } else {
                     QuickNotify.cancel(getApplicationContext());
                 }
+            });
+        }
+
+        /** Đăng nhập Google (Credential Manager) → trả idToken cho phần giao diện; đồng thời đăng nhập Firebase phía Android. */
+        @JavascriptInterface
+        public void googleSignIn(String ignored, String cb) {
+            runOnUiThread(() -> {
+                Executor main = r -> new Handler(Looper.getMainLooper()).post(r);
+                GetSignInWithGoogleOption opt = new GetSignInWithGoogleOption.Builder(Fb.WEB_CLIENT_ID).build();
+                GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
+                CredentialManager.create(MainActivity.this).getCredentialAsync(MainActivity.this, req, new CancellationSignal(), main,
+                        new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                            @Override
+                            public void onResult(GetCredentialResponse res) {
+                                try {
+                                    Credential c = res.getCredential();
+                                    if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                        GoogleIdTokenCredential g = GoogleIdTokenCredential.createFrom(c.getData());
+                                        String idToken = g.getIdToken();
+                                        Fb.auth(MainActivity.this).signInWithCredential(GoogleAuthProvider.getCredential(idToken, null));
+                                        JSONObject o = new JSONObject();
+                                        o.put("ok", true);
+                                        o.put("idToken", idToken);
+                                        reply(cb, o.toString());
+                                    } else {
+                                        reply(cb, err(new Exception("Không nhận được tài khoản Google")));
+                                    }
+                                } catch (Exception e) {
+                                    reply(cb, err(e));
+                                }
+                            }
+
+                            @Override
+                            public void onError(GetCredentialException e) {
+                                String m = e instanceof GetCredentialCancellationException ? "Bạn đã huỷ đăng nhập"
+                                        : e instanceof NoCredentialException ? "Máy chưa có tài khoản Google. Vào Cài đặt điện thoại → Tài khoản để thêm, rồi thử lại."
+                                        : "Chưa đăng nhập được: " + e.getMessage();
+                                reply(cb, err(new Exception(m)));
+                            }
+                        });
+            });
+        }
+
+        @JavascriptInterface
+        public void signOut(String ignored, String cb) {
+            runOnUiThread(() -> {
+                Fb.auth(MainActivity.this).signOut();
+                Executor main = r -> new Handler(Looper.getMainLooper()).post(r);
+                CredentialManager.create(MainActivity.this).clearCredentialStateAsync(new ClearCredentialStateRequest(), new CancellationSignal(), main,
+                        new CredentialManagerCallback<Void, ClearCredentialException>() {
+                            @Override public void onResult(Void v) { reply(cb, "{\"ok\":true}"); }
+                            @Override public void onError(ClearCredentialException e) { reply(cb, "{\"ok\":true}"); }
+                        });
+                Store.put(MainActivity.this, "bookId", "");
+                QuickNotify.cancel(getApplicationContext());
             });
         }
 

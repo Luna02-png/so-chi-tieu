@@ -90,6 +90,15 @@ function handle_(p) {
     case 'update':
       lock.waitLock(20000);
       try { return { ok: true, row: upsert_(p.row || {}) }; } finally { lock.releaseLock(); }
+    case 'bulk': {                       // app đẩy cả sổ lên Sheet (theo từng đợt)
+      lock.waitLock(30000);
+      try {
+        const rows = Array.isArray(p.rows) ? p.rows.slice(0, 500) : [];
+        let n = 0;
+        rows.forEach(r => { try { upsert_(r); n++; } catch (e) { } });
+        return { ok: true, count: n };
+      } finally { lock.releaseLock(); }
+    }
     case 'delete':
       lock.waitLock(20000);
       try { return { ok: true, deleted: remove_(String(p.id || '')) }; } finally { lock.releaseLock(); }

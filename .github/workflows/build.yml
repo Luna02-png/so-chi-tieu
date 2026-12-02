@@ -12,15 +12,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
-      - name: Kiểm tra máy chủ Apps Script trên bản sao file QUẢN LÝ CHI TIÊU
-        run: node tests/test.js apps-script/Code.gs
-      - name: Kiểm tra giao diện app nối với máy chủ (biểu đồ xu hướng, lọc, chạm điểm)
-        run: |
-          npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
-          node tests/ui-e2e.js apps-script/Code.gs
-          node tests/setup-e2e.js apps-script/Code.gs
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
+      - run: npm ci
+      - name: Kiểm tra máy chủ Apps Script (Google Sheet)
+        run: node tests/test.js apps-script/Code.gs
+      - name: Đóng gói phần giao diện + Firebase
+        run: npm run build:web
+      - name: Kiểm tra luật bảo mật Firestore (trình giả lập)
+        run: npm run test:rules
+      - name: Kiểm tra trọn app với 3 người dùng (trình giả lập Firebase + Sheet giả lập)
+        run: |
+          npx playwright install --with-deps chromium
+          SHOTS=$PWD/smoke/e2e npm run test:e2e
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - name: Kiểm tra bộ đọc số tiền (unit test)
@@ -42,13 +46,13 @@ jobs:
           script: bash tests/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: SoChiTieu-apk, path: "SoChiTieu.apk\nsmoke/*" }
+        with: { name: SoChiTieu-apk, path: "SoChiTieu.apk\nsmoke/**" }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.${{ github.run_number }}
-          name: Sổ chi tiêu v1.${{ github.run_number }}
+          tag_name: v2.${{ github.run_number }}
+          name: Sổ chi tiêu v2.${{ github.run_number }}
           files: SoChiTieu.apk
-      - name: Lưu APK + ảnh chạy thử vào nhánh apk
+      - name: Lưu APK + kết quả kiểm tra vào nhánh apk
         if: always()
         run: |
           mkdir -p /tmp/apk && cp SoChiTieu.apk /tmp/apk/ 2>/dev/null || true

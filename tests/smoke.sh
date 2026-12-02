@@ -18,18 +18,12 @@ adb shell dumpsys activity activities | grep -q "$PKG" && echo "APP_DANG_CHAY" |
 adb logcat -d > smoke/logcat.txt
 if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $PKG" smoke/logcat.txt; then echo "CRASH" | tee -a smoke/result.txt; exit 1; fi
 adb shell pidof $PKG || { echo "APP_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; }
-# --- Bản có sẵn sổ gia đình: gắn sổ giả vào APK, ký lại bằng release.jks, cài ĐÈ (kiểm tra chữ ký khớp) ---
-curl -sL -o /tmp/uas.jar https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar
-python3 tests/inject.py SoChiTieu.apk /tmp/fam.apk "https://script.google.com/macros/s/TESTKHONGTONTAI/exec" "TEST01"
-java -jar /tmp/uas.jar -a /tmp/fam.apk --ks app/release.jks --ksAlias sochitieu --ksPass sochitieu --ksKeyPass sochitieu --allowResign --overwrite
-adb install -r /tmp/fam.apk || { echo "CAI_DE_LOI" | tee -a smoke/result.txt; exit 1; }
+# --- Bấm "Đăng nhập bằng Google": máy ảo không có tài khoản Google → app phải báo lỗi dễ hiểu, không được crash ---
 adb logcat -c
-adb shell am force-stop $PKG
-adb shell am start -W -n $PKG/vn.sochitieu.MainActivity
-sleep 12
-adb exec-out screencap -p > smoke/03-ban-co-san-so.png
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml smoke/ui.xml >/dev/null 2>&1
+for y in 250 280 310; do adb shell input tap 160 $y; sleep 2; done
+sleep 6
+adb exec-out screencap -p > smoke/03-bam-dang-nhap.png
 adb logcat -d > smoke/logcat2.txt
-if grep -E "FATAL EXCEPTION" smoke/logcat2.txt; then echo "CRASH_BAN_CO_SAN" | tee -a smoke/result.txt; exit 1; fi
-if grep -q "TESTKHONGTONTAI\|Link chưa đúng\|Kết nối lại\|Không có mạng" smoke/ui.xml; then echo "PRESET_OK" | tee -a smoke/result.txt; else echo "PRESET_KHONG_THAY (xem ảnh 03)" | tee -a smoke/result.txt; fi
+if grep -E "FATAL EXCEPTION" smoke/logcat2.txt; then echo "CRASH_KHI_DANG_NHAP" | tee -a smoke/result.txt; exit 1; fi
+adb shell pidof $PKG >/dev/null && echo "DANG_NHAP_KHONG_CRASH" | tee -a smoke/result.txt
 echo "SMOKE_OK" | tee -a smoke/result.txt

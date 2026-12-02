@@ -1,0 +1,265 @@
+// Lớp dữ liệu của app: Firebase (đăng nhập Google + Firestore). Đóng gói thành assets/fb.js bằng esbuild.
+// Giao diện (index.html) gọi qua window.DB. Thiết kế để chạy được cả trên điện thoại (WebView) lẫn trong test (emulator).
+import { initializeApp } from 'firebase/app';
+import {
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence,
+  GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut, connectAuthEmulator, updateProfile
+} from 'firebase/auth';
+import {
+  initializeFirestore, persistentLocalCache, persistentSingleTabManager, memoryLocalCache, connectFirestoreEmulator,
+  doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, where,
+  arrayUnion, arrayRemove, serverTimestamp
+} from 'firebase/firestore';
+
+export const CONFIG = {
+  apiKey: 'AIzaSyAfPfpBgCIMwTG3Envbi6YoYxeZYc7CuAg',
+  authDomain: 'so-chi-tieu-eb0c0.firebaseapp.com',
+  projectId: 'so-chi-tieu-eb0c0',
+  storageBucket: 'so-chi-tieu-eb0c0.firebasestorage.app',
+  messagingSenderId: '358561627164',
+  appId: '1:358561627164:web:0ecf526755dfb51cbff3d9'
+};
+export const DEFAULTS = {
+  catsOut: ['Ăn uống', 'Nhà ở', 'Điện nước', 'Đi lại', 'Mua sắm', 'Giải trí', 'Sức khỏe', 'Gia đình', 'Du lịch', 'Hóa đơn', 'Đầu tư', 'Khác'],
+  catsIn: ['Lương', 'Thưởng', 'Trading', 'Kinh doanh', 'Đầu tư', 'Khác'],
+  methods: ['Tiền mặt', 'Ngân hàng', 'Thẻ tín dụng', 'Ví điện tử', 'Khác']
+};
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bỏ 0/O, 1/I cho dễ đọc
+
+let app, auth, fs;
+let me = null;               // { uid, name, email }
+
+export function init(opts = {}) {
+  if (app) return;
+  app = initializeApp(opts.config || CONFIG, opts.name || '[DEFAULT]');
+  let persistence = [indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence];
+  if (opts.memory) persistence = inMemoryPersistence;
+  auth = initializeAuth(app, { persistence });
+  let cache;
+  try { cache = opts.memory ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentSingleTabManager() }); }
+  catch (e) { cache = memoryLocalCache(); }
+  fs = initializeFirestore(app, { localCache: cache, experimentalAutoDetectLongPolling: true });
+  if (opts.emulator) {
+    connectAuthEmulator(auth, 'http://' + opts.emulator.auth, { disableWarnings: true });
+    const [h, p] = opts.emulator.firestore.split(':');
+    connectFirestoreEmulator(fs, h, Number(p));
+  }
+}
+
+/* ---------------- Đăng nhập ---------------- */
+export function onAuth(cb) {
+  return onAuthStateChanged(auth, u => {
+    me = u ? { uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || 'Tôi', email: u.email || '' } : null;
+    cb(me);
+  });
+}
+export async function signInWithGoogleIdToken(idToken) {
+  const cred = GoogleAuthProvider.credential(idToken);
+  const r = await signInWithCredential(auth, cred);
+  return { uid: r.user.uid, name: r.user.displayName, email: r.user.email };
+}
+export async function setMyName(name) { if (auth.currentUser) await updateProfile(auth.currentUser, { displayName: name }); }
+export async function logout() { await signOut(auth); me = null; }
+export const currentUser = () => me;
+
+/* ---------------- Hồ sơ & sổ ---------------- */
+const userRef = () => doc(fs, 'users', me.uid);
+const bookRef = b => doc(fs, 'books', b);
+const memberRef = (b, uid) => doc(fs, 'books', b, 'members', uid);
+const txCol = b => collection(fs, 'books', b, 'tx');
+
+function newCode(n = 8) {
+  const a = new Uint32Array(n);
+  globalThis.crypto.getRandomValues(a);
+  return Array.from(a, x => CODE_CHARS[x % CODE_CHARS.length]).join('');
+}
+export function newId() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/** Lần đầu đăng nhập: tạo hồ sơ + sổ cá nhân. Trả về hồ sơ { bookIds, activeBookId }. */
+export async function ensureProfile() {
+  const s = await getDoc(userRef());
+  let p = s.exists() ? s.data() : null;
+  if (!p) {
+    await setDoc(userRef(), { name: me.name, email: me.email, bookIds: [], activeBookId: '', createdAt: serverTimestamp() });
+    p = { bookIds: [], activeBookId: '' };
+  }
+  if (!p.bookIds || !p.bookIds.length) {
+    const id = await createBook('Sổ của ' + me.name, 'personal');
+    p = { ...p, bookIds: [id], activeBookId: id };
+  }
+  if (!p.activeBookId || !p.bookIds.includes(p.activeBookId)) {
+    p.activeBookId = p.bookIds[0];
+    await updateDoc(userRef(), { activeBookId: p.activeBookId });
+  }
+  return p;
+}
+
+/** Tạo sổ mới (cá nhân hoặc nhóm). Người tạo là chủ sổ. */
+export async function createBook(name, type = 'group', extra = {}) {
+  const id = 'b' + newId().slice(1);
+  const code = newCode();
+  const batch = writeBatch(fs);
+  batch.set(bookRef(id), {
+    name: String(name).slice(0, 80), type, ownerUid: me.uid, inviteCode: code,
+    catsOut: DEFAULTS.catsOut, catsIn: DEFAULTS.catsIn, methods: DEFAULTS.methods,
+    budgets: {}, extraPeople: [], sheet: null, createdAt: serverTimestamp(), ...extra
+  });
+  batch.set(memberRef(id, me.uid), { name: me.name.slice(0, 60), role: 'owner', email: me.email, joinedAt: serverTimestamp() });
+  batch.set(doc(fs, 'invites', code), { bookId: id, bookName: String(name).slice(0, 80), createdBy: me.uid });
+  batch.set(userRef(), { bookIds: arrayUnion(id), activeBookId: id }, { merge: true });
+  await batch.commit();
+  return id;
+}
+
+export async function setActiveBook(id) { await setDoc(userRef(), { activeBookId: id }, { merge: true }); }
+
+/** Danh sách sổ của tôi (bỏ qua sổ đã bị xoá hoặc đã bị mời ra). */
+export async function myBooks() {
+  const p = (await getDoc(userRef())).data() || {};
+  const out = [];
+  for (const id of p.bookIds || []) {
+    try {
+      const s = await getDoc(bookRef(id));
+      if (s.exists()) out.push({ id, ...s.data() });
+    } catch (e) { /* không còn quyền: không phải thành viên nữa */ }
+  }
+  return { books: out, activeBookId: p.activeBookId || '' };
+}
+
+/** Tham gia sổ nhóm bằng mã mời. */
+export async function joinByCode(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 6) throw new Error('Mã mời chưa đúng');
+  const inv = await getDoc(doc(fs, 'invites', code));
+  if (!inv.exists()) throw new Error('Không tìm thấy mã mời này (có thể đã đổi mã)');
+  const { bookId, bookName } = inv.data();
+  const mine = await getDoc(memberRef(bookId, me.uid)).catch(() => null);
+  if (!(mine && mine.exists())) {
+    await setDoc(memberRef(bookId, me.uid), { name: me.name.slice(0, 60), role: 'member', code, email: me.email, joinedAt: serverTimestamp() });
+  }
+  await setDoc(userRef(), { bookIds: arrayUnion(bookId), activeBookId: bookId }, { merge: true });
+  return { bookId, bookName };
+}
+
+/** Đổi mã mời (mã cũ hết hiệu lực). */
+export async function renewInvite(bookId) {
+  const b = (await getDoc(bookRef(bookId))).data();
+  const code = newCode();
+  const batch = writeBatch(fs);
+  batch.update(bookRef(bookId), { inviteCode: code });
+  batch.set(doc(fs, 'invites', code), { bookId, bookName: b.name, createdBy: me.uid });
+  if (b.inviteCode) batch.delete(doc(fs, 'invites', b.inviteCode));
+  await batch.commit();
+  return code;
+}
+
+export async function members(bookId) {
+  const s = await getDocs(collection(fs, 'books', bookId, 'members'));
+  return s.docs.map(d => ({ uid: d.id, ...d.data() }));
+}
+export async function removeMember(bookId, uid) { await deleteDoc(memberRef(bookId, uid)); }
+export async function leaveBook(bookId) {
+  await deleteDoc(memberRef(bookId, me.uid));
+  const p = (await getDoc(userRef())).data() || {};
+  const rest = (p.bookIds || []).filter(x => x !== bookId);
+  await setDoc(userRef(), { bookIds: arrayRemove(bookId), activeBookId: rest[0] || '' }, { merge: true });
+}
+export async function renameMe(bookId, name) { await updateDoc(memberRef(bookId, me.uid), { name: String(name).slice(0, 60) }); }
+
+export function watchBook(bookId, cb, err) { return onSnapshot(bookRef(bookId), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), err); }
+export function watchMembers(bookId, cb, err) {
+  return onSnapshot(collection(fs, 'books', bookId, 'members'), s => cb(s.docs.map(d => ({ uid: d.id, ...d.data() }))), err);
+}
+export async function saveBook(bookId, patch) {
+  const allow = ['name', 'catsOut', 'catsIn', 'methods', 'budgets', 'extraPeople', 'sheet'];
+  const p = {};
+  for (const k of allow) if (k in patch) p[k] = patch[k];
+  await updateDoc(bookRef(bookId), p);
+}
+
+/* ---------------- Thu chi ---------------- */
+function cleanTx(r) {
+  const date = String(r.date || '').slice(0, 10);
+  return {
+    type: r.type === 'thu' ? 'thu' : 'chi', amount: Math.round(Number(r.amount) || 0),
+    cat: String(r.cat || 'Khác').slice(0, 60), note: String(r.note || '').slice(0, 300),
+    who: String(r.who || '').slice(0, 60), method: String(r.method || '').slice(0, 40),
+    date, month: date.slice(0, 7), by: me ? me.uid : '', at: r.at || new Date().toISOString(), updatedAt: new Date().toISOString()
+  };
+}
+/** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
+export function putTx(bookId, r) {
+  const id = r.id || newId();
+  const d = cleanTx(r);
+  if (!(d.amount > 0)) throw new Error('Số tiền không hợp lệ');
+  const p = setDoc(doc(txCol(bookId), id), d);
+  return { id, row: { id, ...d }, synced: p };
+}
+export function delTx(bookId, id) { return deleteDoc(doc(txCol(bookId), id)); }
+export function watchMonth(bookId, month, cb, err) {
+  return onSnapshot(query(txCol(bookId), where('month', '==', month)), { includeMetadataChanges: true },
+    s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), _wait: d.metadata.hasPendingWrites })), s.metadata), err);
+}
+export async function rangeTx(bookId, from, to) {
+  const s = await getDocs(query(txCol(bookId), where('date', '>=', from), where('date', '<=', to)));
+  return s.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+export async function allTx(bookId) { return (await getDocs(txCol(bookId))).docs.map(d => ({ id: d.id, ...d.data() })); }
+
+/** Nhập nhiều khoản (chuyển dữ liệu từ Google Sheet). Giữ nguyên mã dòng để không nhân đôi. */
+export async function importTx(bookId, rows, onProgress) {
+  let n = 0;
+  for (let i = 0; i < rows.length; i += 400) {
+    const batch = writeBatch(fs);
+    for (const r of rows.slice(i, i + 400)) {
+      const d = cleanTx(r);
+      if (!(d.amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) continue;
+      batch.set(doc(txCol(bookId), String(r.id || newId())), d);
+      n++;
+    }
+    await batch.commit();
+    if (onProgress) onProgress(Math.min(i + 400, rows.length), rows.length);
+  }
+  return n;
+}
+
+/* ---------------- Xu hướng (tuần/tháng/quý/năm) — cùng cách tính với Code.gs ---------------- */
+const pad = x => ('0' + x).slice(-2);
+const ymd = t => { const d = new Date(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
+const utc = s => { const m = s.split('-').map(Number); return Date.UTC(m[0], m[1] - 1, m[2]); };
+export function buckets(unit, n, end) {
+  const t = utc(end), d = new Date(t), y = d.getUTCFullYear(), mo = d.getUTCMonth(), out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    let a, b, label;
+    if (unit === 'week') {
+      const dow = (d.getUTCDay() + 6) % 7;
+      a = t - (dow + 7 * i) * 864e5; b = a + 6 * 864e5;
+      const da = new Date(a); label = pad(da.getUTCDate()) + '/' + pad(da.getUTCMonth() + 1);
+    } else if (unit === 'quarter') {
+      const q0 = Math.floor(mo / 3) - i, yy = y + Math.floor(q0 / 4), q = ((q0 % 4) + 4) % 4;
+      a = Date.UTC(yy, q * 3, 1); b = Date.UTC(yy, q * 3 + 3, 0); label = 'Q' + (q + 1) + '/' + String(yy).slice(2);
+    } else if (unit === 'year') {
+      a = Date.UTC(y - i, 0, 1); b = Date.UTC(y - i, 11, 31); label = String(y - i);
+    } else {
+      a = Date.UTC(y, mo - i, 1); b = Date.UTC(y, mo - i + 1, 0);
+      const da = new Date(a); label = 'T' + (da.getUTCMonth() + 1) + '/' + String(da.getUTCFullYear()).slice(2);
+    }
+    out.push({ label, from: ymd(a), to: ymd(b), thu: 0, chi: 0, count: 0 });
+  }
+  return out;
+}
+export function bucketize(rows, unit, n, end, cat) {
+  const bs = buckets(unit, n, end);
+  for (const r of rows) {
+    if (cat && r.cat !== cat) continue;
+    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[r.type] += Number(r.amount) || 0; b.count++; break; }
+  }
+  return bs;
+}
+export async function series(bookId, unit, n, end, cat) {
+  if (!['week', 'month', 'quarter', 'year'].includes(unit)) unit = 'month';
+  n = Math.max(2, Math.min(n || ({ week: 12, month: 12, quarter: 8, year: 5 })[unit], 60));
+  const bs = buckets(unit, n, end);
+  const rows = await rangeTx(bookId, bs[0].from, bs[bs.length - 1].to);
+  return bucketize(rows, unit, n, end, cat);
+}

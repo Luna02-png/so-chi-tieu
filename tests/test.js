@@ -108,4 +108,9 @@ sr=api({action:'series',key,unit:'month',n:3,end:'2026-01-20'}).series;
 ok(sr.map(b=>b.label).join()==='T11/25,T12/25,T1/26'&&sr[1].chi===70000,'qua năm: T11/25, T12/25, T1/26');
 ok(api({action:'series',key,unit:'bậy'}).series.length===12,'đơn vị lạ → mặc định 12 tháng');
 
+console.log('12. đẩy nhiều khoản một lần (bulk)');
+const bk=api({action:'bulk',key,rows:[{id:'K1',type:'chi',amount:11000,cat:'Ăn uống',who:'Mẹ',method:'Tiền mặt',date:'2026-10-01'},{id:'K2',type:'thu',amount:22000,cat:'Lương',who:'Bố',method:'Ngân hàng',date:'2026-10-02'},{id:'K1',type:'chi',amount:12000,cat:'Ăn uống',who:'Mẹ',method:'Tiền mặt',date:'2026-10-01'},{id:'Kx',type:'chi',amount:0,date:'2026-10-03'}]});
+ok(bk.ok&&bk.count===3,'ghi 3 khoản hợp lệ, bỏ qua khoản 0đ');
+const oct=api({action:'list',key,month:'2026-10'}).rows;
+ok(oct.length===2&&oct.find(r=>r.id==='K1').amount===12000,'cùng mã thì cập nhật, không nhân đôi');
 console.log(`\nKẾT QUẢ: ${pass} đạt, ${fail} lỗi`);process.exit(fail?1:0);

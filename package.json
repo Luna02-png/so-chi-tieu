@@ -1,0 +1,16 @@
+{
+  "name": "so-chi-tieu",
+  "private": true,
+  "scripts": {
+    "build:web": "esbuild web/entry.js --bundle --format=iife --minify --target=es2019 --outfile=app/src/main/assets/fb.js",
+    "test:rules": "firebase emulators:exec --only firestore,auth --project demo-sochitieu \"node tests/rules.test.mjs\"",
+    "test:e2e": "firebase emulators:exec --only firestore,auth --project demo-sochitieu \"node tests/app-e2e.mjs apps-script/Code.gs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "esbuild": "^0.24.0",
+    "firebase": "^11.0.2",
+    "firebase-tools": "^13.29.0",
+    "playwright": "1.48.2"
+  }
+}

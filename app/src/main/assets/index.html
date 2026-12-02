@@ -78,38 +78,34 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .tip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .tip div{background:var(--zone);border-radius:10px;padding:8px 10px}.tip b{display:block;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tiph{font-weight:600;margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bookbtn{flex:1;background:none;border:0;color:#fff;font:700 18px Roboto,sans-serif;text-align:left;min-height:44px;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code{font:700 30px/1.2 Roboto,monospace;letter-spacing:4px;background:var(--zone);border-radius:12px;padding:12px;text-align:center;margin-top:4px;user-select:all}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow span{flex:1}.mrow small{color:var(--mute)}
+.brow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.brow span{flex:1}.brow b{font-weight:600}
+details summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.pre button.btn{flex:none;min-height:46px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 
-<!-- ===== Kết nối lần đầu ===== -->
-<div id="setup" hidden>
-  <header class="strip"><h1>Sổ chi tiêu gia đình</h1></header>
-  <div class="band">
-    <h2>Kết nối Google Sheet của gia đình</h2>
-    <p class="note" id="sAuto" hidden style="margin-top:0">Đang kết nối tới sổ chi tiêu của gia đình…</p>
-    <div id="sManual">
-    <p class="note" style="margin-top:0">Người cài Google Sheet bấm <b>"Gửi cài đặt cho người nhà"</b> trong app và gửi qua Zalo. Bạn chỉ cần sao chép cả tin nhắn đó rồi bấm nút dưới đây.</p>
-    <div class="actions" style="margin-top:6px"><button class="btn" id="sPaste" type="button">Dán thông tin cài đặt</button></div>
-    <p class="note">Hoặc tự nhập:</p>
-    <label for="sUrl">Link máy chủ</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocapitalize="off" autocorrect="off">
-    <label for="sKey">Mã gia đình</label><input id="sKey" placeholder="VD: K7Q2ZP" autocapitalize="characters" autocorrect="off">
-    <div class="actions"><button class="btn ghost" id="sGo">Kết nối</button></div>
-    </div>
-    <div id="sErr" class="warn" hidden></div>
-    <div id="sWho" hidden>
-      <label>Bạn là ai trong nhà?</label>
-      <div class="row" id="sMembers"></div>
-      <div class="actions"><button class="btn" id="sDone" disabled>Bắt đầu dùng</button></div>
-    </div>
+<!-- ===== Đăng nhập ===== -->
+<div id="login" hidden>
+  <header class="strip"><h1>Sổ chi tiêu</h1></header>
+  <div class="band" style="max-width:520px;margin:0 auto">
+    <h2 style="font-size:26px;margin-top:18px">Ghi chi tiêu cá nhân và gia đình</h2>
+    <p class="note" style="font-size:15px">Đăng nhập bằng tài khoản Google là dùng được ngay với sổ cá nhân của bạn. Muốn dùng chung với gia đình: tạo sổ nhóm rồi gửi mã mời.</p>
+    <div class="actions"><button class="btn" id="gLogin" type="button">Đăng nhập bằng Google</button></div>
+    <div id="lErr" class="warn" hidden></div>
+    <p class="note">Miễn phí. Dữ liệu của bạn chỉ bạn và những người bạn mời vào sổ mới xem được.</p>
   </div>
 </div>
+<div id="boot" class="band"><p class="note">Đang mở sổ…</p></div>
 
 <!-- ===== App ===== -->
 <div id="app" hidden>
 <header class="strip">
-  <h1 id="hello">Sổ chi tiêu</h1>
+  <button class="bookbtn" id="bookBtn" type="button" aria-label="Đổi sổ"><span id="bookName">Sổ chi tiêu</span> ▾</button>
   <button class="ib" id="mPrev" aria-label="Tháng trước">‹</button><span class="mon" id="mLbl"></span><button class="ib" id="mNext" aria-label="Tháng sau">›</button>
   <button class="ib" id="reload" aria-label="Tải lại">⟳</button>
 </header>
@@ -175,23 +171,54 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
       <div class="actions"><button class="btn ghost" id="savePre" type="button">Lưu nút ghi nhanh</button></div>
     </div>
   </div>
-  <div class="sec">
-    <b>Thành viên và ngân sách (dùng chung cả nhà)</b>
-    <label for="mem">Thành viên, cách nhau bằng dấu phẩy</label><input id="mem">
+  <div class="sec" id="bookSec">
+    <b>Sổ đang dùng</b>
+    <label for="bkName">Tên sổ</label><input id="bkName" maxlength="80">
+    <div id="inviteBox">
+      <label>Mã mời vào sổ này</label>
+      <div class="code" id="bkCode">…</div>
+      <div class="actions"><button class="btn" id="shareCode" type="button">Gửi mã mời</button><button class="btn ghost" id="renewCode" type="button">Đổi mã</button></div>
+      <p class="note">Người được mời: cài app, đăng nhập Google, chọn <b>"Tham gia bằng mã mời"</b> rồi nhập mã. Đổi mã thì mã cũ hết dùng được.</p>
+    </div>
+    <label>Thành viên</label><div id="bkMembers"></div>
+    <label for="bkExtra">Người không dùng app (VD: con nhỏ), cách nhau bằng dấu phẩy</label><input id="bkExtra" placeholder="VD: Bé Na, Bà nội">
     <label>Ngân sách chi mỗi tháng (để trống = không đặt)</label><div class="bud" id="bud"></div>
-    <div class="actions"><button class="btn ghost" id="saveSet" type="button">Lưu lên Google Sheet</button></div>
+    <details><summary>Danh mục và phương thức</summary>
+      <label for="bkOut">Nhóm chi (cách nhau bằng dấu phẩy)</label><input id="bkOut">
+      <label for="bkIn">Nhóm thu</label><input id="bkIn">
+      <label for="bkMeth">Phương thức</label><input id="bkMeth">
+    </details>
+    <div class="actions"><button class="btn" id="saveSet" type="button">Lưu cài đặt sổ</button></div>
+    <div class="actions"><button class="btn ghost" id="leaveBook" type="button">Rời sổ này</button></div>
+  </div>
+  <div class="sec" id="booksSec">
+    <b>Các sổ của bạn</b>
+    <div id="bkList"></div>
+    <label for="newBook">Tạo sổ nhóm mới (gia đình, nhóm bạn…)</label>
+    <div class="pre"><input id="newBook" placeholder="VD: Sổ nhà mình"><button class="btn ghost" id="mkBook" type="button">Tạo sổ</button></div>
+    <label for="joinCode">Tham gia bằng mã mời</label>
+    <div class="pre"><input id="joinCode" placeholder="VD: K7Q2ZP4M" autocapitalize="characters"><button class="btn ghost" id="joinBtn" type="button">Tham gia</button></div>
+  </div>
+  <div class="sec" id="sheetSec">
+    <b>Đồng bộ Google Sheet (không bắt buộc)</b>
+    <p class="note">Mỗi khoản ghi trong sổ này sẽ tự cập nhật sang file Google Sheet (tab CHI_TIEU, DASHBOARD…). Dán link máy chủ Apps Script và mã của file đó.</p>
+    <div class="actions"><button class="btn ghost" id="shPaste" type="button">Dán link + mã</button></div>
+    <label for="shUrl">Link máy chủ (…/exec)</label><input id="shUrl" inputmode="url" autocapitalize="off" autocorrect="off">
+    <label for="shKey">Mã của file Sheet</label><input id="shKey" autocapitalize="characters">
+    <div class="actions"><button class="btn" id="shSave" type="button">Lưu và kiểm tra</button><button class="btn ghost" id="shOff" type="button">Tắt đồng bộ</button></div>
+    <div class="actions"><button class="btn ghost" id="shImport" type="button">Nhập dữ liệu cũ từ Sheet vào sổ</button><button class="btn ghost" id="shPushAll" type="button">Đẩy toàn bộ sổ lên Sheet</button></div>
+    <p class="note" id="shStatus"></p>
   </div>
   <div class="sec">
-    <b>Kết nối</b>
-    <p class="note" id="connInfo"></p>
-    <div class="actions"><button class="btn" id="shareSetup" type="button">Gửi cài đặt cho người nhà</button></div>
-    <p class="note">Gửi qua Zalo: người nhận cài app, sao chép tin nhắn, mở app và bấm "Dán thông tin cài đặt".</p>
-    <div class="actions"><button class="btn ghost" id="changeMe" type="button">Đổi người dùng</button><button class="btn ghost" id="disc" type="button">Kết nối lại</button></div>
+    <b>Tài khoản</b>
+    <p class="note" id="acct"></p>
+    <div class="actions"><button class="btn ghost" id="logout" type="button">Đăng xuất</button></div>
   </div>
 </section>
 </div>
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo" hidden>Hoàn tác</button></div>
 
+<script src="fb.js"></script>
 <script>
 {
 const PAL_OUT=['#e4572e','#1240e0','#5b8def','#f29e4c','#8e6c8a','#3c91e6','#d1495b','#17a398','#c9a227','#6b4f2a','#0f7b6c','#7a7f8c','#b5179e','#4d908e','#9c6644'];
@@ -216,11 +243,11 @@ const getCfg=()=>{try{return JSON.parse(A.getConfig())}catch(e){return {url:'',k
 const setCfg=o=>{try{A.setConfig(JSON.stringify(o))}catch(e){}};
 
 let CFG=getCfg();
-const S={type:'chi',cat:'',month:today().slice(0,7),rows:[],members:ls.get('members',['Mẹ','Bố','Con']),budgets:ls.get('budgets',{}),editId:null,armed:null,loading:false};
+const S={type:'chi',cat:'',month:today().slice(0,7),rows:[],members:[],budgets:{},editId:null,armed:null};
 let lastDel=null;
-S.catsOut=ls.get('catsOut',['Ăn uống','Nhà ở','Điện nước','Đi lại','Mua sắm','Giải trí','Sức khỏe','Gia đình','Du lịch','Hóa đơn','Đầu tư','Khác']);
-S.catsIn=ls.get('catsIn',['Lương','Thưởng','Trading','Kinh doanh','Đầu tư','Khác']);
-S.methods=ls.get('methods',['Tiền mặt','Ngân hàng','Thẻ tín dụng','Ví điện tử','Khác']);
+S.catsOut=(['Ăn uống','Nhà ở','Điện nước','Đi lại','Mua sắm','Giải trí','Sức khỏe','Gia đình','Du lịch','Hóa đơn','Đầu tư','Khác']);
+S.catsIn=(['Lương','Thưởng','Trading','Kinh doanh','Đầu tư','Khác']);
+S.methods=(['Tiền mặt','Ngân hàng','Thẻ tín dụng','Ví điện tử','Khác']);
 function applyLists(r){
   if(r){if(Array.isArray(r.catsOut)&&r.catsOut.length)S.catsOut=r.catsOut;if(Array.isArray(r.catsIn)&&r.catsIn.length)S.catsIn=r.catsIn;if(Array.isArray(r.methods)&&r.methods.length)S.methods=r.methods;
     ls.set('catsOut',S.catsOut);ls.set('catsIn',S.catsIn);ls.set('methods',S.methods);setCfg({catsOut:S.catsOut,catsIn:S.catsIn})}
@@ -232,38 +259,73 @@ applyLists(null);
 function toast(msg,undo){$('tMsg').textContent=msg;$('tUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),undo?6000:3200)}
 const cats=()=>S.type==='chi'?OUT:IN;
 
-/* ===== Kết nối lần đầu ===== */
-let pickName='';
-function showSetup(auto){ $('sManual').hidden=!!auto;$('sAuto').hidden=!auto;$('app').hidden=true;$('setup').hidden=false;$('sUrl').value=CFG.url||'';$('sKey').value=CFG.key||'';$('sWho').hidden=true;$('sErr').hidden=true }
-function memberChips(box,list,cur,onPick){box.innerHTML=list.map(m=>`<button type="button" class="chip" aria-pressed="${m===cur}" data-m="${esc(m)}">${esc(m)}</button>`).join('');box.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;onPick(b.dataset.m);memberChips(box,list,b.dataset.m,onPick)}}
-/* Tách link máy chủ + mã gia đình từ một đoạn chữ bất kỳ (tin nhắn Zalo) */
+/* ===== Đăng nhập & sổ ===== */
 function parseSetup(t){t=String(t||'');
   const u=(t.match(/https:\/\/script\.google(?:usercontent)?\.com\/[^\s"'<>]+?\/exec/)||[])[0]||'';
   const rest=t.replace(u,' ');
   const k=(rest.match(/(?:mã(?:\s*gia\s*đình)?|ma\s*gia\s*dinh|key)\s*[:：=]?\s*([A-Za-z0-9]{6})\b/i)||[])[1]||(rest.match(/(?:^|[^A-Za-z0-9\/._-])([A-Z0-9]{6})(?![A-Za-z0-9])/)||[])[1]||'';
   return {url:u,key:k.toUpperCase()}}
-function fillSetup(t){const r=parseSetup(t);if(r.url)$('sUrl').value=r.url;if(r.key)$('sKey').value=r.key;return r}
-$('sPaste').onclick=()=>{let t='';try{t=A.readClipboard()}catch(e){}
-  const r=fillSetup(t);
-  if(r.url&&r.key){$('sGo').click()}
-  else{$('sErr').textContent=t?'Trong tin nhắn vừa sao chép chưa thấy đủ link máy chủ và mã gia đình. Hãy sao chép cả tin nhắn rồi bấm lại.':'Bộ nhớ tạm đang trống. Mở Zalo, giữ tay vào tin nhắn cài đặt → Sao chép, rồi quay lại bấm nút này.';$('sErr').hidden=false}};
-$('sUrl').addEventListener('input',()=>{const v=$('sUrl').value;if(/\s/.test(v.trim())||/mã|key/i.test(v)){const r=parseSetup(v);if(r.url){$('sUrl').value=r.url;if(r.key)$('sKey').value=r.key}}});
-$('sGo').onclick=async()=>{
-  const url=$('sUrl').value.trim(),key=$('sKey').value.trim().toUpperCase();
-  $('sErr').hidden=true;
-  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){$('sErr').textContent='Link phải bắt đầu bằng https://script.google.com/…';$('sErr').hidden=false;return}
-  if(!key){$('sErr').textContent='Nhập mã gia đình.';$('sErr').hidden=false;return}
-  $('sGo').disabled=true;$('sGo').textContent='Đang kết nối…';
-  const r=await call({action:'ping',_url:url,key});
-  $('sGo').disabled=false;$('sGo').textContent='Kết nối';
-  if(!r.ok){$('sErr').textContent=(r.error||'Không kết nối được')+'. Kiểm tra mạng rồi bấm Kết nối lại.';$('sErr').hidden=false;$('sManual').hidden=false;$('sAuto').hidden=true;return}
-  $('sAuto').hidden=true;
-  S.members=r.members||S.members;S.budgets=r.budgets||{};ls.set('members',S.members);ls.set('budgets',S.budgets);
-  setCfg({url,key});applyLists(r);CFG=getCfg();
-  $('sWho').hidden=false;pickName=CFG.name&&S.members.includes(CFG.name)?CFG.name:'';$('sDone').disabled=!pickName;
-  memberChips($('sMembers'),S.members,pickName,m=>{pickName=m;$('sDone').disabled=false});
+const EMU=window.__EMU||null;
+DB.init(EMU?{emulator:EMU,memory:true}:{});
+let ME=null,BOOK=null,MEMBERS=[],BOOKS_CACHE=[],unsub=[],unsubMonth=null;
+const show=id=>{['boot','login','app'].forEach(x=>$(x).hidden=x!==id)};
+$('gLogin').onclick=async()=>{
+  $('lErr').hidden=true;$('gLogin').disabled=true;$('gLogin').textContent='Đang đăng nhập…';
+  try{
+    const r=await bridge('googleSignIn','');
+    if(!r.ok)throw new Error(r.error||'Chưa đăng nhập được');
+    await DB.signInWithGoogleIdToken(r.idToken);
+  }catch(e){$('lErr').textContent=(e&&e.message)||String(e);$('lErr').hidden=false}
+  $('gLogin').disabled=false;$('gLogin').textContent='Đăng nhập bằng Google';
 };
-$('sDone').onclick=()=>{if(!pickName)return;setCfg({name:pickName});CFG=getCfg();startApp()};
+DB.onAuth(async u=>{
+  ME=u;
+  if(!u){stopAll();show('login');return}
+  show('boot');
+  try{const p=await DB.ensureProfile();await openBook(p.activeBookId);show('app')}
+  catch(e){$('boot').innerHTML='<p class="warn">Không mở được sổ: '+esc(e.message)+'. Kiểm tra mạng rồi mở lại app.</p>'}
+});
+function stopAll(){unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
+async function openBook(id){
+  stopAll();BOOK={id};MEMBERS=[];S.rows=ls.get('m_'+id+'_'+S.month,[]);T.loaded=false;
+  DB.setActiveBook(id).catch(()=>{});
+  unsub.push(DB.watchBook(id,b=>{if(BOOK.id!==id)return;if(!b){toast('Sổ này không còn nữa');switchToFirst();return}BOOK=b;onBookChange()},
+    ()=>{toast('Bạn không còn là thành viên của sổ này');switchToFirst()}));
+  unsub.push(DB.watchMembers(id,m=>{if(BOOK.id!==id)return;MEMBERS=m;onBookChange()},()=>{}));
+  watchMonth();refreshBooks();
+}
+async function switchToFirst(){try{const r=await DB.myBooks();const b=r.books.find(x=>x.id!==BOOK.id);if(b)openBook(b.id);else{const p=await DB.ensureProfile();openBook(p.activeBookId)}}catch(e){}}
+function memberNames(){const n=MEMBERS.map(m=>m.name).filter(Boolean);for(const x of (BOOK.extraPeople||[]))if(x&&!n.includes(x))n.push(x);return n.length?n:[myName()]}
+function myName(){const m=MEMBERS.find(x=>ME&&x.uid===ME.uid);return (m&&m.name)||(ME&&ME.name)||''}
+function onBookChange(){
+  if(!BOOK||!BOOK.name)return;
+  S.members=memberNames();S.budgets=BOOK.budgets||{};
+  applyLists({catsOut:BOOK.catsOut,catsIn:BOOK.catsIn,methods:BOOK.methods});
+  CFG.name=myName();
+  setCfg({bookId:BOOK.id,bookName:BOOK.name,name:myName(),url:sheetOn()?BOOK.sheet.url:'',key:sheetOn()?BOOK.sheet.key:''});
+  $('bookName').textContent=BOOK.name;
+  render();drawSettings();trCats();
+  if(!T.loaded){T.loaded=true;loadTrend()}
+  syncMembersToSheet();
+}
+function watchMonth(){
+  if(unsubMonth){try{unsubMonth()}catch(e){}}
+  const id=BOOK.id,m=S.month;
+  $('sync').textContent='Đang tải…';render();
+  unsubMonth=DB.watchMonth(id,m,(rows,meta)=>{
+    if(BOOK.id!==id||S.month!==m)return;
+    S.rows=rows;ls.set('m_'+id+'_'+m,rows.filter(r=>!r._wait).map(r=>{const x={...r};delete x._wait;return x}));
+    const wait=rows.filter(r=>r._wait).length;
+    $('sync').textContent=wait?wait+' khoản chưa gửi lên máy chủ, có mạng sẽ tự gửi':meta.fromCache?'Đang ngoại tuyến, hiện số liệu đã lưu trên máy':'Đã đồng bộ · '+rows.length+' khoản trong tháng';
+    render();scheduleTrend();
+  },e=>{$('sync').textContent='Không tải được: '+(e.code||e.message)});
+}
+let trT=0;function scheduleTrend(){clearTimeout(trT);trT=setTimeout(loadTrend,700)}
+const sheetOn=()=>!!(BOOK&&BOOK.sheet&&BOOK.sheet.url&&BOOK.sheet.key);
+function sheetPush(row){if(!sheetOn())return;const x={...row};delete x._wait;bridge('add',JSON.stringify(x)).then(()=>showPending())}
+function sheetDel(id){if(sheetOn())call({action:'delete',id})}
+let lastMemSync='';
+function syncMembersToSheet(){if(!sheetOn())return;const k=BOOK.id+JSON.stringify(S.members);if(k===lastMemSync)return;lastMemSync=k;call({action:'saveSettings',members:S.members})}
 
 /* ===== Form nhập ===== */
 function drawForm(){
@@ -289,14 +351,12 @@ function resetForm(){S.editId=null;setAmt(0);$('note').value='';$('date').value=
 $('cancel').onclick=resetForm;
 
 async function sendRow(r){
-  const i=S.rows.findIndex(x=>x.id===r.id);
-  const local={...r,month:r.date.slice(0,7),_wait:true};
-  if(local.month===S.month){if(i>=0)S.rows[i]=local;else S.rows.push(local);render()}
-  const res=await bridge('add',JSON.stringify(r));
-  if(res.ok&&res.queued){toast('Mất mạng: đã lưu tạm, có mạng sẽ tự gửi');cacheMonth();showPending()}
-  else if(res.ok){const k=S.rows.findIndex(x=>x.id===r.id);if(k>=0)S.rows[k]={...res.row};cacheMonth();render()}
-  else{toast('Chưa lưu được: '+(res.error||'lỗi'));load()}
-  return res;
+  try{
+    const res=DB.putTx(BOOK.id,r);   // ghi ngay vào máy; có mạng tự gửi lên máy chủ
+    res.synced.catch(e=>toast('Máy chủ từ chối khoản này: '+(e.code||e.message)));
+    sheetPush(res.row);
+    return {ok:true,row:res.row};
+  }catch(e){toast('Chưa lưu được: '+e.message);return {ok:false}}
 }
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();const amount=amtVal();
@@ -304,26 +364,17 @@ $('f').addEventListener('submit',async e=>{
   const date=$('date').value||today();
   const r={id:S.editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),type:S.type,amount,cat:S.cat,who:$('who').value,note:$('note').value.trim(),method:$('method').value,date};
   if(!S.editId&&r.method!==CFG.method){setCfg({method:r.method});CFG.method=r.method}
+  if(!BOOK||!BOOK.id){toast('Sổ chưa mở xong, thử lại sau giây lát');return}
   const wasEdit=!!S.editId;resetForm();
   const res=await sendRow(r);
   if(res.ok&&!res.queued)toast(r.date.slice(0,7)!==S.month?'Đã lưu vào tháng '+Number(r.date.slice(5,7))+'/'+r.date.slice(0,4):(wasEdit?'Đã cập nhật':'Đã lưu '+vnd(amount)));
 });
 
 /* ===== Tải dữ liệu ===== */
-const cacheMonth=()=>ls.set('m_'+S.month,S.rows.filter(r=>!r._wait));
-async function load(){
-  S.rows=ls.get('m_'+S.month,[]);render();
-  $('sync').textContent='Đang tải…';
-  const r=await call({action:'list',month:S.month});
-  if(!r.ok){$('sync').textContent=(r.error||'Không tải được')+'. Đang hiện số liệu lưu lần trước.';return}
-  S.rows=r.rows||[];S.members=r.members||S.members;S.budgets=r.budgets||{};applyLists(r);
-  ls.set('members',S.members);ls.set('budgets',S.budgets);cacheMonth();
-  const d=new Date();$('sync').textContent='Đã đồng bộ lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+' · '+S.rows.length+' khoản trong tháng';
-  render();drawSettings();trCats();loadTrend();
-}
-async function showPending(){CFG=getCfg();const n=CFG.queue||0;$('pending').hidden=!n;if(n)$('pending').innerHTML=`${n} khoản ghi lúc mất mạng đang chờ gửi. <button class="chip sm" id="retry" style="margin-left:6px">Gửi ngay</button>`}
-$('pending').onclick=async e=>{if(!e.target.closest('#retry'))return;const r=await bridge('flush','');toast(r.left?'Vẫn chưa có mạng ('+r.left+' khoản chờ)':'Đã gửi hết');showPending();load()};
-window.onResumeApp=async()=>{if($('app').hidden)return;const r=await bridge('flush','');showPending();load()};
+function load(){if(BOOK&&BOOK.id){watchMonth();scheduleTrend()}}
+function showPending(){CFG=Object.assign(getCfg(),{name:myName()});const n=CFG.queue||0;$('pending').hidden=!n;if(n)$('pending').innerHTML=`${n} khoản chưa gửi sang Google Sheet (mất mạng). <button class="chip sm" id="retry" style="margin-left:6px">Gửi ngay</button>`}
+$('pending').onclick=async e=>{if(!e.target.closest('#retry'))return;const r=await bridge('flush','');toast(r.left?'Vẫn chưa có mạng ('+r.left+' khoản chờ)':'Đã gửi hết sang Google Sheet');showPending()};
+window.onResumeApp=async()=>{if($('app').hidden)return;await bridge('flush','');showPending()};
 window.onBack=()=>{if(S.editId){resetForm();return true}return false};
 
 /* ===== Vẽ ===== */
@@ -370,8 +421,8 @@ $('list').onclick=async e=>{
   if(d){const id=d.dataset.del;
     if(S.armed!==id){S.armed=id;drawList();clearTimeout(S.at);S.at=setTimeout(()=>{S.armed=null;drawList()},4000);return}
     S.armed=null;lastDel=S.rows.find(r=>r.id===id);S.rows=S.rows.filter(r=>r.id!==id);render();
-    const r=await call({action:'delete',id});
-    if(r.ok){cacheMonth();toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true)}else{toast('Chưa xoá được: '+(r.error||'mất mạng'));load()}
+    DB.delTx(BOOK.id,id).catch(e=>toast('Chưa xoá được: '+(e.code||e.message)));sheetDel(id);
+    toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true);
     return}
   const t=e.target.closest('.tx');if(!t)return;const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
   S.editId=r.id;S.type=r.type;S.cat=r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
@@ -383,38 +434,93 @@ function shiftMonth(k){const [y,m]=S.month.split('-').map(Number),d=new Date(y,m
 $('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);$('reload').onclick=()=>load();
 
 /* ===== Cài đặt ===== */
+const splitList=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
 function drawSettings(){
-  CFG=getCfg();
-  $('hello').textContent='Chào '+(CFG.name||'bạn');
+  CFG=Object.assign(getCfg(),{name:myName()});
   $('nOn').checked=!!CFG.notify;
   const ps=CFG.presets||[];
   [0,1].forEach(i=>{const p=ps[i]||{};$('p'+i+'l').value=p.label||'';$('p'+i+'a').value=p.amount?fmt(p.amount):'';
     $('p'+i+'c').innerHTML=OUT.map(c=>`<option ${c[0]===p.cat?'selected':''}>${esc(c[0])}</option>`).join('')});
-  if(!document.activeElement||!document.activeElement.closest('.sec')){
-    $('mem').value=S.members.join(', ');
+  if(!BOOK||!BOOK.name||!ME)return;
+  const owner=BOOK.ownerUid===ME.uid;
+  $('bkCode').textContent=BOOK.inviteCode||'…';
+  if(!document.activeElement||!document.activeElement.closest('#bookSec,#sheetSec')){
+    $('bkName').value=BOOK.name;$('bkExtra').value=(BOOK.extraPeople||[]).join(', ');
+    $('bkOut').value=S.catsOut.join(', ');$('bkIn').value=S.catsIn.join(', ');$('bkMeth').value=S.methods.join(', ');
     $('bud').innerHTML=OUT.map((c,i)=>`<div><label for="b${i}">${esc(c[0])}</label><input id="b${i}" data-b="${esc(c[0])}" inputmode="numeric" value="${S.budgets[c[0]]?fmt(S.budgets[c[0]]):''}" placeholder="0"></div>`).join('');
+    $('shUrl').value=sheetOn()?BOOK.sheet.url:'';$('shKey').value=sheetOn()?BOOK.sheet.key:'';
   }
-  const u=CFG.url||'';$('connInfo').textContent='Bạn: '+(CFG.name||'?')+' · Mã gia đình: '+(CFG.key||'?')+' · Máy chủ: …'+u.slice(-18);
+  $('bkMembers').innerHTML=MEMBERS.map(m=>`<div class="mrow"><span>${esc(m.name)}${m.uid===ME.uid?' <small>(bạn)</small>':''}<br><small>${m.role==='owner'?'Chủ sổ':'Thành viên'}${m.email?' · '+esc(m.email):''}</small></span>${owner&&m.uid!==ME.uid?`<button class="chip sm" data-rm="${esc(m.uid)}" type="button">Mời ra</button>`:''}</div>`).join('');
+  $('leaveBook').hidden=owner;
+  $('shStatus').textContent=sheetOn()?'Đang đồng bộ sổ này sang Google Sheet.':'Chưa bật đồng bộ Google Sheet cho sổ này.';
+  $('acct').textContent=(ME.name||'')+(ME.email?' · '+ME.email:'');
+  drawBooks();
 }
+async function refreshBooks(){try{const r=await DB.myBooks();BOOKS_CACHE=r.books;drawBooks()}catch(e){}}
+function drawBooks(){if(!BOOK)return;$('bkList').innerHTML=BOOKS_CACHE.map(b=>`<div class="brow"><span><b>${esc(b.name)}</b><br><small class="cap">${b.type==='personal'?'Sổ cá nhân':'Sổ nhóm'}</small></span>${b.id===BOOK.id?'<small class="cap">Đang dùng</small>':`<button class="chip sm" data-open="${esc(b.id)}" type="button">Mở sổ</button>`}</div>`).join('')}
+$('bookBtn').onclick=()=>{$('booksSec').scrollIntoView({behavior:'smooth',block:'start'})};
+$('bkList').onclick=e=>{const b=e.target.closest('[data-open]');if(!b)return;openBook(b.dataset.open);window.scrollTo({top:0,behavior:'smooth'})};
+let armRm=null;
+$('bkMembers').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
+  if(armRm!==b.dataset.rm){armRm=b.dataset.rm;b.textContent='Chắc chắn?';setTimeout(()=>{armRm=null;drawSettings()},4000);return}
+  armRm=null;try{await DB.removeMember(BOOK.id,b.dataset.rm);toast('Đã mời ra khỏi sổ')}catch(err){toast('Không mời ra được: '+(err.code||err.message))}};
 $('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Kéo thanh thông báo xuống để thấy nút ghi nhanh.':'Đã tắt ghi nhanh')};
 ['p0a','p1a','bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
 $('savePre').onclick=()=>{const presets=[0,1].map(i=>({label:$('p'+i+'l').value.trim()||'Khoản chi',amount:digits($('p'+i+'a').value),cat:$('p'+i+'c').value})).filter(p=>p.amount>0);setCfg({presets});drawSettings();toast('Đã lưu nút ghi nhanh')};
 $('saveSet').onclick=async()=>{
-  const members=$('mem').value.split(',').map(s=>s.trim()).filter(Boolean);
-  const budgets={};document.querySelectorAll('[data-b]').forEach(i=>{budgets[i.dataset.b]=digits(i.value)});
-  $('saveSet').disabled=true;const r=await call({action:'saveSettings',members,budgets});$('saveSet').disabled=false;
-  if(r.ok){toast('Đã lưu lên Google Sheet');load()}else toast('Chưa lưu được: '+(r.error||'lỗi'));
+  const budgets={};document.querySelectorAll('[data-b]').forEach(i=>{const n=digits(i.value);if(n)budgets[i.dataset.b]=n});
+  const patch={name:$('bkName').value.trim()||BOOK.name,extraPeople:splitList($('bkExtra').value).slice(0,12),budgets,
+    catsOut:splitList($('bkOut').value).slice(0,30),catsIn:splitList($('bkIn').value).slice(0,20),methods:splitList($('bkMeth').value).slice(0,12)};
+  if(!patch.catsOut.length||!patch.catsIn.length||!patch.methods.length){toast('Danh mục và phương thức không được để trống');return}
+  $('saveSet').disabled=true;
+  try{await DB.saveBook(BOOK.id,patch);document.activeElement.blur();toast('Đã lưu cài đặt sổ');refreshBooks()}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}
+  $('saveSet').disabled=false;
 };
-$('shareSetup').onclick=()=>{CFG=getCfg();const msg=`Sổ chi tiêu gia đình — thông tin cài đặt
-1. Cài app Sổ chi tiêu (file APK).
-2. Sao chép cả tin nhắn này, mở app, bấm "Dán thông tin cài đặt".
-
-Máy chủ: ${CFG.url}
-Mã gia đình: ${CFG.key}`;
-  try{A.share(msg)}catch(e){toast('Không mở được bảng chia sẻ')}};
-$('changeMe').onclick=()=>{showSetup();$('sGo').click()};
-$('disc').onclick=()=>showSetup();
-
+$('shareCode').onclick=()=>{const msg=`Mời bạn vào sổ chi tiêu "${BOOK.name}"
+1. Cài app Sổ chi tiêu và đăng nhập bằng Google.
+2. Vào Cài đặt → "Tham gia bằng mã mời", nhập mã: ${BOOK.inviteCode}`;try{A.share(msg)}catch(e){toast('Mã mời: '+BOOK.inviteCode)}};
+$('renewCode').onclick=async()=>{try{const c=await DB.renewInvite(BOOK.id);toast('Mã mới: '+c+'. Mã cũ đã hết dùng được.')}catch(e){toast('Chưa đổi được: '+(e.code||e.message))}};
+$('mkBook').onclick=async()=>{const n=$('newBook').value.trim();if(!n){$('newBook').focus();toast('Đặt tên cho sổ trước nhé');return}
+  $('mkBook').disabled=true;try{const id=await DB.createBook(n,'group');$('newBook').value='';await openBook(id);toast('Đã tạo sổ "'+n+'". Gửi mã mời cho người nhà ở phần Cài đặt.')}catch(e){toast('Chưa tạo được: '+(e.code||e.message))}$('mkBook').disabled=false};
+$('joinBtn').onclick=async()=>{$('joinBtn').disabled=true;try{const r=await DB.joinByCode($('joinCode').value);$('joinCode').value='';await openBook(r.bookId);toast('Đã vào sổ "'+r.bookName+'"');window.scrollTo({top:0,behavior:'smooth'})}catch(e){toast(e.code==='permission-denied'?'Mã mời không đúng hoặc đã đổi':(e.message||e.code))}$('joinBtn').disabled=false};
+let armLeave=false;
+$('leaveBook').onclick=async()=>{if(!armLeave){armLeave=true;$('leaveBook').textContent='Bấm lần nữa để rời sổ';setTimeout(()=>{armLeave=false;$('leaveBook').textContent='Rời sổ này'},4000);return}
+  armLeave=false;try{await DB.leaveBook(BOOK.id);toast('Đã rời sổ');switchToFirst()}catch(e){toast('Chưa rời được: '+(e.code||e.message))}};
+$('logout').onclick=async()=>{try{await bridge('signOut','')}catch(e){}await DB.logout()};
+/* Đồng bộ Google Sheet */
+$('shPaste').onclick=()=>{let t='';try{t=A.readClipboard()}catch(e){}const r=parseSetup(t);if(r.url)$('shUrl').value=r.url;if(r.key)$('shKey').value=r.key;if(!r.url||!r.key)toast('Chưa thấy đủ link và mã trong bộ nhớ tạm')};
+const shVals=()=>({url:$('shUrl').value.trim(),key:$('shKey').value.trim().toUpperCase()});
+async function shPing(){const v=shVals();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec/.test(v.url)){toast('Link phải dạng https://script.google.com/…/exec');return null}
+  if(!v.key){toast('Nhập mã của file Sheet');return null}
+  $('shStatus').textContent='Đang kiểm tra kết nối…';
+  const r=await call({action:'ping',_url:v.url,key:v.key});
+  if(!r.ok){$('shStatus').textContent='Không kết nối được: '+(r.error||'lỗi');return null}
+  return {v,r}}
+$('shSave').onclick=async()=>{const x=await shPing();if(!x)return;
+  try{await DB.saveBook(BOOK.id,{sheet:{url:x.v.url,key:x.v.key}});lastMemSync='';toast('Đã bật đồng bộ Google Sheet');document.activeElement.blur()}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}};
+$('shOff').onclick=async()=>{try{await DB.saveBook(BOOK.id,{sheet:null});toast('Đã tắt đồng bộ Google Sheet')}catch(e){toast(e.code||e.message)}};
+$('shImport').onclick=async()=>{const x=await shPing();if(!x)return;
+  $('shStatus').textContent='Đang đọc dữ liệu từ Sheet…';
+  const r=await call({action:'list',_url:x.v.url,key:x.v.key,month:''});
+  if(!r.ok){$('shStatus').textContent='Không đọc được: '+(r.error||'lỗi');return}
+  try{
+    const n=await DB.importTx(BOOK.id,r.rows||[],(a,b)=>{$('shStatus').textContent='Đang nhập '+a+'/'+b+'…'});
+    const extra=[...(BOOK.extraPeople||[])];const names=MEMBERS.map(m=>m.name);
+    for(const w of new Set([...(r.members||[]),...(r.rows||[]).map(x=>x.who)]))if(w&&!names.includes(w)&&!extra.includes(w))extra.push(w);
+    const patch={extraPeople:extra.slice(0,12)};
+    if(!Object.keys(BOOK.budgets||{}).length&&r.budgets)patch.budgets=r.budgets;
+    if(Array.isArray(r.catsOut)&&r.catsOut.length)patch.catsOut=r.catsOut;
+    if(Array.isArray(r.catsIn)&&r.catsIn.length)patch.catsIn=r.catsIn;
+    if(Array.isArray(r.methods)&&r.methods.length)patch.methods=r.methods;
+    await DB.saveBook(BOOK.id,patch);
+    $('shStatus').textContent='Đã nhập '+n+' khoản từ Google Sheet vào sổ.';toast('Đã nhập '+n+' khoản');scheduleTrend();
+  }catch(e){$('shStatus').textContent='Lỗi khi nhập: '+(e.code||e.message)}};
+$('shPushAll').onclick=async()=>{if(!sheetOn()){toast('Bật đồng bộ Google Sheet trước');return}
+  const rows=(await DB.allTx(BOOK.id));let done=0;
+  for(let i=0;i<rows.length;i+=150){const r=await call({action:'bulk',rows:rows.slice(i,i+150)});if(!r.ok){$('shStatus').textContent='Dừng ở '+done+'/'+rows.length+': '+(r.error||'lỗi');return}done+=Math.min(150,rows.length-i);$('shStatus').textContent='Đã đẩy '+done+'/'+rows.length+' khoản…'}
+  await call({action:'saveSettings',members:S.members});
+  $('shStatus').textContent='Đã đẩy toàn bộ '+rows.length+' khoản lên Google Sheet.'};
 
 /* ===== Xu hướng (biểu đồ đường) ===== */
 const UN={week:['tuần',12],month:['tháng',12],quarter:['quý',8],year:['năm',5]};
@@ -423,8 +529,8 @@ const vi=s=>{const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 function trCats(){const c=$('trCat'),v=c.value;c.innerHTML='<option value="">Tất cả nhóm chi</option>'+S.catsOut.map(x=>`<option>${esc(x)}</option>`).join('');c.value=S.catsOut.includes(v)?v:''}
 async function loadTrend(){
   document.querySelectorAll('.seg2 button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===T.unit));
-  const ck='tr_'+T.unit+'_'+T.cat;T.data=ls.get(ck,[]);T.sel=T.data.length-1;drawTrend();
-  const id=++T.req;const r=await call({action:'series',unit:T.unit,n:UN[T.unit][1],end:today(),cat:T.cat});
+  if(!BOOK||!BOOK.id)return;const ck='tr_'+BOOK.id+'_'+T.unit+'_'+T.cat;T.data=ls.get(ck,[]);T.sel=T.data.length-1;drawTrend();
+  const id=++T.req;let r;try{r={ok:true,series:await DB.series(BOOK.id,T.unit,UN[T.unit][1],today(),T.cat)}}catch(e){r={ok:false,error:e.code||e.message}}
   if(id!==T.req)return;
   if(r.ok&&Array.isArray(r.series)){T.data=r.series;ls.set(ck,T.data);T.sel=T.data.length-1;drawTrend()}
   else if(!T.data.length)$('trSum').textContent='Chưa tải được dữ liệu xu hướng: '+(r.error||'mất mạng');
@@ -472,10 +578,8 @@ $('lgThu').onclick=()=>{T.thu=!T.thu||!T.chi;$('lgThu').setAttribute('aria-press
 $('lgChi').onclick=()=>{T.chi=!T.chi||!T.thu;$('lgChi').setAttribute('aria-pressed',T.chi);drawTrend()};
 const tro=new ResizeObserver(()=>drawTrend());tro.observe($('chart'));
 
-function startApp(){$('setup').hidden=true;$('app').hidden=false;$('date').value=today();drawSettings();trCats();showPending();load()}
-if(CFG.url&&CFG.key&&CFG.name)startApp();
-else if(CFG.url&&CFG.key){showSetup(true);$('sGo').click()}   // bản app có sẵn sổ của gia đình: chỉ cần chọn tên
-else showSetup();
+$('date').value=today();
+
 }
 </script>
 </body>
