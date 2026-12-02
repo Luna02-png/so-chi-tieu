@@ -169,14 +169,16 @@ try {
 
   console.log('G. Biểu đồ xu hướng');
   await A.click('.seg2 [data-u=month]');
-  await waitText(A, '#trSum', /tổng chi/);
+  await waitText(A, '#trSum', /tổng chi 360\.000/, 15000).catch(() => {});
   const sum = await text(A, '#trSum');
   ok(sum.includes('tổng chi 360.000'), 'biểu đồ 12 tháng cộng đúng 200k + 120k + 40k = 360.000: ' + sum.slice(0, 110));
   await A.screenshot({ path: SHOTS + '/05-xu-huong.png' });
 
   console.log('H. Mời ra, đăng xuất');
-  await A.click('#bkMembers [data-rm="bo-tuan"]');
-  await A.click('#bkMembers [data-rm="bo-tuan"]');
+  const rmBtn = () => A.locator('#bkMembers .mrow', { hasText: 'Bố Tuấn' }).locator('button');
+  ok(await A.locator('#bkMembers .mrow', { hasText: 'Mẹ Na' }).locator('button').count() === 0, 'chủ sổ không có nút tự mời mình ra');
+  await rmBtn().click();
+  await rmBtn().click();
   await waitText(B, '#bookName', /Sổ của Bố Tuấn/, 20000);
   ok(true, 'Mẹ mời Bố ra khỏi sổ → máy Bố tự chuyển về sổ cá nhân');
   ok(!(await text(B, '#list')).includes('120.000'), 'Bố không còn thấy dữ liệu sổ nhà');
