@@ -3,17 +3,18 @@ const fs=require('fs'),vm=require('vm');
 const raw=JSON.parse(fs.readFileSync(__dirname+'/sheets.json','utf8'));
 const TZ='Asia/Ho_Chi_Minh';
 function colNum(s){let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n}
-class Sheet{constructor(name,rows){this.name=name;this.cols=26;this.d=[];(rows||[]).forEach((r,i)=>r.forEach((v,j)=>{if(v!==null&&v!==undefined)this.set(i+1,j+1,typeof v==='string'&&/^\d{4}-\d\d-\d\dT/.test(v)?new Date(v+'+07:00'):v)}))}
+class Sheet{constructor(name,rows){this.name=name;this.cols=26;this.rows=1000;this.d=[];(rows||[]).forEach((r,i)=>r.forEach((v,j)=>{if(v!==null&&v!==undefined)this.set(i+1,j+1,typeof v==='string'&&/^\d{4}-\d\d-\d\dT/.test(v)?new Date(v+'+07:00'):v)}))}
  set(r,c,v){(this.d[r]=this.d[r]||[])[c]=v}
  get(r,c){return (this.d[r]&&this.d[r][c]!==undefined&&this.d[r][c]!==null)?this.d[r][c]:''}
  getName(){return this.name}
  getLastRow(){let l=0;this.d.forEach((row,i)=>{if(row&&row.some(v=>v!==''&&v!==undefined&&v!==null))l=i});return l}
  getMaxColumns(){return this.cols} insertColumnsAfter(a,n){this.cols+=n}
+ getMaxRows(){return this.rows} insertRowsAfter(a,n){if(a!==this.rows)throw new Error('mock: chỉ hỗ trợ thêm ở cuối');this.rows+=n}
  setColumnWidth(){} setFrozenRows(){}
  appendRow(vals){const r=this.getLastRow()+1;vals.forEach((v,j)=>this.set(r,j+1,v))}
  getRange(a,b,c,d){if(typeof a==='string'){const m=a.match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);const r1=+m[2],c1=colNum(m[1]),r2=m[4]?+m[4]:r1,c2=m[3]?colNum(m[3]):c1;return new Range(this,r1,c1,r2-r1+1,c2-c1+1)}
   if(c<1||(d!==undefined&&d<1))throw new Error('Số dòng/cột của range phải ≥ 1 (r='+a+',c='+b+',nr='+c+',nc='+d+')');
-  if(b+(d||1)-1>this.cols)throw new Error('Vượt số cột của sheet');return new Range(this,a,b,c||1,d||1)}
+  if(b+(d||1)-1>this.cols)throw new Error('Vượt số cột của sheet');if(a+(c||1)-1>this.rows)throw new Error('Vượt số dòng của sheet ('+(a+(c||1)-1)+'>'+this.rows+')');return new Range(this,a,b,c||1,d||1)}
 }
 const fmtDate=d=>{const p=n=>String(n).padStart(2,'0');const x=new Date(d.getTime()+7*3600e3);return {y:x.getUTCFullYear(),M:p(x.getUTCMonth()+1),d:p(x.getUTCDate()),H:p(x.getUTCHours()),m:p(x.getUTCMinutes()),s:p(x.getUTCSeconds())}};
 class Range{constructor(s,r,c,nr,nc){Object.assign(this,{s,r,c,nr,nc})}
@@ -28,7 +29,7 @@ class Range{constructor(s,r,c,nr,nc){Object.assign(this,{s,r,c,nr,nc})}
 };
 ['setNumberFormat','setFontColor','setFontSize','setFontWeight','setBackground'].forEach(m=>Range.prototype[m]=function(){return this});
 function makeSS(){const sheets={};for(const k in raw)sheets[k]=new Sheet(k,raw[k]);
- return {sheets,getSheetByName:n=>sheets[n]||null,insertSheet:n=>sheets[n]=new Sheet(n,[]),getSpreadsheetTimeZone:()=>TZ,getSheets:()=>Object.values(sheets)}}
+ const o={sheets,tz:'America/Los_Angeles',getSheetByName:n=>sheets[n]||null,insertSheet:n=>sheets[n]=new Sheet(n,[]),getSheets:()=>Object.values(sheets)};o.getSpreadsheetTimeZone=()=>o.tz;o.setSpreadsheetTimeZone=t=>{o.tz=t};return o}
 function load(ss){
  const ctx={console,JSON,Math,Date,String,Number,Object,Array,RegExp,Error,isNaN,
   SpreadsheetApp:{getActive:()=>ss,getUi:()=>{throw new Error('no ui')}},

@@ -14,6 +14,8 @@ const key=ss.sheets.APP_CAI_DAT.get(2,2);ok(/^[A-Z0-9]{6}$/.test(key),'tạo mã
 ok(D.get(1,8)==='Người'&&D.get(1,26)==='Mã dòng (app)','thêm cột H "Người" và Z "Mã dòng"');
 ok(String(D.get(2,26)).startsWith('t'),'gán mã cho dòng nhập tay có sẵn (Cơm trưa 17/09)');
 ok(ss.sheets.APP_CAI_DAT.get(6,1)==='Ăn uống','tab APP_CAI_DAT liệt kê nhóm chi từ DANH_MUC');
+ok(D.getMaxRows()>=10000,'CHI_TIEU được mở rộng từ 1.000 lên 10.000 dòng (khớp công thức A2:A10000)');
+ok(ss.getSpreadsheetTimeZone()==='Asia/Ho_Chi_Minh','đổi múi giờ file sang giờ Việt Nam');
 
 console.log('2. ping / sai mã');
 ok(api({action:'ping',key:'SAI'}).error==='Sai mã gia đình','từ chối sai mã');

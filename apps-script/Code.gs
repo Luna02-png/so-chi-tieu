@@ -36,6 +36,8 @@ function setup() {
   const ss = ss_();
   const data = ss.getSheetByName(DATA);
   if (!data) throw new Error('Không thấy tab CHI_TIEU. Hãy chạy setup trong đúng file QUẢN LÝ CHI TIÊU.');
+  ss.setSpreadsheetTimeZone('Asia/Ho_Chi_Minh');     // file chuyển từ Excel đang để giờ Los Angeles
+  ensureRows_(data, MAX_ROW);                         // file chuyển từ Excel chỉ còn 1.000 dòng, công thức tính tới 10.000
   if (data.getMaxColumns() < ID_COL) data.insertColumnsAfter(data.getMaxColumns(), ID_COL - data.getMaxColumns());
   if (!String(data.getRange(1, WHO_COL).getValue()).trim()) data.getRange(1, WHO_COL).setValue('Người').setFontWeight('bold');
   data.getRange(1, ID_COL).setValue('Mã dòng (app)').setFontColor('#9aa3b5').setFontSize(8);
@@ -159,6 +161,7 @@ function lastDataRow_(sh) {
   for (let i = v.length - 1; i >= 0; i--) if (v[i].some(x => x !== '' && x !== null)) return i + 2;
   return 1;
 }
+function ensureRows_(sh, n) { if (sh.getMaxRows() < n) sh.insertRowsAfter(sh.getMaxRows(), n - sh.getMaxRows()); }
 function newId_() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
 /** Gán mã cho các dòng nhập tay chưa có mã, để app sửa/xoá được. */
@@ -222,6 +225,7 @@ function firstEmptyRow_(sh) {
     for (let i = 0; i < v.length; i++) if (v[i].every(x => x === '' || x === null)) return i + 2; // lấp chỗ dòng đã xoá
   }
   if (last + 1 > MAX_ROW) throw new Error('Bảng đã đủ 9.999 giao dịch');
+  ensureRows_(sh, last + 1);
   return last + 1;
 }
 
