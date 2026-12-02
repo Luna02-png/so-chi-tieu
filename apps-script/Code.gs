@@ -56,6 +56,7 @@ function setup() {
     st.setColumnWidth(1, 260); st.setColumnWidth(2, 200);
   }
   assignIds_();
+  ensureTheoNguoi_(true);
   try { SpreadsheetApp.getUi().alert('Xong! Mã gia đình: ' + st.getRange('B2').getValue() + '\nBước tiếp: Triển khai → Tùy chọn triển khai mới → Ứng dụng web.'); }
   catch (e) { Logger.log('Mã gia đình: ' + st.getRange('B2').getValue()); }
 }
@@ -129,6 +130,7 @@ function settings_() {
   return { key: String(v[1][1]).trim(), members, budgets, out: l.out, inn: l.inn, methods: l.methods };
 }
 function saveSettings_(p) {
+  ensureTheoNguoi_(false); // có thêm thành viên thì bảng THEO_NGUOI tự có cột/dòng cho người đó
   const st = ss_().getSheetByName(CFG);
   if (Array.isArray(p.members) && p.members.length) {
     st.getRange('B3').setValue(p.members.map(x => String(x).trim()).filter(Boolean).slice(0, 12).join(', '));
@@ -300,4 +302,100 @@ function series_(unit, n, end, cat) {
     }
   });
   return bs;
+}
+
+/* ---------- tab THEO_NGUOI: chi tiêu theo từng người (công thức, tự cập nhật) ----------
+ * Danh sách người đọc thẳng từ APP_CAI_DAT!B3, nên thêm/bớt thành viên trong app là bảng tự đổi theo (tối đa 12 người).
+ * Kỳ xem theo DASHBOARD!C5:C6 (mục 1, 2) và năm của DASHBOARD!C4 (mục 3).
+ */
+const TN = 'THEO_NGUOI', TN_MAX = 12;
+function theoNguoiGrid_(sep) {
+  const S = x => x.replace(/~/g, sep);  // ~ = dấu phân cách đối số (Apps Script: ",", Sheets API tiếng Việt: ";")
+  const R = 'CHI_TIEU!$A$2:$A$10000', B = 'CHI_TIEU!$B$2:$B$10000', C = 'CHI_TIEU!$C$2:$C$10000', E = 'CHI_TIEU!$E$2:$E$10000', H = 'CHI_TIEU!$H$2:$H$10000';
+  const P = R + '~">="&DASHBOARD!$C$5~' + R + '~"<="&DASHBOARD!$C$6';
+  const mem = k => S('=IFERROR(TRIM(INDEX(SPLIT(APP_CAI_DAT!$B$3~",")~1~' + k + '))~"")');
+  const col = i => String.fromCharCode(67 + i);               // 0 → C
+  const W = 1 + TN_MAX + 2;                                    // B + 12 người + (chưa ghi tên) + tổng = 15 cột B..P
+  const unk = col(TN_MAX), tot = col(TN_MAX + 1);   // O = chưa ghi tên, P = tổng
+  const rows = {};
+  const put = (r, a) => { rows[r] = a.map(x => typeof x === 'string' && x[0] === '=' ? S(x) : x); };
+  put(1, ['CHI TIÊU THEO NGƯỜI']);
+  put(2, ['Tự tính từ tab CHI_TIEU (cột H "Người"). Đổi "Xem theo" / "Chọn ngày" ở DASHBOARD thì mục 1, 2 đổi theo. Thành viên lấy từ APP_CAI_DAT ô B3: thêm tên trong app là bảng tự thêm người đó.']);
+  put(3, ['Kỳ đang xem', '=DASHBOARD!C3&": "&TEXT(DASHBOARD!C5~"dd/mm/yyyy")&" – "&TEXT(DASHBOARD!C6~"dd/mm/yyyy")']);
+  put(5, ['1. TỔNG QUAN THEO NGƯỜI (kỳ đang xem)']);
+  put(6, ['Người', 'Thu', 'Chi', '% tổng chi', 'Số khoản chi', 'Khoản chi lớn nhất']);
+  for (let i = 0; i < TN_MAX; i++) {
+    const r = 7 + i;
+    put(r, [mem(i + 1),
+      '=IF($B' + r + '=""~""~SUMIFS(' + E + '~' + H + '~$B' + r + '~' + B + '~"Thu"~' + P + '))',
+      '=IF($B' + r + '=""~""~SUMIFS(' + E + '~' + H + '~$B' + r + '~' + B + '~"Chi"~' + P + '))',
+      '=IF($B' + r + '=""~""~IF($D$22=0~0~D' + r + '/$D$22))',
+      '=IF($B' + r + '=""~""~COUNTIFS(' + H + '~$B' + r + '~' + B + '~"Chi"~' + P + '))',
+      '=IF($B' + r + '=""~""~MAXIFS(' + E + '~' + H + '~$B' + r + '~' + B + '~"Chi"~' + P + '))']);
+  }
+  put(19, ['(Chưa ghi tên)', '=SUMIFS(' + E + '~' + H + '~""~' + B + '~"Thu"~' + P + ')', '=SUMIFS(' + E + '~' + H + '~""~' + B + '~"Chi"~' + P + ')',
+    '=IF($D$22=0~0~D19/$D$22)', '=COUNTIFS(' + H + '~""~' + B + '~"Chi"~' + P + ')', '=MAXIFS(' + E + '~' + H + '~""~' + B + '~"Chi"~' + P + ')']);
+  put(20, ['(Tên khác, chưa có trong danh sách)', '=C22-SUM(C7:C19)', '=D22-SUM(D7:D19)', '=IF($D$22=0~0~D20/$D$22)']);
+  put(22, ['Tổng (khớp DASHBOARD)', '=DASHBOARD!C9', '=DASHBOARD!C10', '=IF(D22=0~0~1)', '=COUNTIFS(' + B + '~"Chi"~' + P + ')']);
+  // mục 2: người × nhóm chi
+  put(24, ['2. NGƯỜI × NHÓM CHI (kỳ đang xem)']);
+  const hdr = n => [n].concat(Array.from({ length: TN_MAX }, (_, k) => mem(k + 1)), ['(Chưa ghi tên)', n === 'Nhóm' ? 'Tổng nhóm' : 'Tổng tháng']);
+  put(25, hdr('Nhóm'));
+  for (let i = 0; i < 15; i++) {
+    const r = 26 + i, a = ['=IF(DANH_MUC!A' + (2 + i) + '=""~""~DANH_MUC!A' + (2 + i) + ')'];
+    for (let k = 0; k < TN_MAX; k++) { const c = col(k); a.push('=IF(OR($B' + r + '=""~' + c + '$25="")~""~SUMIFS(' + E + '~' + H + '~' + c + '$25~' + C + '~$B' + r + '~' + B + '~"Chi"~' + P + '))'); }
+    a.push('=IF($B' + r + '=""~""~SUMIFS(' + E + '~' + H + '~""~' + C + '~$B' + r + '~' + B + '~"Chi"~' + P + '))');
+    a.push('=IF($B' + r + '=""~""~SUMIFS(' + E + '~' + C + '~$B' + r + '~' + B + '~"Chi"~' + P + '))');
+    put(r, a);
+  }
+  put(41, ['Tổng'].concat(Array.from({ length: TN_MAX }, (_, k) => '=IF(' + col(k) + '$25=""~""~SUM(' + col(k) + '26:' + col(k) + '40))'), ['=SUM(' + unk + '26:' + unk + '40)', '=SUM(' + tot + '26:' + tot + '40)']));
+  // mục 3: theo tháng trong năm
+  put(43, ['="3. CHI THEO THÁNG CỦA TỪNG NGƯỜI – NĂM "&YEAR(DASHBOARD!C4)']);
+  put(44, hdr('Tháng'));
+  for (let m = 0; m < 12; m++) {
+    const r = 45 + m, M = R + '~">="&$B' + r + '~' + R + '~"<="&EOMONTH($B' + r + '~0)';
+    const a = ['=DATE(YEAR(DASHBOARD!$C$4)~' + (m + 1) + '~1)'];
+    for (let k = 0; k < TN_MAX; k++) a.push('=IF(' + col(k) + '$44=""~""~SUMIFS(' + E + '~' + H + '~' + col(k) + '$44~' + B + '~"Chi"~' + M + '))');
+    a.push('=SUMIFS(' + E + '~' + H + '~""~' + B + '~"Chi"~' + M + ')');
+    a.push('=SUMIFS(' + E + '~' + B + '~"Chi"~' + M + ')');
+    put(r, a);
+  }
+  put(57, ['Cả năm'].concat(Array.from({ length: TN_MAX }, (_, k) => '=IF(' + col(k) + '$44=""~""~SUM(' + col(k) + '45:' + col(k) + '56))'), ['=SUM(' + unk + '45:' + unk + '56)', '=SUM(' + tot + '45:' + tot + '56)']));
+  const grid = [];
+  for (let r = 1; r <= 57; r++) { const a = rows[r] || []; grid.push(a.concat(Array(W - a.length).fill(''))); }
+  return grid;                                                  // 57 dòng × 15 cột (B..P)
+}
+
+/** Tạo tab THEO_NGUOI nếu chưa có (force = true thì ghi lại công thức). Không đụng các tab khác. */
+function ensureTheoNguoi_(force) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(TN);
+  if (sh && !force) return;
+  if (!sh) sh = ss.insertSheet(TN, 1);
+  const g = theoNguoiGrid_(argSep_(sh));
+  sh.getRange(1, 2, g.length, g[0].length).setFormulas(g.map(r => r.map(x => (typeof x === 'string' && x[0] === '=') ? x : '')));
+  g.forEach((r, i) => r.forEach((x, j) => { if (x && x[0] !== '=') sh.getRange(i + 1, 2 + j).setValue(x); }));
+  formatTheoNguoi_(sh);
+}
+/** Dò dấu phân cách đối số mà file này nhận ("," hay ";"), tránh lỗi #ERROR! ở file để tiếng Việt. */
+function argSep_(sh) {
+  const c = sh.getRange('Z1');
+  try {
+    c.setFormula('=IF(1,2,3)');
+    SpreadsheetApp.flush();
+    const ok = String(c.getDisplayValue()) === '2';
+    c.clearContent();
+    return ok ? ',' : ';';
+  } catch (e) { c.clearContent(); return ';'; }
+}
+function formatTheoNguoi_(sh) {
+  sh.setColumnWidth(1, 18); sh.setColumnWidth(2, 230);
+  sh.getRange('B1').setFontSize(16).setFontWeight('bold');
+  sh.getRange('B2').setFontColor('#5b6270').setFontSize(9);
+  ['B5', 'B24', 'B43'].forEach(a => sh.getRange(a).setFontWeight('bold').setFontColor('#1240e0'));
+  ['B6:G6', 'B25:P25', 'B44:P44'].forEach(a => sh.getRange(a).setFontWeight('bold').setBackground('#1240e0').setFontColor('#ffffff'));
+  ['B22:G22', 'B41:P41', 'B57:P57'].forEach(a => sh.getRange(a).setFontWeight('bold').setBackground('#eef2ff'));
+  sh.getRange('C7:D22').setNumberFormat('#,##0'); sh.getRange('E7:E22').setNumberFormat('0.0%'); sh.getRange('G7:G22').setNumberFormat('#,##0');
+  sh.getRange('C26:P41').setNumberFormat('#,##0'); sh.getRange('C45:P57').setNumberFormat('#,##0'); sh.getRange('B45:B56').setNumberFormat('mm/yyyy');
+  sh.setFrozenRows(3);
 }

@@ -17,6 +17,21 @@ ok(ss.sheets.APP_CAI_DAT.get(6,1)==='Ăn uống','tab APP_CAI_DAT liệt kê nh�
 ok(D.getMaxRows()>=10000,'CHI_TIEU được mở rộng từ 1.000 lên 10.000 dòng (khớp công thức A2:A10000)');
 ok(ss.getSpreadsheetTimeZone()==='Asia/Ho_Chi_Minh','đổi múi giờ file sang giờ Việt Nam');
 
+const TNs=ss.sheets.THEO_NGUOI;
+ok(!!TNs,'setup tạo tab THEO_NGUOI');
+ok(TNs&&String(TNs.get(7,2)).includes(';",");1;1)'),'file tiếng Việt → tự dùng dấu ;');
+ok(TNs&&TNs.get(1,26)==='','ô dò Z1 được dọn sạch');
+ok(TNs&&String(TNs.get(7,2)).includes('APP_CAI_DAT!$B$3')&&/[,;]12\)\)/.test(String(TNs.get(18,2))),'12 dòng người đọc từ APP_CAI_DAT!B3');
+const gSemi=G.theoNguoiGrid_(';'),gComma=G.theoNguoiGrid_(',');
+const bal=f=>{let d=0,q=false;for(const ch of f){if(ch==='"')q=!q;else if(!q){if(ch==='(')d++;if(ch===')')d--;if(d<0)return false}}return d===0&&!q};
+const allF=gSemi.flat().filter(x=>String(x).startsWith('='));
+ok(gSemi.length===57&&gSemi.every(r=>r.length===15),'bảng 57 dòng × 15 cột (B..P)');
+ok(allF.length>350&&allF.every(bal),'tất cả '+allF.length+' công thức cân ngoặc');
+ok(!gSemi.flat().some(x=>String(x).includes('~')),'không sót ký hiệu ~');
+ok(gSemi.flat().filter(x=>String(x).startsWith('=')).every(f=>!/[^"],[^"]/.test(f.replace(/"[^"]*"/g,'""'))),'bản tiếng Việt chỉ dùng ; làm dấu phân cách');
+ok(gComma.flat().every((x,i)=>x===String(gSemi.flat()[i]).replace(/;/g,',')),'bản Apps Script giống hệt, chỉ đổi ; thành ,');
+ok(gComma.flat().filter(x=>String(x).startsWith('=')).every(f=>!f.replace(/"[^"]*"/g,'""').includes(';')),'bản Apps Script không còn dấu ;');
+ok(gSemi[24][1].includes(',1)')===false&&gSemi[24][13]==='(Chưa ghi tên)'&&gSemi[24][14]==='Tổng nhóm','hàng tiêu đề mục 2: 12 người + Chưa ghi tên + Tổng nhóm');
 console.log('2. ping / sai mã');
 ok(api({action:'ping',key:'SAI'}).error==='Sai mã gia đình','từ chối sai mã');
 const pg=api({action:'ping',key:key.toLowerCase()});
@@ -65,6 +80,7 @@ ok(man&&man.id&&D.get(6,26)===man.id,'dòng nhập tay được gán mã → app
 console.log('9. cài đặt');
 api({action:'saveSettings',key,members:['Mẹ','Bố','Bin'],budgets:{'Ăn uống':3000000,'Đi lại':800000}});
 const st=api({action:'settings',key});
+ok(!!ss.sheets.THEO_NGUOI,'lưu cài đặt vẫn giữ tab THEO_NGUOI');
 ok(st.members.join()==='Mẹ,Bố,Bin'&&st.budgets['Ăn uống']===3000000&&st.budgets['Đi lại']===800000,'lưu thành viên + ngân sách');
 
 console.log('10. lỗi đầu vào');
