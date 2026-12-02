@@ -14,17 +14,17 @@ jobs:
         with: { node-version: '20' }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - run: npm ci
+      - run: npm ci && mkdir -p smoke
       - name: Kiểm tra máy chủ Apps Script (Google Sheet)
-        run: node tests/test.js apps-script/Code.gs
+        run: set -o pipefail; node tests/test.js apps-script/Code.gs 2>&1 | tee smoke/sheet-test.log
       - name: Đóng gói phần giao diện + Firebase
         run: npm run build:web
       - name: Kiểm tra luật bảo mật Firestore (trình giả lập)
-        run: npm run test:rules
+        run: set -o pipefail; npm run test:rules 2>&1 | tee smoke/rules-test.log
       - name: Kiểm tra trọn app với 3 người dùng (trình giả lập Firebase + Sheet giả lập)
         run: |
           npx playwright install --with-deps chromium
-          SHOTS=$PWD/smoke/e2e npm run test:e2e
+          set -o pipefail; SHOTS=$PWD/smoke/e2e npm run test:e2e 2>&1 | tee smoke/app-e2e.log
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - name: Kiểm tra bộ đọc số tiền (unit test)
@@ -58,5 +58,5 @@ jobs:
           mkdir -p /tmp/apk && cp SoChiTieu.apk /tmp/apk/ 2>/dev/null || true
           cp -r smoke /tmp/apk/ 2>/dev/null || true
           cd /tmp/apk && git init -q -b apk && git add -A
-          git -c user.name=ci -c user.email=ci@local commit -q -m "build ${{ github.run_number }} (${{ job.status }})"
+          git -c user.name=ci -c user.email=ci@local commit -q --allow-empty -m "build ${{ github.run_number }} (${{ job.status }})"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
