@@ -289,11 +289,18 @@ function stopAll(){unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth
 async function openBook(id){
   stopAll();BOOK={id};MEMBERS=[];S.rows=ls.get('m_'+id+'_'+S.month,[]);T.loaded=false;
   DB.setActiveBook(id).catch(()=>{});
-  unsub.push(DB.watchBook(id,b=>{if(BOOK.id!==id)return;if(!b){toast('Sổ này không còn nữa');switchToFirst();return}BOOK=b;onBookChange()},
-    ()=>{toast('Bạn không còn là thành viên của sổ này');switchToFirst()}));
-  unsub.push(DB.watchMembers(id,m=>{if(BOOK.id!==id)return;MEMBERS=m;onBookChange()},()=>{}));
+  unsub.push(DB.watchBook(id,b=>{if(BOOK.id!==id)return;if(!b){kicked(id,'Sổ này không còn nữa');return}BOOK=b;onBookChange()},
+    ()=>kicked(id)));
+  unsub.push(DB.watchMembers(id,m=>{if(BOOK.id!==id)return;
+    if(ME&&m.length&&!m.some(x=>x.uid===ME.uid)){kicked(id);return}
+    MEMBERS=m;onBookChange()},()=>kicked(id)));
   watchMonth();refreshBooks();
 }
+let kickedId='';
+async function kicked(id,msg){if(kickedId===id||!BOOK||BOOK.id!==id)return;kickedId=id;
+  toast(msg||'Bạn đã được mời ra khỏi sổ này');stopAll();
+  try{await DB.forgetBook(id)}catch(e){}
+  await switchToFirst();kickedId=''}
 async function switchToFirst(){try{const r=await DB.myBooks();const b=r.books.find(x=>x.id!==BOOK.id);if(b)openBook(b.id);else{const p=await DB.ensureProfile();openBook(p.activeBookId)}}catch(e){}}
 function memberNames(){const n=MEMBERS.map(m=>m.name).filter(Boolean);for(const x of (BOOK.extraPeople||[]))if(x&&!n.includes(x))n.push(x);return n.length?n:[myName()]}
 function myName(){const m=MEMBERS.find(x=>ME&&x.uid===ME.uid);return (m&&m.name)||(ME&&ME.name)||''}
@@ -318,7 +325,7 @@ function watchMonth(){
     const wait=rows.filter(r=>r._wait).length;
     $('sync').textContent=wait?wait+' khoản chưa gửi lên máy chủ, có mạng sẽ tự gửi':meta.fromCache?'Đang ngoại tuyến, hiện số liệu đã lưu trên máy':'Đã đồng bộ · '+rows.length+' khoản trong tháng';
     render();scheduleTrend();
-  },e=>{$('sync').textContent='Không tải được: '+(e.code||e.message)});
+  },e=>{if(e&&e.code==='permission-denied'){kicked(id);return}$('sync').textContent='Không tải được: '+(e.code||e.message)});
 }
 let trT=0;function scheduleTrend(){clearTimeout(trT);trT=setTimeout(loadTrend,700)}
 const sheetOn=()=>!!(BOOK&&BOOK.sheet&&BOOK.sheet.url&&BOOK.sheet.key);

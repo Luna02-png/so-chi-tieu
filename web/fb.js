@@ -164,6 +164,12 @@ export async function leaveBook(bookId) {
   const rest = (p.bookIds || []).filter(x => x !== bookId);
   await setDoc(userRef(), { bookIds: arrayRemove(bookId), activeBookId: rest[0] || '' }, { merge: true });
 }
+/** Bỏ sổ khỏi danh sách của tôi (khi đã bị mời ra). */
+export async function forgetBook(bookId) {
+  const p = (await getDoc(userRef())).data() || {};
+  const rest = (p.bookIds || []).filter(x => x !== bookId);
+  await setDoc(userRef(), { bookIds: arrayRemove(bookId), activeBookId: p.activeBookId === bookId ? (rest[0] || '') : p.activeBookId }, { merge: true });
+}
 export async function renameMe(bookId, name) { await updateDoc(memberRef(bookId, me.uid), { name: String(name).slice(0, 60) }); }
 
 export function watchBook(bookId, cb, err) { return onSnapshot(bookRef(bookId), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), err); }
