@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'vn.sochitieu'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'vn.sochitieu.giadinh'
+    minSdk 26
+    targetSdk 34
+    versionCode 1
+    versionName '1.0'
+  }
+  signingConfigs {
+    release {
+      storeFile file('release.jks')
+      storePassword 'sochitieu'
+      keyAlias 'sochitieu'
+      keyPassword 'sochitieu'
+    }
+  }
+  buildTypes {
+    release { minifyEnabled false; signingConfig signingConfigs.release }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  lint { checkReleaseBuilds false; abortOnError false }
+}
