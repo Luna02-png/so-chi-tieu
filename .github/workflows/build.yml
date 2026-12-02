@@ -23,3 +23,9 @@ jobs:
           tag_name: v1.${{ github.run_number }}
           name: Sổ chi tiêu v1.${{ github.run_number }}
           files: SoChiTieu.apk
+      - name: Lưu APK vào nhánh apk (lấy được cả khi repo để riêng tư)
+        run: |
+          mkdir /tmp/apk && cp SoChiTieu.apk /tmp/apk/ && cd /tmp/apk
+          git init -q -b apk && git add SoChiTieu.apk
+          git -c user.name=ci -c user.email=ci@local commit -q -m "APK build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

@@ -15,19 +15,42 @@ final class Parse {
             "(\\d+(?:[.,]\\d+)*)\\s*(?:(triệu|tr|nghìn|ngàn|k|m|n|đ|d)(?![\\p{L}]))?(\\d{1,3})?",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    private static final String[][] OUT = {
-            {"Nhà, điện nước", "tiền điện", "tiền nước", "điện nước", "internet", "wifi", "mạng", "thuê nhà", "tiền nhà", "gas", "bình ga", "rác", "chung cư"},
-            {"Đi lại, xăng", "xăng", "grab", "taxi", "be ", "xe", "vé", "gửi xe", "sửa xe", "rửa xe"},
-            {"Con cái, học", "học", "sách", "vở", "trường", "bỉm", "tã", "sữa bột", "đồ chơi", "con"},
-            {"Sức khoẻ", "thuốc", "khám", "bệnh viện", "viện", "bác sĩ", "nha", "vitamin"},
-            {"Đi chợ", "chợ", "siêu thị", "rau", "thịt", "cá", "gạo", "trứng", "bách hoá", "bách hóa", "winmart", "coop"},
-            {"Hiếu hỉ", "đám", "cưới", "mừng", "biếu", "sinh nhật", "phúng", "lì xì"},
-            {"Giải trí", "phim", "du lịch", "karaoke", "chơi", "netflix", "game"},
-            {"Mua sắm", "mua", "quần", "áo", "giày", "dép", "shopee", "lazada", "tiktok", "mỹ phẩm"},
-            {"Ăn uống", "ăn", "cơm", "phở", "bún", "cà phê", "cafe", "cf", "trà", "nước", "bánh", "sáng", "trưa", "tối", "nhậu"},
+    /** Mỗi nhóm: các tên nhóm có thể có trong DANH_MUC | từ khoá. */
+    private static final String[][][] OUT = {
+            {{"Điện nước", "Nhà, điện nước", "Hóa đơn"}, {"tiền điện", "tiền nước", "điện nước", "internet", "wifi", "mạng", "gas", "bình ga", "rác"}},
+            {{"Nhà ở", "Nhà, điện nước"}, {"thuê nhà", "tiền nhà", "chung cư", "sửa nhà", "nội thất"}},
+            {{"Hóa đơn"}, {"hoá đơn", "hóa đơn", "điện thoại", "4g", "nạp thẻ", "netflix", "youtube"}},
+            {{"Đi lại", "Đi lại, xăng"}, {"xăng", "grab", "taxi", "be ", "xe", "vé", "gửi xe", "sửa xe", "rửa xe"}},
+            {{"Gia đình", "Con cái, học"}, {"học", "sách", "vở", "trường", "bỉm", "tã", "sữa bột", "đồ chơi", "con", "biếu", "bố mẹ", "ông bà"}},
+            {{"Sức khỏe", "Sức khoẻ"}, {"thuốc", "khám", "bệnh viện", "viện", "bác sĩ", "nha", "vitamin"}},
+            {{"Ăn uống", "Đi chợ"}, {"chợ", "siêu thị", "rau", "thịt", "cá", "gạo", "trứng", "bách hoá", "bách hóa", "winmart", "coop"}},
+            {{"Hiếu hỉ", "Gia đình", "Khác"}, {"đám", "cưới", "mừng", "sinh nhật", "phúng", "lì xì"}},
+            {{"Du lịch"}, {"du lịch", "khách sạn", "vé máy bay", "homestay"}},
+            {{"Giải trí"}, {"phim", "karaoke", "chơi", "game"}},
+            {{"Mua sắm"}, {"mua", "quần", "áo", "giày", "dép", "shopee", "lazada", "tiktok", "mỹ phẩm"}},
+            {{"Đầu tư"}, {"đầu tư", "chứng khoán", "cổ phiếu", "vàng", "gửi tiết kiệm"}},
+            {{"Ăn uống"}, {"ăn", "cơm", "phở", "bún", "cà phê", "cafe", "cf", "trà", "nước", "bánh", "sáng", "trưa", "tối", "nhậu"}},
+    };
+    private static final String[][][] IN = {
+            {{"Lương"}, {"lương"}},
+            {{"Thưởng"}, {"thưởng"}},
+            {{"Trading"}, {"trading", "coin", "chứng khoán", "cổ phiếu"}},
+            {{"Kinh doanh"}, {"bán", "kinh doanh", "hàng", "shop"}},
+            {{"Đầu tư"}, {"lãi", "cổ tức", "đầu tư"}},
     };
 
-    static JSONObject parse(CharSequence input) throws JSONException {
+    private static String guess(String low, String[][][] groups, java.util.List<String> cats, String[] fallbacks) {
+        for (String[][] g : groups) {
+            boolean hit = false;
+            for (String k : g[1]) if (low.contains(k)) { hit = true; break; }
+            if (!hit) continue;
+            for (String name : g[0]) if (cats.isEmpty() || cats.contains(name)) return name;
+        }
+        for (String f : fallbacks) if (cats.isEmpty() || cats.contains(f)) return f;
+        return cats.isEmpty() ? "Khác" : cats.get(cats.size() - 1);
+    }
+
+    static JSONObject parse(CharSequence input, java.util.List<String> catsOut, java.util.List<String> catsIn) throws JSONException {
         if (input == null) return null;
         String t = input.toString().trim();
         if (t.isEmpty()) return null;
@@ -62,21 +85,9 @@ final class Parse {
         r.put("type", thu ? "thu" : "chi");
         r.put("amount", amount);
         r.put("note", note);
-        r.put("cat", thu ? guessIn(low) : guessOut(" " + note.toLowerCase(new Locale("vi")) + " "));
+        r.put("cat", thu ? guess(low, IN, catsIn, new String[]{"Khác", "Thu khác"})
+                : guess(" " + note.toLowerCase(new Locale("vi")) + " ", OUT, catsOut, new String[]{"Khác"}));
         return r;
     }
 
-    private static String guessIn(String low) {
-        if (low.contains("lương")) return "Lương";
-        if (low.contains("thưởng")) return "Thưởng";
-        if (low.contains("bán") || low.contains("kinh doanh") || low.contains("hàng")) return "Kinh doanh";
-        return "Thu khác";
-    }
-
-    private static String guessOut(String low) {
-        for (String[] g : OUT) {
-            for (int i = 1; i < g.length; i++) if (low.contains(g[i])) return g[0];
-        }
-        return "Khác";
-    }
 }

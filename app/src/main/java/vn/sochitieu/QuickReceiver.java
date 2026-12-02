@@ -43,7 +43,7 @@ public class QuickReceiver extends BroadcastReceiver {
                     row.put("note", o.optString("label", ""));
                     label = o.optString("label", "Khoản chi");
                 } else {
-                    row = Parse.parse(text);
+                    row = Parse.parse(text, Store.list(c, "catsOut"), Store.list(c, "catsIn"));
                     if (row == null) {
                         QuickNotify.show(c, "Chưa hiểu số tiền trong \"" + (text == null ? "" : text) + "\". Thử lại kiểu: 45k ăn trưa");
                         return;
@@ -58,6 +58,7 @@ public class QuickReceiver extends BroadcastReceiver {
                 row.put("id", Store.newId());
                 row.put("date", Store.today());
                 row.put("who", Store.get(c, "name", ""));
+                if (!row.has("method")) row.put("method", Store.get(c, "method", "Tiền mặt"));
 
                 Api.flush(c);
                 JSONObject r = Api.addRow(c, row);

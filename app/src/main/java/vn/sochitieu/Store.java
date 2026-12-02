@@ -15,7 +15,7 @@ import java.util.Locale;
 final class Store {
     static final Object LOCK = new Object();
     static final String DEFAULT_PRESETS =
-            "[{\"label\":\"Ăn sáng\",\"amount\":30000,\"cat\":\"Ăn uống\"},{\"label\":\"Đổ xăng\",\"amount\":50000,\"cat\":\"Đi lại, xăng\"}]";
+            "[{\"label\":\"Ăn sáng\",\"amount\":30000,\"cat\":\"Ăn uống\"},{\"label\":\"Đổ xăng\",\"amount\":50000,\"cat\":\"Đi lại\"}]";
 
     private Store() {}
 
@@ -34,6 +34,15 @@ final class Store {
         catch (JSONException e) {
             try { return new JSONArray(DEFAULT_PRESETS); } catch (JSONException x) { return new JSONArray(); }
         }
+    }
+
+    static java.util.List<String> list(Context c, String k) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(get(c, k, "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.optString(i));
+        } catch (JSONException ignored) {}
+        return out;
     }
 
     static JSONArray queue(Context c) {
@@ -60,6 +69,7 @@ final class Store {
             o.put("url", get(c, "url", ""));
             o.put("key", get(c, "key", ""));
             o.put("name", get(c, "name", ""));
+            o.put("method", get(c, "method", "Tiền mặt"));
             o.put("notify", notifyOn(c));
             o.put("presets", presets(c));
             o.put("queue", queue(c).length());

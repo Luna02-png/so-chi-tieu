@@ -1,97 +1,84 @@
 /**
- * SỔ CHI TIÊU GIA ĐÌNH — máy chủ Google Sheets cho app Android
+ * SỔ CHI TIÊU GIA ĐÌNH — máy chủ cho app Android, ghi thẳng vào file QUẢN LÝ CHI TIÊU
+ *
+ * App đọc/ghi tab CHI_TIEU (Ngày | Loại | Nhóm | Nội dung | Số tiền | Phương thức | Ghi chú),
+ * nên DASHBOARD và CHECK vẫn tự tính như cũ.
+ *   - Thêm cột H "Người": ai chi / ai nhận (Mẹ / Bố / Con…). Cột G Ghi chú vẫn để bạn tự ghi.
+ *   - Thêm cột Z "Mã dòng (app)": để app sửa/xoá đúng dòng (đừng xoá cột này).
+ * Danh sách Nhóm chi / Nhóm thu / Phương thức lấy từ tab DANH_MUC.
+ * Mã gia đình, thành viên, ngân sách nằm ở tab APP_CAI_DAT (hàm setup tự tạo).
  *
  * Cách cài (làm 1 lần):
- *  1. Tạo 1 Google Sheet mới, đặt tên "Sổ chi tiêu gia đình".
- *  2. Tiện ích mở rộng → Apps Script → xoá hết code cũ, dán toàn bộ file này → Lưu.
- *  3. Chọn hàm  setup  → bấm Chạy → cấp quyền. Mã gia đình hiện ở ô B2 của tab CAI_DAT.
- *  4. Triển khai → Tùy chọn triển khai mới → Loại: Ứng dụng web
- *       Thực thi với tư cách: Tôi
- *       Người có quyền truy cập: Bất kỳ ai
- *     → Triển khai → sao chép "URL ứng dụng web" (kết thúc bằng /exec).
- *  5. Mở app trên điện thoại, dán URL + mã gia đình.
- *
- * Sửa code sau này: Triển khai → Quản lý bản triển khai → bút chì → Phiên bản: "Phiên bản mới" → Triển khai
- * (giữ nguyên URL, không cần nhập lại trong app).
+ *  0. File phải là Google Trang tính (không phải .xlsx): mở file → Tệp → Lưu dưới dạng Google Trang tính.
+ *  1. Trong file Google Trang tính đó: Tiện ích mở rộng → Apps Script → xoá code cũ, dán file này → Lưu.
+ *  2. Chọn hàm  setup  → Chạy → cấp quyền. Mã gia đình hiện ở tab APP_CAI_DAT ô B2.
+ *  3. Triển khai → Tùy chọn triển khai mới → Ứng dụng web
+ *       Thực thi với tư cách: Tôi · Người có quyền truy cập: Bất kỳ ai → Triển khai → sao chép URL /exec.
+ *  4. Mở app trên điện thoại, dán URL + mã gia đình.
+ * Sửa code sau này: Triển khai → Quản lý bản triển khai → bút chì → Phiên bản mới → Triển khai (URL giữ nguyên).
  */
 
-const TX_SHEET = 'GIAO_DICH';
-const SET_SHEET = 'CAI_DAT';
-const TX_HEAD = ['ID', 'Ngày', 'Tháng', 'Loại', 'Danh mục', 'Số tiền', 'Người', 'Ghi chú', 'Tạo lúc', 'Sửa lúc'];
-const DEFAULT_MEMBERS = 'Mẹ, Bố, Con';
-const OUT_CATS = ['Ăn uống', 'Đi chợ', 'Nhà, điện nước', 'Đi lại, xăng', 'Con cái, học', 'Sức khoẻ', 'Mua sắm', 'Hiếu hỉ', 'Giải trí', 'Khác'];
+const DATA = 'CHI_TIEU';
+const LISTS = 'DANH_MUC';
+const CFG = 'APP_CAI_DAT';
+const NCOL = 26;              // đọc A..Z
+const WHO_COL = 8;            // H: Người
+const ID_COL = 26;            // Z: mã dòng
+const MAX_ROW = 10000;        // file gốc hỗ trợ tối đa 9.999 giao dịch
+const DEF_OUT = ['Ăn uống', 'Nhà ở', 'Điện nước', 'Đi lại', 'Mua sắm', 'Giải trí', 'Sức khỏe', 'Gia đình', 'Du lịch', 'Hóa đơn', 'Đầu tư', 'Khác'];
+const DEF_IN = ['Lương', 'Thưởng', 'Trading', 'Kinh doanh', 'Đầu tư', 'Khác'];
+const DEF_METHODS = ['Tiền mặt', 'Ngân hàng', 'Thẻ tín dụng', 'Ví điện tử', 'Khác'];
+
+function ss_() { return SpreadsheetApp.getActive(); }
+function tz_() { return ss_().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh'; }
 
 function setup() {
-  const ss = SpreadsheetApp.getActive();
-  let tx = ss.getSheetByName(TX_SHEET);
-  if (!tx) tx = ss.insertSheet(TX_SHEET);
-  tx.getRange(1, 1, 1, TX_HEAD.length).setValues([TX_HEAD]).setFontWeight('bold').setBackground('#1240e0').setFontColor('#ffffff');
-  tx.setFrozenRows(1);
-  tx.getRange('B:B').setNumberFormat('@'); // Ngày dạng chữ yyyy-MM-dd
-  tx.getRange('C:C').setNumberFormat('@');
-  tx.getRange('F:F').setNumberFormat('#,##0');
-  tx.setColumnWidth(8, 260);
+  const ss = ss_();
+  const data = ss.getSheetByName(DATA);
+  if (!data) throw new Error('Không thấy tab CHI_TIEU. Hãy chạy setup trong đúng file QUẢN LÝ CHI TIÊU.');
+  if (data.getMaxColumns() < ID_COL) data.insertColumnsAfter(data.getMaxColumns(), ID_COL - data.getMaxColumns());
+  if (!String(data.getRange(1, WHO_COL).getValue()).trim()) data.getRange(1, WHO_COL).setValue('Người').setFontWeight('bold');
+  data.getRange(1, ID_COL).setValue('Mã dòng (app)').setFontColor('#9aa3b5').setFontSize(8);
+  data.getRange(2, ID_COL, MAX_ROW - 1, 1).setFontColor('#9aa3b5').setFontSize(8).setNumberFormat('@');
 
-  let st = ss.getSheetByName(SET_SHEET);
+  let st = ss.getSheetByName(CFG);
   if (!st) {
-    st = ss.insertSheet(SET_SHEET);
+    st = ss.insertSheet(CFG);
     const key = Math.random().toString(36).slice(2, 8).toUpperCase();
-    const rows = [['Mục', 'Giá trị'], ['Mã gia đình', key], ['Thành viên', DEFAULT_MEMBERS], ['', ''], ['Ngân sách tháng theo danh mục', '']]
-      .concat(OUT_CATS.map(c => [c, '']));
+    const rows = [['Mục', 'Giá trị'], ['Mã gia đình', key], ['Thành viên', 'Mẹ, Bố, Con'], ['', ''], ['Ngân sách chi mỗi tháng theo nhóm', '']]
+      .concat(lists_().out.map(c => [c, '']));
     st.getRange(1, 1, rows.length, 2).setValues(rows);
     st.getRange('A1:B1').setFontWeight('bold').setBackground('#1240e0').setFontColor('#ffffff');
     st.getRange('A5').setFontWeight('bold');
-    st.getRange('B6:B' + (5 + OUT_CATS.length)).setNumberFormat('#,##0');
-    st.setColumnWidth(1, 230); st.setColumnWidth(2, 200);
+    st.getRange(6, 2, rows.length - 5, 1).setNumberFormat('#,##0');
+    st.setColumnWidth(1, 260); st.setColumnWidth(2, 200);
   }
-  const s1 = ss.getSheetByName('Sheet1') || ss.getSheetByName('Trang tính1');
-  if (s1 && ss.getSheets().length > 2 && s1.getLastRow() === 0) ss.deleteSheet(s1);
-  SpreadsheetApp.getUi && safeAlert_('Xong! Mã gia đình: ' + st.getRange('B2').getValue() + '\nBây giờ vào Triển khai → Tùy chọn triển khai mới → Ứng dụng web.');
+  assignIds_();
+  try { SpreadsheetApp.getUi().alert('Xong! Mã gia đình: ' + st.getRange('B2').getValue() + '\nBước tiếp: Triển khai → Tùy chọn triển khai mới → Ứng dụng web.'); }
+  catch (e) { Logger.log('Mã gia đình: ' + st.getRange('B2').getValue()); }
 }
 
-function safeAlert_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
-
-function doGet(e) {
-  let out;
-  try {
-    const p = JSON.parse((e && e.parameter && e.parameter.p) || '{}');
-    out = handle_(p);
-  } catch (err) {
-    out = { ok: false, error: String(err && err.message || err) };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-}
-function doPost(e) {
-  let out;
-  try { out = handle_(JSON.parse(e.postData.contents || '{}')); }
-  catch (err) { out = { ok: false, error: String(err && err.message || err) }; }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-}
-
-function settings_() {
-  const st = SpreadsheetApp.getActive().getSheetByName(SET_SHEET);
-  if (!st) throw new Error('Chưa chạy hàm setup trong Apps Script.');
-  const v = st.getRange(1, 1, Math.max(st.getLastRow(), 2), 2).getValues();
-  const key = String(v[1][1]).trim();
-  const members = String(v[2][1] || DEFAULT_MEMBERS).split(',').map(s => s.trim()).filter(Boolean);
-  const budgets = {};
-  for (let i = 5; i < v.length; i++) {
-    const n = Number(v[i][1]);
-    if (v[i][0] && n > 0) budgets[String(v[i][0]).trim()] = n;
-  }
-  return { key, members, budgets };
+/* ---------- web app ---------- */
+function doGet(e) { return out_(() => JSON.parse((e && e.parameter && e.parameter.p) || '{}')); }
+function doPost(e) { return out_(() => JSON.parse((e && e.postData && e.postData.contents) || '{}')); }
+function out_(getP) {
+  let res;
+  try { res = handle_(getP()); } catch (err) { res = { ok: false, error: String((err && err.message) || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function handle_(p) {
   const s = settings_();
   if (!p.key || String(p.key).trim().toUpperCase() !== s.key.toUpperCase()) return { ok: false, error: 'Sai mã gia đình' };
+  const base = { ok: true, members: s.members, budgets: s.budgets, catsOut: s.out, catsIn: s.inn, methods: s.methods };
   const lock = LockService.getScriptLock();
   switch (p.action) {
     case 'ping':
     case 'settings':
-      return { ok: true, members: s.members, budgets: s.budgets };
+      return base;
     case 'list':
-      return { ok: true, rows: list_(String(p.month || '')), members: s.members, budgets: s.budgets };
+      lock.waitLock(20000);
+      try { base.rows = list_(String(p.month || '')); return base; } finally { lock.releaseLock(); }
     case 'add':
     case 'update':
       lock.waitLock(20000);
@@ -107,90 +94,156 @@ function handle_(p) {
   }
 }
 
-function txSheet_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(TX_SHEET);
-  if (!sh) throw new Error('Chưa chạy hàm setup trong Apps Script.');
-  return sh;
-}
-
-function list_(month) {
-  const sh = txSheet_();
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  const v = sh.getRange(2, 1, n, TX_HEAD.length).getDisplayValues();
-  const raw = sh.getRange(2, 6, n, 1).getValues();
+/* ---------- danh mục & cài đặt ---------- */
+function col_(sh, c) {
+  const n = Math.max(sh.getLastRow() - 1, 0);
+  if (!n) return [];
+  const v = sh.getRange(2, c, n, 1).getDisplayValues().map(r => String(r[0]).trim());
   const out = [];
-  for (let i = 0; i < n; i++) {
-    const r = v[i];
-    if (!r[0]) continue;
-    const date = normDate_(r[1]);
-    const m = (r[2] || date.slice(0, 7));
-    if (month && m !== month) continue;
-    out.push({ id: r[0], date: date, month: m, type: r[3] === 'Thu' ? 'thu' : 'chi', cat: r[4], amount: Number(raw[i][0]) || 0, who: r[6], note: r[7], at: r[8] });
-  }
+  for (const x of v) { if (!x) break; out.push(x); } // danh sách liền nhau, dừng ở ô trống đầu tiên
   return out;
 }
-
-function normDate_(s) {
-  s = String(s || '').trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // dd/MM/yyyy
-  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
-  return s;
+function lists_() {
+  const sh = ss_().getSheetByName(LISTS);
+  if (!sh) return { out: DEF_OUT, inn: DEF_IN, methods: DEF_METHODS };
+  const out = col_(sh, 1), inn = col_(sh, 3), methods = col_(sh, 5);
+  return { out: out.length ? out : DEF_OUT, inn: inn.length ? inn : DEF_IN, methods: methods.length ? methods : DEF_METHODS };
 }
-
-function upsert_(r) {
-  const sh = txSheet_();
-  const amount = Math.round(Number(r.amount) || 0);
-  if (amount <= 0) throw new Error('Số tiền không hợp lệ');
-  const date = normDate_(r.date || Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd'));
-  const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss');
-  const id = String(r.id || ('t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)));
-  const row = [id, date, date.slice(0, 7), r.type === 'thu' ? 'Thu' : 'Chi', String(r.cat || 'Khác').slice(0, 40), amount, String(r.who || '').slice(0, 40), String(r.note || '').slice(0, 200), now, ''];
-  const found = findRow_(sh, id);
-  if (found) {
-    row[8] = sh.getRange(found, 9).getDisplayValue() || now;
-    row[9] = now;
-    sh.getRange(found, 1, 1, row.length).setValues([row]);
-  } else {
-    sh.appendRow(row);
+function settings_() {
+  const st = ss_().getSheetByName(CFG);
+  if (!st) throw new Error('Chưa chạy hàm setup trong Apps Script.');
+  const v = st.getRange(1, 1, Math.max(st.getLastRow(), 3), 2).getValues();
+  const members = String(v[2][1] || 'Mẹ, Bố, Con').split(',').map(x => x.trim()).filter(Boolean);
+  const budgets = {};
+  for (let i = 5; i < v.length; i++) {
+    const n = Number(v[i][1]);
+    if (v[i][0] && n > 0) budgets[String(v[i][0]).trim()] = n;
   }
-  return { id: id, date: date, month: date.slice(0, 7), type: r.type === 'thu' ? 'thu' : 'chi', cat: row[4], amount: amount, who: row[6], note: row[7], at: row[8] };
+  const l = lists_();
+  return { key: String(v[1][1]).trim(), members, budgets, out: l.out, inn: l.inn, methods: l.methods };
 }
-
-function findRow_(sh, id) {
-  const n = sh.getLastRow() - 1;
-  if (n < 1 || !id) return 0;
-  const f = sh.getRange(2, 1, n, 1).createTextFinder(id).matchEntireCell(true).findNext();
-  return f ? f.getRow() : 0;
-}
-
-function remove_(id) {
-  const sh = txSheet_();
-  const r = findRow_(sh, id);
-  if (r) sh.deleteRow(r);
-  return !!r;
-}
-
 function saveSettings_(p) {
-  const st = SpreadsheetApp.getActive().getSheetByName(SET_SHEET);
+  const st = ss_().getSheetByName(CFG);
   if (Array.isArray(p.members) && p.members.length) {
-    st.getRange('B3').setValue(p.members.map(s => String(s).trim()).filter(Boolean).slice(0, 12).join(', '));
+    st.getRange('B3').setValue(p.members.map(x => String(x).trim()).filter(Boolean).slice(0, 12).join(', '));
   }
   if (p.budgets && typeof p.budgets === 'object') {
     const last = Math.max(st.getLastRow(), 6);
     const v = st.getRange(6, 1, last - 5, 2).getValues();
     const seen = {};
-    for (let i = 0; i < v.length; i++) {
-      const name = String(v[i][0]).trim();
-      if (!name) continue;
+    v.forEach((r, i) => {
+      const name = String(r[0]).trim();
+      if (!name) return;
       seen[name] = 1;
-      const n = Number(p.budgets[name]) || '';
-      st.getRange(6 + i, 2).setValue(n);
-    }
-    Object.keys(p.budgets).forEach(k => {
-      if (!seen[k] && Number(p.budgets[k]) > 0) st.appendRow([k, Number(p.budgets[k])]);
+      if (name in p.budgets) st.getRange(6 + i, 2).setValue(Number(p.budgets[name]) || '');
     });
+    Object.keys(p.budgets).forEach(k => { if (!seen[k] && Number(p.budgets[k]) > 0) st.appendRow([k, Number(p.budgets[k])]); });
   }
+}
+
+/* ---------- dữ liệu CHI_TIEU ---------- */
+function data_() {
+  const sh = ss_().getSheetByName(DATA);
+  if (!sh) throw new Error('Không thấy tab CHI_TIEU');
+  return sh;
+}
+/** Số dòng cuối có dữ liệu ở cột A..G (bỏ qua phần hướng dẫn ở cột I). */
+function lastDataRow_(sh) {
+  const last = Math.min(sh.getLastRow(), MAX_ROW);
+  if (last < 2) return 1;
+  const v = sh.getRange(2, 1, last - 1, 7).getValues();
+  for (let i = v.length - 1; i >= 0; i--) if (v[i].some(x => x !== '' && x !== null)) return i + 2;
+  return 1;
+}
+function newId_() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+/** Gán mã cho các dòng nhập tay chưa có mã, để app sửa/xoá được. */
+function assignIds_() {
+  const sh = data_();
+  const last = lastDataRow_(sh);
+  if (last < 2) return;
+  const rng = sh.getRange(2, 1, last - 1, NCOL);
+  const v = rng.getValues();
+  const ids = v.map(r => [r[ID_COL - 1]]);
+  let changed = false;
+  v.forEach((r, i) => {
+    if (r[0] !== '' && r[4] !== '' && !String(r[ID_COL - 1]).trim()) { ids[i][0] = newId_(); changed = true; }
+  });
+  if (changed) sh.getRange(2, ID_COL, ids.length, 1).setValues(ids);
+}
+
+function toDateStr_(d) {
+  if (d instanceof Date && !isNaN(d)) return Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
+  const s = String(d || '').trim();
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  return '';
+}
+
+function list_(month) {
+  assignIds_();
+  const sh = data_();
+  const last = lastDataRow_(sh);
+  if (last < 2) return [];
+  const v = sh.getRange(2, 1, last - 1, NCOL).getValues();
+  const out = [];
+  v.forEach(r => {
+    const date = toDateStr_(r[0]);
+    const amount = Number(r[4]) || 0;
+    if (!date || !amount) return;
+    if (month && date.slice(0, 7) !== month) return;
+    out.push({
+      id: String(r[ID_COL - 1]), date: date, month: date.slice(0, 7),
+      type: String(r[1]).trim() === 'Thu' ? 'thu' : 'chi',
+      cat: String(r[2] || 'Khác'), note: String(r[3] || ''), amount: amount,
+      method: String(r[5] || ''), who: String(r[WHO_COL - 1] || ''), extra: String(r[6] || ''), at: String(r[ID_COL - 1])
+    });
+  });
+  return out;
+}
+
+function findRow_(sh, id) {
+  if (!id) return 0;
+  const last = lastDataRow_(sh);
+  if (last < 2) return 0;
+  const f = sh.getRange(2, ID_COL, last - 1, 1).createTextFinder(id).matchEntireCell(true).findNext();
+  return f ? f.getRow() : 0;
+}
+function firstEmptyRow_(sh) {
+  const last = lastDataRow_(sh);
+  if (last >= 2) {
+    const v = sh.getRange(2, 1, last - 1, 7).getValues();
+    for (let i = 0; i < v.length; i++) if (v[i].every(x => x === '' || x === null)) return i + 2; // lấp chỗ dòng đã xoá
+  }
+  if (last + 1 > MAX_ROW) throw new Error('Bảng đã đủ 9.999 giao dịch');
+  return last + 1;
+}
+
+function upsert_(r) {
+  const sh = data_();
+  const amount = Math.round(Number(r.amount) || 0);
+  if (amount <= 0) throw new Error('Số tiền không hợp lệ');
+  const ds = toDateStr_(r.date) || Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  const date = Utilities.parseDate(ds, tz_(), 'yyyy-MM-dd');
+  const type = r.type === 'thu' ? 'Thu' : 'Chi';
+  const cat = String(r.cat || 'Khác').slice(0, 60);
+  const id = String(r.id || newId_());
+  const found = findRow_(sh, id);
+  const at = found || firstEmptyRow_(sh);
+  const keepNote = found ? sh.getRange(at, 7).getValue() : '';   // giữ Ghi chú bạn tự gõ trên Sheet
+  const row = [date, type, cat, String(r.note || cat).slice(0, 200), amount, String(r.method || 'Tiền mặt').slice(0, 40), keepNote, String(r.who || '').slice(0, 40)];
+  sh.getRange(at, 1, 1, 8).setValues([row]);
+  sh.getRange(at, ID_COL).setValue(id);
+  sh.getRange(at, 1).setNumberFormat('dd/MM/yyyy');
+  sh.getRange(at, 5).setNumberFormat('#,##0');
+  return { id: id, date: ds, month: ds.slice(0, 7), type: type === 'Thu' ? 'thu' : 'chi', cat: cat, note: row[3], amount: amount, method: row[5], who: row[7], at: id };
+}
+
+function remove_(id) {
+  const sh = data_();
+  const r = findRow_(sh, id);
+  if (r) { sh.getRange(r, 1, 1, 8).clearContent(); sh.getRange(r, ID_COL).clearContent(); } // xoá nội dung, không xoá dòng (giữ nguyên bảng và phần hướng dẫn)
+  return !!r;
 }

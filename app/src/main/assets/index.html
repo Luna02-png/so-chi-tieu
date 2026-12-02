@@ -109,7 +109,8 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
       <div><label for="who">Ai chi / ai nhận</label><select id="who"></select></div>
       <div><label for="date">Ngày</label><input type="date" id="date"></div>
     </div>
-    <label for="note">Ghi chú</label><input id="note" placeholder="VD: đi chợ, tiền học thêm…" maxlength="200">
+    <label for="method">Phương thức</label><select id="method"></select>
+    <label for="note">Nội dung</label><input id="note" placeholder="Nội dung, VD: cơm trưa, tiền học thêm…" maxlength="200">
     <div class="actions"><button class="btn" id="save" type="submit">Lưu khoản chi</button><button class="btn ghost" id="cancel" type="button" hidden>Huỷ sửa</button></div>
   </form>
 </section>
@@ -166,9 +167,9 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 
 <script>
 {
-const OUT=[['Ăn uống','#e4572e'],['Đi chợ','#f29e4c'],['Nhà, điện nước','#1240e0'],['Đi lại, xăng','#5b8def'],['Con cái, học','#17a398'],['Sức khoẻ','#d1495b'],['Mua sắm','#8e6c8a'],['Hiếu hỉ','#c9a227'],['Giải trí','#3c91e6'],['Khác','#7a7f8c']];
-const IN=[['Lương','#1f9d55'],['Thưởng','#2bb673'],['Kinh doanh','#0f7b6c'],['Thu khác','#6c8a7a']];
-const COLOR=Object.fromEntries([...OUT,...IN]);
+const PAL_OUT=['#e4572e','#1240e0','#5b8def','#f29e4c','#8e6c8a','#3c91e6','#d1495b','#17a398','#c9a227','#6b4f2a','#0f7b6c','#7a7f8c','#b5179e','#4d908e','#9c6644'];
+const PAL_IN=['#1f9d55','#2bb673','#0f7b6c','#53a548','#6c8a7a','#3f7d20'];
+let OUT=[],IN=[],COLOR={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -188,8 +189,18 @@ const getCfg=()=>{try{return JSON.parse(A.getConfig())}catch(e){return {url:'',k
 const setCfg=o=>{try{A.setConfig(JSON.stringify(o))}catch(e){}};
 
 let CFG=getCfg();
-const S={type:'chi',cat:'Ăn uống',month:today().slice(0,7),rows:[],members:ls.get('members',['Mẹ','Bố','Con']),budgets:ls.get('budgets',{}),editId:null,armed:null,loading:false};
+const S={type:'chi',cat:'',month:today().slice(0,7),rows:[],members:ls.get('members',['Mẹ','Bố','Con']),budgets:ls.get('budgets',{}),editId:null,armed:null,loading:false};
 let lastDel=null;
+S.catsOut=ls.get('catsOut',['Ăn uống','Nhà ở','Điện nước','Đi lại','Mua sắm','Giải trí','Sức khỏe','Gia đình','Du lịch','Hóa đơn','Đầu tư','Khác']);
+S.catsIn=ls.get('catsIn',['Lương','Thưởng','Trading','Kinh doanh','Đầu tư','Khác']);
+S.methods=ls.get('methods',['Tiền mặt','Ngân hàng','Thẻ tín dụng','Ví điện tử','Khác']);
+function applyLists(r){
+  if(r){if(Array.isArray(r.catsOut)&&r.catsOut.length)S.catsOut=r.catsOut;if(Array.isArray(r.catsIn)&&r.catsIn.length)S.catsIn=r.catsIn;if(Array.isArray(r.methods)&&r.methods.length)S.methods=r.methods;
+    ls.set('catsOut',S.catsOut);ls.set('catsIn',S.catsIn);ls.set('methods',S.methods);setCfg({catsOut:S.catsOut,catsIn:S.catsIn})}
+  OUT=S.catsOut.map((c,i)=>[c,PAL_OUT[i%PAL_OUT.length]]);IN=S.catsIn.map((c,i)=>[c,PAL_IN[i%PAL_IN.length]]);
+  COLOR=Object.fromEntries([...IN,...OUT]);
+}
+applyLists(null);
 
 function toast(msg,undo){$('tMsg').textContent=msg;$('tUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),undo?6000:3200)}
 const cats=()=>S.type==='chi'?OUT:IN;
@@ -208,7 +219,7 @@ $('sGo').onclick=async()=>{
   $('sGo').disabled=false;$('sGo').textContent='Kết nối';
   if(!r.ok){$('sErr').textContent=r.error||'Không kết nối được';$('sErr').hidden=false;return}
   S.members=r.members||S.members;S.budgets=r.budgets||{};ls.set('members',S.members);ls.set('budgets',S.budgets);
-  setCfg({url,key});CFG=getCfg();
+  setCfg({url,key});applyLists(r);CFG=getCfg();
   $('sWho').hidden=false;pickName=CFG.name&&S.members.includes(CFG.name)?CFG.name:'';$('sDone').disabled=!pickName;
   memberChips($('sMembers'),S.members,pickName,m=>{pickName=m;$('sDone').disabled=false});
 };
@@ -222,6 +233,8 @@ function drawForm(){
   const w=$('who'),cur=w.value||CFG.name;
   w.innerHTML=S.members.map(m=>`<option>${esc(m)}</option>`).join('');
   if(S.members.includes(cur))w.value=cur;
+  const me=$('method'),mc=me.value||CFG.method||'Tiền mặt';
+  me.innerHTML=S.methods.map(x=>`<option>${esc(x)}</option>`).join('');if(S.methods.includes(mc))me.value=mc;
   $('save').textContent=S.editId?'Cập nhật':(S.type==='chi'?'Lưu khoản chi':'Lưu khoản thu');
   $('cancel').hidden=!S.editId;
 }
@@ -232,7 +245,7 @@ $('amt').addEventListener('input',()=>setAmt(amtVal()));
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;setAmt(q==='x'?amtVal()*1000:q==='0'?0:amtVal()+Number(q))};
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;drawForm()}};
 $('tOut').onclick=()=>{S.type='chi';drawForm()};$('tIn').onclick=()=>{S.type='thu';drawForm()};
-function resetForm(){S.editId=null;setAmt(0);$('note').value='';$('date').value=today();drawForm()}
+function resetForm(){S.editId=null;setAmt(0);$('note').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
 $('cancel').onclick=resetForm;
 
 async function sendRow(r){
@@ -249,7 +262,8 @@ $('f').addEventListener('submit',async e=>{
   e.preventDefault();const amount=amtVal();
   if(!amount){$('amt').focus();toast('Nhập số tiền trước nhé.');return}
   const date=$('date').value||today();
-  const r={id:S.editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),type:S.type,amount,cat:S.cat,who:$('who').value,note:$('note').value.trim(),date};
+  const r={id:S.editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),type:S.type,amount,cat:S.cat,who:$('who').value,note:$('note').value.trim(),method:$('method').value,date};
+  if(!S.editId&&r.method!==CFG.method){setCfg({method:r.method});CFG.method=r.method}
   const wasEdit=!!S.editId;resetForm();
   const res=await sendRow(r);
   if(res.ok&&!res.queued)toast(r.date.slice(0,7)!==S.month?'Đã lưu vào tháng '+Number(r.date.slice(5,7))+'/'+r.date.slice(0,4):(wasEdit?'Đã cập nhật':'Đã lưu '+vnd(amount)));
@@ -262,7 +276,7 @@ async function load(){
   $('sync').textContent='Đang tải…';
   const r=await call({action:'list',month:S.month});
   if(!r.ok){$('sync').textContent=(r.error||'Không tải được')+'. Đang hiện số liệu lưu lần trước.';return}
-  S.rows=r.rows||[];S.members=r.members||S.members;S.budgets=r.budgets||{};
+  S.rows=r.rows||[];S.members=r.members||S.members;S.budgets=r.budgets||{};applyLists(r);
   ls.set('members',S.members);ls.set('budgets',S.budgets);cacheMonth();
   const d=new Date();$('sync').textContent='Đã đồng bộ lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+' · '+S.rows.length+' khoản trong tháng';
   render();drawSettings();
@@ -309,7 +323,7 @@ function drawList(){
   const days={};rows.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   $('list').innerHTML=Object.entries(days).map(([d,rs])=>{const sum=rs.reduce((a,r)=>a+(r.type==='chi'?-1:1)*(+r.amount||0),0);const dt=new Date(d+'T00:00');
     return `<div class="day"><h3><span>${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]||''}, ${dt.getDate()}/${dt.getMonth()+1}</span><span>${sum<0?'−':'+'}${vnd(Math.abs(sum))}</span></h3>`+rs.map(r=>
-      `<div class="tx ${r._wait?'wait':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div><button class="del ${S.armed===r.id?'arm':''}" data-del="${esc(r.id)}" aria-label="Xoá">${S.armed===r.id?'Xoá?':'✕'}</button></div>`).join('')+'</div>'}).join('');
+      `<div class="tx ${r._wait?'wait':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div><button class="del ${S.armed===r.id?'arm':''}" data-del="${esc(r.id)}" aria-label="Xoá">${S.armed===r.id?'Xoá?':'✕'}</button></div>`).join('')+'</div>'}).join('');
 }
 $('list').onclick=async e=>{
   const d=e.target.closest('[data-del]');
@@ -320,7 +334,7 @@ $('list').onclick=async e=>{
     if(r.ok){cacheMonth();toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true)}else{toast('Chưa xoá được: '+(r.error||'mất mạng'));load()}
     return}
   const t=e.target.closest('.tx');if(!t)return;const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
-  S.editId=r.id;S.type=r.type;S.cat=r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.who&&S.members.includes(r.who))$('who').value=r.who;
+  S.editId=r.id;S.type=r.type;S.cat=r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   window.scrollTo({top:0,behavior:'smooth'});
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};

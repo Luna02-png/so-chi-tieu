@@ -79,6 +79,9 @@ public class MainActivity extends Activity {
                 if (o.has("url")) Store.put(MainActivity.this, "url", o.optString("url").trim());
                 if (o.has("key")) Store.put(MainActivity.this, "key", o.optString("key").trim());
                 if (o.has("name")) Store.put(MainActivity.this, "name", o.optString("name").trim());
+                if (o.has("method")) Store.put(MainActivity.this, "method", o.optString("method").trim());
+                if (o.optJSONArray("catsOut") != null) Store.put(MainActivity.this, "catsOut", o.optJSONArray("catsOut").toString());
+                if (o.optJSONArray("catsIn") != null) Store.put(MainActivity.this, "catsIn", o.optJSONArray("catsIn").toString());
                 if (o.has("presets")) {
                     JSONArray ps = o.optJSONArray("presets");
                     if (ps != null) Store.put(MainActivity.this, "presets", ps.toString());
