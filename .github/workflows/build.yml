@@ -18,6 +18,7 @@ jobs:
         run: |
           npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
           node tests/ui-e2e.js apps-script/Code.gs
+          node tests/setup-e2e.js apps-script/Code.gs
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4

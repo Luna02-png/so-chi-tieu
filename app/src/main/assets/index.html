@@ -88,10 +88,12 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
   <header class="strip"><h1>Sổ chi tiêu gia đình</h1></header>
   <div class="band">
     <h2>Kết nối Google Sheet của gia đình</h2>
-    <p class="note" style="margin-top:0">Người cài Google Sheet sẽ gửi cho cả nhà 2 thứ: <b>link máy chủ</b> (kết thúc bằng /exec) và <b>mã gia đình</b> (6 ký tự).</p>
+    <p class="note" style="margin-top:0">Người cài Google Sheet bấm <b>"Gửi cài đặt cho người nhà"</b> trong app và gửi qua Zalo. Bạn chỉ cần sao chép cả tin nhắn đó rồi bấm nút dưới đây.</p>
+    <div class="actions" style="margin-top:6px"><button class="btn" id="sPaste" type="button">Dán thông tin cài đặt</button></div>
+    <p class="note">Hoặc tự nhập:</p>
     <label for="sUrl">Link máy chủ</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocapitalize="off" autocorrect="off">
     <label for="sKey">Mã gia đình</label><input id="sKey" placeholder="VD: K7Q2ZP" autocapitalize="characters" autocorrect="off">
-    <div class="actions"><button class="btn" id="sGo">Kết nối</button></div>
+    <div class="actions"><button class="btn ghost" id="sGo">Kết nối</button></div>
     <div id="sErr" class="warn" hidden></div>
     <div id="sWho" hidden>
       <label>Bạn là ai trong nhà?</label>
@@ -179,6 +181,8 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
   <div class="sec">
     <b>Kết nối</b>
     <p class="note" id="connInfo"></p>
+    <div class="actions"><button class="btn" id="shareSetup" type="button">Gửi cài đặt cho người nhà</button></div>
+    <p class="note">Gửi qua Zalo: người nhận cài app, sao chép tin nhắn, mở app và bấm "Dán thông tin cài đặt".</p>
     <div class="actions"><button class="btn ghost" id="changeMe" type="button">Đổi người dùng</button><button class="btn ghost" id="disc" type="button">Kết nối lại</button></div>
   </div>
 </section>
@@ -229,6 +233,18 @@ const cats=()=>S.type==='chi'?OUT:IN;
 let pickName='';
 function showSetup(){ $('app').hidden=true;$('setup').hidden=false;$('sUrl').value=CFG.url||'';$('sKey').value=CFG.key||'';$('sWho').hidden=true;$('sErr').hidden=true }
 function memberChips(box,list,cur,onPick){box.innerHTML=list.map(m=>`<button type="button" class="chip" aria-pressed="${m===cur}" data-m="${esc(m)}">${esc(m)}</button>`).join('');box.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;onPick(b.dataset.m);memberChips(box,list,b.dataset.m,onPick)}}
+/* Tách link máy chủ + mã gia đình từ một đoạn chữ bất kỳ (tin nhắn Zalo) */
+function parseSetup(t){t=String(t||'');
+  const u=(t.match(/https:\/\/script\.google(?:usercontent)?\.com\/[^\s"'<>]+?\/exec/)||[])[0]||'';
+  const rest=t.replace(u,' ');
+  const k=(rest.match(/(?:mã(?:\s*gia\s*đình)?|ma\s*gia\s*dinh|key)\s*[:：=]?\s*([A-Za-z0-9]{6})\b/i)||[])[1]||(rest.match(/(?:^|[^A-Za-z0-9\/._-])([A-Z0-9]{6})(?![A-Za-z0-9])/)||[])[1]||'';
+  return {url:u,key:k.toUpperCase()}}
+function fillSetup(t){const r=parseSetup(t);if(r.url)$('sUrl').value=r.url;if(r.key)$('sKey').value=r.key;return r}
+$('sPaste').onclick=()=>{let t='';try{t=A.readClipboard()}catch(e){}
+  const r=fillSetup(t);
+  if(r.url&&r.key){$('sGo').click()}
+  else{$('sErr').textContent=t?'Trong tin nhắn vừa sao chép chưa thấy đủ link máy chủ và mã gia đình. Hãy sao chép cả tin nhắn rồi bấm lại.':'Bộ nhớ tạm đang trống. Mở Zalo, giữ tay vào tin nhắn cài đặt → Sao chép, rồi quay lại bấm nút này.';$('sErr').hidden=false}};
+$('sUrl').addEventListener('input',()=>{const v=$('sUrl').value;if(/\s/.test(v.trim())||/mã|key/i.test(v)){const r=parseSetup(v);if(r.url){$('sUrl').value=r.url;if(r.key)$('sKey').value=r.key}}});
 $('sGo').onclick=async()=>{
   const url=$('sUrl').value.trim(),key=$('sKey').value.trim().toUpperCase();
   $('sErr').hidden=true;
@@ -385,6 +401,13 @@ $('saveSet').onclick=async()=>{
   $('saveSet').disabled=true;const r=await call({action:'saveSettings',members,budgets});$('saveSet').disabled=false;
   if(r.ok){toast('Đã lưu lên Google Sheet');load()}else toast('Chưa lưu được: '+(r.error||'lỗi'));
 };
+$('shareSetup').onclick=()=>{CFG=getCfg();const msg=`Sổ chi tiêu gia đình — thông tin cài đặt
+1. Cài app Sổ chi tiêu (file APK).
+2. Sao chép cả tin nhắn này, mở app, bấm "Dán thông tin cài đặt".
+
+Máy chủ: ${CFG.url}
+Mã gia đình: ${CFG.key}`;
+  try{A.share(msg)}catch(e){toast('Không mở được bảng chia sẻ')}};
 $('changeMe').onclick=()=>{showSetup();$('sGo').click()};
 $('disc').onclick=()=>showSetup();
 

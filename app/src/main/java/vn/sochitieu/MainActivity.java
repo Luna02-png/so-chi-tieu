@@ -1,6 +1,9 @@
 package vn.sochitieu;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
@@ -103,6 +106,29 @@ public class MainActivity extends Activity {
                 } else {
                     QuickNotify.cancel(getApplicationContext());
                 }
+            });
+        }
+
+        /** Đọc chữ trong bộ nhớ tạm (tin nhắn cài đặt sao chép từ Zalo). */
+        @JavascriptInterface
+        public String readClipboard() {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                ClipData cd = cm == null ? null : cm.getPrimaryClip();
+                if (cd == null || cd.getItemCount() == 0) return "";
+                CharSequence t = cd.getItemAt(0).coerceToText(MainActivity.this);
+                return t == null ? "" : t.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** Mở bảng chia sẻ của Android (Zalo, Messenger, SMS…). */
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                Intent it = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(it, "Gửi cài đặt cho người nhà"));
             });
         }
 
