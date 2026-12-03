@@ -161,7 +161,8 @@ public class MainActivity extends Activity {
                                     if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
                                         GoogleIdTokenCredential g = GoogleIdTokenCredential.createFrom(c.getData());
                                         String idToken = g.getIdToken();
-                                        Fb.auth(MainActivity.this).signInWithCredential(GoogleAuthProvider.getCredential(idToken, null));
+                                        // Không đăng nhập Firebase phía Android ở đây: nếu chạy song song với phần giao diện,
+                                        // lần đăng nhập ĐẦU TIÊN sẽ bị Firebase báo trùng (auth/duplicate-raw-id). Xem nativeSignIn().
                                         JSONObject o = new JSONObject();
                                         o.put("ok", true);
                                         o.put("idToken", idToken);
@@ -183,6 +184,15 @@ public class MainActivity extends Activity {
                             }
                         });
             });
+        }
+
+        /** Gọi SAU khi phần giao diện đã đăng nhập xong: đăng nhập Firebase phía Android cho nút ghi nhanh trên màn hình khoá. */
+        @JavascriptInterface
+        public void nativeSignIn(String idToken, String cb) {
+            runOnUiThread(() -> Fb.auth(MainActivity.this)
+                    .signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+                    .addOnCompleteListener(t -> reply(cb, t.isSuccessful() ? "{\"ok\":true}"
+                            : err(new Exception(t.getException() == null ? "Lỗi" : t.getException().getMessage())))));
         }
 
         @JavascriptInterface

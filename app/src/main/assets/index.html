@@ -274,10 +274,21 @@ $('gLogin').onclick=async()=>{
   try{
     const r=await bridge('googleSignIn','');
     if(!r.ok)throw new Error(r.error||'Chưa đăng nhập được');
-    await DB.signInWithGoogleIdToken(r.idToken);
-  }catch(e){$('lErr').textContent=(e&&e.message)||String(e);$('lErr').hidden=false}
+    try{await DB.signInWithGoogleIdToken(r.idToken)}
+    catch(e){
+      // Lần đầu tạo tài khoản có thể bị Firebase báo trùng nếu có yêu cầu khác chạy cùng lúc: chờ chút rồi thử lại
+      if(e&&/duplicate-raw-id|network-request-failed/.test(e.code||e.message)){await new Promise(x=>setTimeout(x,1500));await DB.signInWithGoogleIdToken(r.idToken)}
+      else throw e;
+    }
+    // Sau khi phần giao diện đăng nhập xong mới đăng nhập phía Android (cho nút ghi nhanh trên màn hình khoá)
+    if(A&&A.nativeSignIn){const n=await bridge('nativeSignIn',r.idToken);if(!n.ok)console.warn('nativeSignIn',n.error)}
+  }catch(e){$('lErr').textContent=loginMsg(e);$('lErr').hidden=false}
   $('gLogin').disabled=false;$('gLogin').textContent='Đăng nhập bằng Google';
 };
+function loginMsg(e){const c=(e&&(e.code||''))+' '+((e&&e.message)||'');
+  if(/network/.test(c))return 'Không có mạng. Kiểm tra mạng rồi bấm đăng nhập lại.';
+  if(/duplicate-raw-id/.test(c))return 'Firebase đang tạo tài khoản, bấm "Đăng nhập bằng Google" thêm lần nữa nhé.';
+  return (e&&e.message)||String(e)}
 DB.onAuth(async u=>{
   ME=u;
   if(!u){stopAll();show('login');return}

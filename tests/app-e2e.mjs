@@ -58,6 +58,7 @@ async function openUser(user) {
       setNotify: () => {}, readClipboard: () => window.__clip || '', share: t => window.__shared(t),
       googleSignIn: (a, id) => setTimeout(() => window.__cb(id, JSON.stringify({ ok: true, idToken: token })), 10),
       signOut: (a, id) => setTimeout(() => window.__cb(id, '{"ok":true}'), 10),
+      nativeSignIn: (t, id) => { window.__nativeCalls = (window.__nativeCalls || 0) + 1; window.__nativeAfterJs = !!window.DB.authUid(); setTimeout(() => window.__cb(id, '{"ok":true}'), 10); },
       call: (p, id) => window.__server(p).then(r => window.__cb(id, r)),
       add: (r, id) => window.__server(JSON.stringify({ action: 'add', row: JSON.parse(r) })).then(x => window.__cb(id, x)),
       flush: (a, id) => window.__cb(id, '{"ok":true,"left":0}')
@@ -86,6 +87,7 @@ try {
   await A.click('#gLogin');
   await waitText(A, '#bookName', /Sổ của Mẹ Na/);
   ok(true, 'đăng nhập xong tự có "Sổ của Mẹ Na" (sổ cá nhân), không phải cài gì');
+  ok(await A.evaluate(() => window.__nativeCalls === 1 && window.__nativeAfterJs === true), 'đăng nhập phía Android chạy SAU phần giao diện (không còn lỗi duplicate-raw-id)');
   await addTx(A, '45000', 'Ăn uống', 'ăn trưa');
   await waitText(A, '#list', /45\.000/);
   ok((await text(A, '#sOut')).includes('45.000'), 'ghi khoản chi 45.000 → hiện trong sổ và tổng chi');

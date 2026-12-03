@@ -61,6 +61,7 @@ export async function signInWithGoogleIdToken(idToken) {
 export async function setMyName(name) { if (auth.currentUser) await updateProfile(auth.currentUser, { displayName: name }); }
 export async function logout() { await signOut(auth); me = null; }
 export const currentUser = () => me;
+export const authUid = () => (auth && auth.currentUser ? auth.currentUser.uid : null);
 
 /* ---------------- Hồ sơ & sổ ---------------- */
 const userRef = () => doc(fs, 'users', me.uid);
