@@ -1,0 +1,93 @@
+# Sổ chi tiêu — toàn bộ logic của app
+
+> File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
+> (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
+> Phiên bản hiện tại: **2.1** (versionCode 12) — cập nhật 04/12/2026.
+
+## 1. Tổng quan
+- App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
+- **Đăng nhập Google** → tự có **sổ cá nhân**. Muốn dùng chung: tạo **sổ nhóm** → gửi **mã mời 8 ký tự**.
+- Dữ liệu lưu trên **Firebase** dự án `so-chi-tieu-eb0c0` (gói **Spark** miễn phí, Firestore đặt ở Singapore `asia-southeast1`). Mất mạng vẫn ghi, có mạng tự gửi.
+- Code: GitHub `Luna02-png/so-chi-tieu`. GitHub Actions tự kiểm tra + đóng gói APK mỗi lần đẩy lên `main`; APK + ảnh chụp + nhật ký test nằm ở nhánh `apk`.
+
+## 2. Cấu trúc code
+| Phần | File | Vai trò |
+|---|---|---|
+| Giao diện | `app/src/main/assets/index.html` | Toàn bộ màn hình (HTML/CSS/JS) chạy trong WebView |
+| Lớp dữ liệu | `web/fb.js` | Firebase JS: đăng nhập, sổ, mã mời, thu chi, xu hướng |
+| Xuất dữ liệu | `web/export.js` | Excel (.xlsx, SheetJS) + Google Sheet một chạm (Sheets API) |
+| Gói JS | `web/entry.js` → `assets/fb.js` | `npm run build:web` (esbuild) — `window.DB`, `window.EXP` |
+| Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo màn hình khoá |
+| Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
+| Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (40), `app-e2e.mjs` (53), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+
+WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
+
+## 3. Dữ liệu trên Firestore
+```
+users/{uid}            { name, email, bookIds[], activeBookId }            — chỉ chính người đó đọc/ghi
+invites/{CODE}         { bookId, bookName, createdBy }                     — ai đăng nhập cũng tra ĐÚNG 1 mã, không liệt kê được
+books/{bookId}         { name, type: personal|group, ownerUid, inviteCode,
+                         catsOut[], catsIn[], methods[], budgets{nhóm: số},
+                         extraPeople[], sheet{url,key}|null, gsheet{...}|null }
+books/{b}/members/{uid} { name, role: owner|member, email, code? }
+books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
+                         date 'yyyy-mm-dd', month 'yyyy-mm', by, at, updatedAt }
+```
+- Mã mời: 8 ký tự từ `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (bỏ 0/O/1/I). Đổi mã → mã cũ bị xoá, hết dùng được.
+- Danh mục mặc định: chi = Ăn uống, Nhà ở, Điện nước, Đi lại, Mua sắm, Giải trí, Sức khỏe, Gia đình, Du lịch, Hóa đơn, Đầu tư, Khác; thu = Lương, Thưởng, Trading, Kinh doanh, Đầu tư, Khác; phương thức = Tiền mặt, Ngân hàng, Thẻ tín dụng, Ví điện tử, Khác. Sửa được trong Cài đặt sổ.
+- "Ai chi" = tên thành viên trong sổ + `extraPeople` (người không dùng app, VD con nhỏ).
+
+## 4. Luật bảo mật (firestore.rules)
+- Chỉ **thành viên** (có `books/{b}/members/{uid}`) mới đọc/ghi sổ, thành viên, thu chi.
+- Tạo sổ: người tạo phải là `ownerUid`, tự thêm mình `role: owner` trong cùng 1 lần ghi.
+- Tham gia: tự thêm mình `role: member` với `code` = đúng `inviteCode` hiện tại của sổ.
+- Không tự nâng quyền, không đổi `ownerUid`. Chủ sổ mời ra được; ai cũng tự rời được. Chỉ chủ sổ xoá được sổ.
+- Khoản thu chi phải hợp lệ: `amount` là số > 0 và < 10^13; `type` ∈ {chi, thu}; `date` dạng `yyyy-mm-dd`; `month` = 7 ký tự đầu của `date`; chuỗi giới hạn độ dài (cat 60, note 300, who 60, method 40).
+- Người chưa đăng nhập: bị chặn hết (đã thử trên Firebase thật: 403).
+
+## 5. Luồng chính
+- **Đăng nhập**: Android Credential Manager (`GetSignInWithGoogleOption`, Web client ID `358561627164-6g07…`) → idToken → phần giao diện đăng nhập Firebase JS **trước** → xong mới đăng nhập Firebase phía Android (`nativeSignIn`) cho nút ghi nhanh. Chạy song song sẽ lỗi `auth/duplicate-raw-id` ở lần đầu (đã sửa ở 2.0.1); nếu vẫn gặp thì tự thử lại sau 1,5 giây.
+- **Lần đầu**: tạo `users/{uid}` + sổ cá nhân "Sổ của <tên>".
+- **Mở sổ**: theo dõi realtime sổ, thành viên, khoản trong tháng đang xem. Bị mời ra (không còn trong danh sách thành viên / bị chặn quyền) → báo, bỏ sổ khỏi danh sách, về sổ khác.
+- **Ghi khoản**: ghi ngay vào máy (Firestore offline) → tự gửi lên. Sửa = ghi đè cùng id. Xoá có "Hoàn tác".
+- **Xu hướng**: tuần (thứ 2→CN, 12 tuần), tháng (12), quý (8), năm (5); lọc theo nhóm; tính trong `fb.js` (`buckets`/`bucketize`) giống hệt Code.gs.
+- **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
+
+## 6. Ghi nhanh trên màn hình khoá (Android)
+- Thông báo ghim (kênh `quick_add`, hiện trên màn hình khoá): 2 nút cố định (mặc định "Ăn sáng 30k", "Đổ xăng 50k", mỗi máy tự sửa) + ô "Nhập khoản khác" (RemoteInput).
+- `Parse.java` hiểu: `45k`, `1tr2`, `2,5tr`, `350.000đ`, `30 ngàn`, `200` (<1000 → nghìn), `+15tr lương` (thu). Nhóm tự đoán theo từ khoá, chọn tên có trong danh mục của sổ.
+- Ghi thẳng vào Firestore (`books/{bookId}/tx`) bằng Firebase phía Android; chờ tối đa 8 giây, mất mạng thì báo "đang chờ mạng". Cần đã đăng nhập + đã mở sổ trong app (`bookId`, `name`, `method` lưu trong SharedPreferences).
+- Có thể bị hãng máy bắt mở khoá khi gõ chữ trên màn hình khoá (2 nút cố định luôn dùng được).
+
+## 7. Google Sheet & Excel (Cài đặt → "Google Sheet & Excel")
+### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã)
+- Bấm "Tạo Google Sheet cho sổ này" → Android `AuthorizationClient` xin quyền **`drive.file`** (chỉ file do app tạo; Google xếp loại non-sensitive, không cần nộp duyệt; đã khai báo ở Google Auth Platform → Data access; Google Sheets API đã bật).
+- App tạo file "Sổ chi tiêu – <tên sổ>" (locale vi_VN, giờ VN) trong Drive của người bấm, tab `CHI_TIET` (Ngày, Loại, Nhóm, Nội dung, Số tiền, Phương thức, Người) + `TONG_HOP` (theo tháng 24 tháng gần nhất, chi theo nhóm năm nay, theo người năm nay, biểu đồ đường Thu/Chi theo tháng — vẽ 1 lần).
+- Lưu `books/{b}.gsheet = { id, url, s1, s2, formatted, title, ownerUid, ownerName }`.
+- **Máy của người tạo file** (ownerUid) theo dõi mọi khoản của sổ; có thay đổi (của bất kỳ ai) → gom 3 giây → **ghi đè toàn bộ** 2 tab (luôn khớp app). Thay đổi của người khác lúc máy đó tắt app sẽ cập nhật ở lần mở app sau.
+- Thành viên khác thấy "đang được cập nhật vào Google Sheet của <tên>"; muốn xem file thì người tạo chia sẻ trong Drive.
+- Token Drive giữ 50 phút; hết hạn thì xin lại im lặng, cần hộp thoại thì báo bấm "Cập nhật ngay". File bị xoá (404) → báo "Ngừng tự cập nhật" rồi tạo lại.
+### 7.2 Xuất Excel
+- Phạm vi: tháng đang xem / cả năm nay / toàn bộ sổ → file `So-chi-tieu_<ten-so>_<phạm vi>.xlsx` (trang "Chi tiết" có ngày thật + lọc; trang "Tổng hợp" theo tháng, nhóm, người) → bảng chia sẻ Android (FileProvider `vn.sochitieu.giadinh.files`).
+### 7.3 Nâng cao: file Google Sheet có sẵn + Apps Script (mục thu gọn)
+- Dành cho file QUAN_LY_CHI_TIEU có Apps Script (`Code.gs`): dán link `…/exec` + mã file (ô B2 tab APP_CAI_DAT) → "Lưu và kiểm tra".
+- Mỗi khoản ghi/xoá → gửi sang Apps Script (mất mạng thì xếp hàng gửi sau); có "Nhập dữ liệu cũ từ Sheet" và "Đẩy toàn bộ sổ lên Sheet" (lệnh `bulk`). Danh sách người → APP_CAI_DAT!B3 (tab THEO_NGUOI tự theo).
+- Code.gs: ghi tab CHI_TIEU cột A–G + H "Người" + Z "Mã dòng"; giữ DASHBOARD/CHECK; setup mở rộng 10.000 dòng, đổi giờ VN, tự dò dấu `,`/`;` cho công thức THEO_NGUOI.
+
+## 8. Cập nhật & phát hành
+- Sửa code → `git push` lên `main` → Actions: test Code.gs → build JS → test luật (emulator) → test app 3 người (emulator + Sheets/Apps Script giả) → unit test → build APK (ký `app/release.jks`, cài đè được) → chạy thử Android 13 ảo → nhánh `apk`.
+- Sửa Code.gs: dán vào Apps Script → Triển khai → Quản lý bản triển khai → Phiên bản mới (link giữ nguyên).
+- Sửa luật: sửa `firestore.rules` → test đạt → dán vào Firebase Console → Firestore → Rules → Publish.
+
+## 9. Giới hạn / việc sau
+- Chưa tự kiểm tra được: đăng nhập Google và quyền Drive trên **điện thoại thật** (máy ảo không có tài khoản Google); hành vi ô gõ trên màn hình khoá theo hãng máy.
+- Đăng nhập bằng số điện thoại: cần gói Blaze (gắn thẻ, SMS tính phí) — chưa bật.
+- Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
+
+## 10. Nhật ký thay đổi
+- **2.1** (04/12/2026): Google Sheet một chạm (drive.file), Xuất Excel, giấu đồng bộ Apps Script vào "Nâng cao"; sửa: khoản do chính người giữ file ghi cũng tự cập nhật sang Sheet.
+- **2.0.1** (03/12/2026): sửa lỗi đăng nhập lần đầu `auth/duplicate-raw-id`.
+- **2.0** (02/12/2026): chuyển sang Firebase: đăng nhập Google, sổ cá nhân/nhóm, mã mời, luật bảo mật; đồng bộ Apps Script tuỳ chọn; mời ra thì tự rời sổ.
+- **1.x** (02/12/2026): bản Google Sheet + Apps Script, ghi nhanh màn hình khoá, biểu đồ xu hướng, tab THEO_NGUOI.
