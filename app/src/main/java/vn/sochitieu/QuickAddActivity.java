@@ -352,9 +352,8 @@ public class QuickAddActivity extends Activity {
             android.app.Notification n = sbn.getNotification();
             boolean hide = mode == 1 && n.visibility != android.app.Notification.VISIBILITY_PUBLIC;
             android.app.Notification shown = hide && n.publicVersion != null ? n.publicVersion : n;
-            CharSequence title = shown.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
-            CharSequence text = shown.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT);
-            if (text == null) text = shown.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
+            CharSequence title = NotiListener.title(shown);
+            CharSequence text = NotiListener.text(shown);
             String app = sbn.getPackageName();
             android.graphics.drawable.Drawable icon = null;
             try {

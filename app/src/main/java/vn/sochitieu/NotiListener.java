@@ -76,12 +76,55 @@ public class NotiListener extends NotificationListenerService {
             if (s.getPackageName().equals(c.getPackageName())) continue;           // bỏ thông báo của chính app
             if (n.visibility == Notification.VISIBILITY_SECRET) continue;          // app yêu cầu không hiện trên màn hình khoá
             if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 && groupsWithChildren.contains(s.getPackageName() + "|" + n.getGroup())) continue;
-            CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE), x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
-            if ((t == null || t.length() == 0) && (x == null || x.length() == 0)) continue;
+            if (isEmpty(title(n)) && isEmpty(text(n))) continue;
             out.add(s);
         }
         Collections.sort(out, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
         return out;
+    }
+
+    static boolean isEmpty(CharSequence c) { return c == null || c.toString().trim().isEmpty(); }
+
+    /** Tiêu đề: tiêu đề thường → tên cuộc trò chuyện (Messenger, Zalo…) → người gửi tin cuối. */
+    static CharSequence title(Notification n) {
+        android.os.Bundle e = n.extras;
+        CharSequence t = e.getCharSequence(Notification.EXTRA_TITLE);
+        if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+        if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_TITLE_BIG);
+        if (isEmpty(t)) { android.os.Bundle last = lastMessage(e); if (last != null) t = last.getCharSequence("sender"); }
+        return t;
+    }
+
+    /** Nội dung: tin nhắn (kiểu hội thoại) → chữ dài → chữ thường → danh sách (kiểu hộp thư) → chữ chạy. */
+    static CharSequence text(Notification n) {
+        android.os.Bundle e = n.extras;
+        android.os.Bundle last = lastMessage(e);
+        if (last != null && !isEmpty(last.getCharSequence("text"))) {
+            CharSequence who = last.getCharSequence("sender");
+            boolean group = e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false);
+            return (group && !isEmpty(who) ? who + ": " : "") + last.getCharSequence("text").toString();
+        }
+        CharSequence t = e.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_TEXT);
+        if (isEmpty(t)) {
+            CharSequence[] lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            if (lines != null && lines.length > 0) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = Math.max(0, lines.length - 3); i < lines.length; i++) { if (sb.length() > 0) sb.append('\n'); sb.append(lines[i]); }
+                t = sb;
+            }
+        }
+        if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_SUB_TEXT);
+        if (isEmpty(t) && n.tickerText != null) t = n.tickerText;
+        return t;
+    }
+
+    private static android.os.Bundle lastMessage(android.os.Bundle e) {
+        try {
+            android.os.Parcelable[] ms = e.getParcelableArray(Notification.EXTRA_MESSAGES);
+            if (ms != null && ms.length > 0 && ms[ms.length - 1] instanceof android.os.Bundle) return (android.os.Bundle) ms[ms.length - 1];
+        } catch (Exception ignored) {}
+        return null;
     }
 
     static void dismiss(String key) {

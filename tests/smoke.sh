@@ -78,6 +78,9 @@ if grep -q 'Truy cập thông báo' smoke/qa6.xml; then echo "BAO_CHUA_BAT_QUYEN
 adb shell wm dismiss-keyguard; sleep 2
 adb shell cmd notification allow_listener $PKG/vn.sochitieu.NotiListener; sleep 2
 adb shell cmd notification post -S bigtext -t TinNhanThu smoke1 MeOiToiNayAnGi >/dev/null 2>&1; sleep 2
+# Thêm thông báo kiểu tin nhắn (như Messenger/Zalo) và kiểu hộp thư (như Gmail)
+adb shell cmd notification post -S messaging --conversation NhomGiaDinh --message Bo:ToiNayAnLau smoke2 x >/dev/null 2>&1
+adb shell cmd notification post -S inbox --line DonHangDaGiao --line HoaDonDienThang12 -t HopThu smoke3 x >/dev/null 2>&1; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell input keyevent KEYCODE_SLEEP; sleep 4
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
@@ -101,6 +104,8 @@ n=re.search(r'text="MeOiToiNayAnGi"[^>]*bounds="\[\d+,(\d+)\]',x)
 print("THONG_BAO_O_NUA_DUOI" if n and int(n.group(1)) >= h*0.5 else "THONG_BAO_KHONG_HIEN")
 PY
 grep -q "KHUNG_NUA_TREN" smoke/result.txt && grep -q "THONG_BAO_O_NUA_DUOI" smoke/result.txt || exit 1
+grep -q 'ToiNayAnLau' smoke/qa3.xml && echo "HIEN_THONG_BAO_KIEU_TIN_NHAN" | tee -a smoke/result.txt || { echo "THIEU_THONG_BAO_KIEU_TIN_NHAN" | tee -a smoke/result.txt; exit 1; }
+grep -q 'HoaDonDienThang12' smoke/qa3.xml && echo "HIEN_THONG_BAO_KIEU_HOP_THU" | tee -a smoke/result.txt || { echo "THIEU_THONG_BAO_KIEU_HOP_THU" | tee -a smoke/result.txt; exit 1; }
 # Đồng hồ trên bảng phải chạy theo thời gian thực
 adb shell settings put system screen_off_timeout 1800000
 T1=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa3.xml | head -1)
