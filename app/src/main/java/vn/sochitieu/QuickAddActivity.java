@@ -239,7 +239,7 @@ public class QuickAddActivity extends Activity {
         spMeth.setAdapter(darkAdapter(ms));
         int mi = ms.indexOf(Store.get(this, "method", "Tiền mặt"));
         if (mi >= 0) spMeth.setSelection(mi);
-        etNew = input("Tên danh mục mới (VD: Tiết kiệm)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
+        etNew = input("Danh mục mới, VD: Tiết kiệm", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
         etNew.setVisibility(View.GONE);
         LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpNew.setMargins(0, dp(8), 0, 0);
