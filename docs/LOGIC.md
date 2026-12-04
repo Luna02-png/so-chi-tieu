@@ -2,7 +2,7 @@
 
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
-> Phiên bản hiện tại: **2.1** (versionCode 12) — cập nhật 04/12/2026.
+> Phiên bản hiện tại: **2.2** (versionCode 13) — cập nhật 04/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -17,7 +17,7 @@
 | Lớp dữ liệu | `web/fb.js` | Firebase JS: đăng nhập, sổ, mã mời, thu chi, xu hướng |
 | Xuất dữ liệu | `web/export.js` | Excel (.xlsx, SheetJS) + Google Sheet một chạm (Sheets API) |
 | Gói JS | `web/entry.js` → `assets/fb.js` | `npm run build:web` (esbuild) — `window.DB`, `window.EXP` |
-| Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo màn hình khoá |
+| Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
 | Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (40), `app-e2e.mjs` (53), `ParseTest` (unit), `smoke.sh` (Android ảo) |
@@ -56,10 +56,18 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 
 ## 6. Ghi nhanh trên màn hình khoá (Android)
-- Thông báo ghim (kênh `quick_add`, hiện trên màn hình khoá): 2 nút cố định (mặc định "Ăn sáng 30k", "Đổ xăng 50k", mỗi máy tự sửa) + ô "Nhập khoản khác" (RemoteInput).
-- `Parse.java` hiểu: `45k`, `1tr2`, `2,5tr`, `350.000đ`, `30 ngàn`, `200` (<1000 → nghìn), `+15tr lương` (thu). Nhóm tự đoán theo từ khoá, chọn tên có trong danh mục của sổ.
-- Ghi thẳng vào Firestore (`books/{bookId}/tx`) bằng Firebase phía Android; chờ tối đa 8 giây, mất mạng thì báo "đang chờ mạng". Cần đã đăng nhập + đã mở sổ trong app (`bookId`, `name`, `method` lưu trong SharedPreferences).
-- Có thể bị hãng máy bắt mở khoá khi gõ chữ trên màn hình khoá (2 nút cố định luôn dùng được).
+- **Thông báo ghim** kênh `quick_add_lock`, mức DEFAULT nhưng tắt âm thanh/rung/đèn, hiện công khai trên màn hình khoá. Kênh cũ `quick_add` (mức LOW) bị xoá khi chạy, vì Android 12+ ẩn thông báo "im lặng" trên màn hình khoá.
+  - Chạm vào thông báo hoặc nút **"Ghi khoản khác"** mở **bảng ghi nhanh** (`QuickAddActivity`).
+  - 2 nút ghi một chạm (mặc định "Ăn sáng 30k", "Đổ xăng 50k", mỗi máy tự sửa) ghi ngay qua `QuickReceiver`.
+- **Bảng ghi nhanh `QuickAddActivity`**: `showWhenLocked` + `turnScreenOn`, hiện đè lên màn hình khoá, máy vẫn khoá. Task riêng (`taskAffinity vn.sochitieu.quickadd`), không hiện trong Gần đây.
+  - Chọn **− Khoản chi / + Khoản thu** (bạn tự chọn). Danh sách danh mục đổi theo loại.
+  - Ô **Danh mục**: danh mục của sổ đang dùng (`catsOut`/`catsIn` app lưu khi mở sổ; chưa có thì mặc định), cuối danh sách có **"Khác (danh mục mới)…"**. Chọn mục này hiện ô gõ tên danh mục mới; khi lưu, danh mục được thêm vào sổ (`arrayUnion` lên `books/{bookId}`) và vào máy.
+  - Ô **Số tiền**: bàn phím số, tự chấm hàng nghìn, nút +10k…+500k, ×1.000, Xoá. Ghi chú không bắt buộc.
+  - Chỉ cho THÊM khoản, **không hiện số liệu sổ**.
+- `QuickAdd.write` (dùng chung cho bảng và 2 nút): ghi `books/{bookId}/tx/{id}` gồm type, amount, cat, note, who, method, date, month, by, at, updatedAt. Chờ tối đa 6 giây; quá thì báo "Có mạng sẽ tự gửi lên" (Firestore tự gửi sau). Bật đồng bộ Apps Script thì gửi thêm dòng. Chưa đăng nhập/chưa mở sổ thì báo "Mở app và đăng nhập Google trước đã".
+- Cài đặt → Ghi nhanh: nút **"Thử bảng ghi nhanh"** và **"Cài đặt hiện trên màn hình khoá"** (mở cài đặt kênh thông báo; máy OPPO/Realme/Xiaomi có thể phải bật "Màn hình khoá" cho app).
+- `Parse.java` (hiểu `45k`, `1tr2`, `+15tr lương`…) vẫn giữ cho bộ test, nhưng thông báo không còn ô gõ chữ (RemoteInput), vì nhiều hãng bắt mở khoá khi gõ ở đó.
+- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash.
 
 ## 7. Google Sheet & Excel (Cài đặt → "Google Sheet & Excel")
 ### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã)
@@ -82,11 +90,12 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Sửa luật: sửa `firestore.rules` → test đạt → dán vào Firebase Console → Firestore → Rules → Publish.
 
 ## 9. Giới hạn / việc sau
-- Chưa tự kiểm tra được: đăng nhập Google và quyền Drive trên **điện thoại thật** (máy ảo không có tài khoản Google); hành vi ô gõ trên màn hình khoá theo hãng máy.
+- Chưa tự kiểm tra được: đăng nhập Google và quyền Drive trên **điện thoại thật** (máy ảo không có tài khoản Google); bảng ghi nhanh trên màn hình khoá của từng hãng máy (đã chạy đúng trên máy ảo Android 13).
 - Đăng nhập bằng số điện thoại: cần gói Blaze (gắn thẻ, SMS tính phí) — chưa bật.
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.2** (04/12/2026): bảng ghi nhanh hiện trên màn hình khoá không cần mở khoá (Chi/Thu, Danh mục, Số tiền; "Khác" thêm danh mục mới vào sổ); thông báo đổi kênh để hiện được trên màn hình khoá Android 12+; bỏ ô gõ chữ trong thông báo.
 - **2.1** (04/12/2026): Google Sheet một chạm (drive.file), Xuất Excel, giấu đồng bộ Apps Script vào "Nâng cao"; sửa: khoản do chính người giữ file ghi cũng tự cập nhật sang Sheet.
 - **2.0.1** (03/12/2026): sửa lỗi đăng nhập lần đầu `auth/duplicate-raw-id`.
 - **2.0** (02/12/2026): chuyển sang Firebase: đăng nhập Google, sổ cá nhân/nhóm, mã mời, luật bảo mật; đồng bộ Apps Script tuỳ chọn; mời ra thì tự rời sổ.
