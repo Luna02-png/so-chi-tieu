@@ -2,7 +2,7 @@
 
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
-> Phiên bản hiện tại: **2.2** (versionCode 13) — cập nhật 04/12/2026.
+> Phiên bản hiện tại: **2.3** (versionCode 14) — cập nhật 04/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -56,6 +56,12 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 
 ## 6. Ghi nhanh trên màn hình khoá (Android)
+- **Bảng tự hiện mỗi khi khoá máy (từ 2.3)**: `LockService` là dịch vụ nền (foreground, loại `specialUse`, dùng chung thông báo ghim ID 7). Dịch vụ nghe `SCREEN_OFF`: tắt màn hình thì đặt sẵn `QuickAddActivity` (chế độ `lock`) lên trên màn hình khoá, nên bật màn hình lên là thấy ngay. Nghe thêm `SCREEN_ON` dự phòng: máy đang khoá mà bảng chưa hiện thì mở. Đang gọi điện thì không hiện.
+  - Điều kiện chạy: công tắc **"Bảng ghi nhanh trên màn hình khoá"** (`lockOn`, mặc định bật) **và** quyền **"Hiển thị trên ứng dụng khác"** (`SYSTEM_ALERT_WINDOW`, để được mở màn hình từ nền). `LockService.sync()` chạy khi mở app, khi đổi công tắc, khi khởi động máy.
+  - **Xiaomi/Redmi/POCO** (MIUI/HyperOS): còn phải bật trong Quyền khác: **"Hiển thị trên màn hình khoá"** (AppOps 10020) + **"Mở cửa sổ mới khi đang chạy nền"** (10021), cộng thêm Tự khởi động và Pin "Không hạn chế". `Perms.java` đọc trạng thái 10020/10021 và mở thẳng trang quyền của Xiaomi (`com.miui.securitycenter`). Cài đặt hiện danh sách ✓ / ! / • kèm nút "Mở".
+  - Giao diện chế độ khoá: hình nền máy + lớp tối; tiêu đề **"GHI NHANH CHI TIÊU"** (kèm tên sổ), thẻ trắng (Chi/Thu, Danh mục, Số tiền, Ghi chú, Huỷ/Lưu), bên dưới là **giờ lớn + thứ, ngày/tháng/năm** và nút "Mở khoá máy ›" (gọi `requestDismissKeyguard`). Không tự bật bàn phím. Lưu xong thì xoá ô và báo "✓ đã ghi…", giữ bảng để ghi tiếp. Huỷ thì ẩn bảng, hiện màn hình khoá thường.
+  - Mở khoá (vân tay/khuôn mặt/mã) → `USER_PRESENT` → bảng tự đóng. Bật màn hình mà máy không khoá → bảng tự đóng.
+  - Test máy ảo: cấp quyền bằng `appops`, mở app với `--ez lockOn true`, kiểm tra dịch vụ chạy foreground → Home → tắt rồi bật màn hình → bảng hiện, `KeyguardShowing=true`; `wm dismiss-keyguard` → bảng ẩn.
 - **Thông báo ghim** kênh `quick_add_lock`, mức DEFAULT nhưng tắt âm thanh/rung/đèn, hiện công khai trên màn hình khoá. Kênh cũ `quick_add` (mức LOW) bị xoá khi chạy, vì Android 12+ ẩn thông báo "im lặng" trên màn hình khoá.
   - Chạm vào thông báo hoặc nút **"Ghi khoản khác"** mở **bảng ghi nhanh** (`QuickAddActivity`).
   - 2 nút ghi một chạm (mặc định "Ăn sáng 30k", "Đổ xăng 50k", mỗi máy tự sửa) ghi ngay qua `QuickReceiver`.
@@ -95,6 +101,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.3** (04/12/2026): bảng "GHI NHANH CHI TIÊU" tự hiện trên màn hình khoá mỗi lần bật màn hình (theo mẫu người dùng vẽ: tiêu đề, bảng, ngày giờ); danh sách quyền và nút mở quyền riêng cho Xiaomi; mở khoá thì bảng tự ẩn.
 - **2.2** (04/12/2026): bảng ghi nhanh hiện trên màn hình khoá không cần mở khoá (Chi/Thu, Danh mục, Số tiền; "Khác" thêm danh mục mới vào sổ); thông báo đổi kênh để hiện được trên màn hình khoá Android 12+; bỏ ô gõ chữ trong thông báo.
 - **2.1** (04/12/2026): Google Sheet một chạm (drive.file), Xuất Excel, giấu đồng bộ Apps Script vào "Nâng cao"; sửa: khoản do chính người giữ file ghi cũng tự cập nhật sang Sheet.
 - **2.0.1** (03/12/2026): sửa lỗi đăng nhập lần đầu `auth/duplicate-raw-id`.
