@@ -70,6 +70,18 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .sw input{width:52px;height:30px;min-height:0;accent-color:var(--cob)}
 .pre{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:8px}.pre select{grid-column:1/-1}
 .sec{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:6}
+.top .strip{position:static}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--cob);padding:0 8px 8px;gap:6px}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;border:0;color:#dfe6ff;font:600 13px Roboto,sans-serif;padding:8px 2px;border-radius:12px;min-height:58px}
+.nav button svg{width:24px;height:24px}
+.nav button[aria-current=page]{background:#fff;color:var(--cob)}
+.subnav{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:none}
+.subnav::-webkit-scrollbar{display:none}
+.subnav button{flex:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:600 14px Roboto,sans-serif;min-height:40px}
+.subnav button[aria-pressed=true]{background:var(--cobi);border-color:var(--cobi);color:var(--on)}
+[data-pg] .sec[data-sub]{border-top:0;margin-top:0;padding-top:0}
 .bud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .toast{position:fixed;left:12px;right:12px;bottom:16px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;display:none;gap:12px;align-items:center;justify-content:space-between;z-index:9;font-size:15px}
 .toast.on{display:flex}.toast button{background:none;border:0;color:var(--cobi);font:700 15px Roboto,sans-serif;min-height:36px;filter:invert(1) hue-rotate(180deg)}
@@ -109,13 +121,17 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 
 <!-- ===== App ===== -->
 <div id="app" hidden>
+<div class="top">
 <header class="strip">
   <button class="bookbtn" id="bookBtn" type="button" aria-label="Đổi sổ"><span id="bookName">Sổ chi tiêu</span> ▾</button>
   <button class="ib" id="mPrev" aria-label="Tháng trước">‹</button><span class="mon" id="mLbl"></span><button class="ib" id="mNext" aria-label="Tháng sau">›</button>
   <button class="ib" id="reload" aria-label="Tải lại">⟳</button>
 </header>
+<nav class="nav" id="nav" aria-label="Các trang"></nav>
+<div class="subnav" id="subnav" hidden></div>
+</div>
 
-<section class="band">
+<section class="band" data-pg="ghi">
   <form class="panel" id="f" autocomplete="off">
     <div class="tt"><button type="button" class="out" id="tOut" aria-pressed="true">− Khoản chi</button><button type="button" class="in" id="tIn" aria-pressed="false">+ Khoản thu</button></div>
     <input class="amt" id="amt" inputmode="numeric" placeholder="0 ₫" aria-label="Số tiền">
@@ -131,7 +147,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   </form>
 </section>
 
-<section class="band" style="padding-top:0">
+<section class="band" style="padding-top:0" data-pg="ghi">
   <div class="panel">
     <div class="cap">Còn lại tháng này</div>
     <div class="big" id="bal">0 ₫</div>
@@ -144,7 +160,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <p class="note" id="sync"></p>
 </section>
 
-<section class="band" id="trend">
+<section class="band" id="trend" data-pg="tk" data-sub="xu">
   <h2>Xu hướng thu chi</h2>
   <div class="seg2" role="group" aria-label="Xem theo"><button data-u="week">Tuần</button><button data-u="month" aria-pressed="true">Tháng</button><button data-u="quarter">Quý</button><button data-u="year">Năm</button></div>
   <div class="trf"><select id="trCat" aria-label="Lọc nhóm"></select><button class="lg" id="lgThu" aria-pressed="true"><i style="background:var(--grn)"></i>Thu</button><button class="lg" id="lgChi" aria-pressed="true"><i style="background:var(--red)"></i>Chi</button></div>
@@ -154,18 +170,17 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <p class="note" id="trSum"></p>
 </section>
 
-<section class="band"><h2>Chi theo danh mục</h2><div id="byCat"></div></section>
-<section class="band"><h2>Chi theo người</h2><div id="byWho"></div></section>
+<section class="band" data-pg="tk" data-sub="dm"><h2>Chi theo danh mục</h2><div id="byCat"></div></section>
+<section class="band" data-pg="tk" data-sub="ng"><h2>Chi theo người</h2><div id="byWho"></div></section>
 
-<section class="band">
+<section class="band" data-pg="so">
   <h2>Sổ ghi tháng này</h2>
   <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option></select></div>
   <div id="list"></div>
 </section>
 
-<section class="band">
-  <h2>Cài đặt</h2>
-  <div class="panel">
+<section class="band" data-pg="cd">
+  <div class="panel sec" data-sub="gn">
     <div class="sw"><div><b>Bảng ghi nhanh trên màn hình khoá</b><div class="cap">Khoá máy rồi bật màn hình là thấy ngay khung Chi/Thu, Danh mục, Số tiền ở nửa trên; giờ ở giữa; thông báo ở nửa dưới. Vuốt nhanh lên để mở khoá; mở khoá xong bảng tự ẩn.</div></div><input type="checkbox" id="lkOn"></div>
     <div id="lkBox"></div>
     <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim có 2 nút ghi một chạm; chạm vào thông báo cũng mở bảng ghi nhanh.</div></div><input type="checkbox" id="nOn"></div>
@@ -179,7 +194,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
       <div class="actions"><button class="btn ghost" id="savePre" type="button">Lưu nút ghi nhanh</button></div>
     </div>
   </div>
-  <div class="sec" id="bookSec">
+  <div class="sec" id="bookSec" data-sub="so">
     <b>Sổ đang dùng</b>
     <label for="bkName">Tên sổ</label><input id="bkName" maxlength="80">
     <div id="inviteBox">
@@ -199,7 +214,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="actions"><button class="btn" id="saveSet" type="button">Lưu cài đặt sổ</button></div>
     <div class="actions"><button class="btn ghost" id="leaveBook" type="button">Rời sổ này</button></div>
   </div>
-  <div class="sec" id="booksSec">
+  <div class="sec" id="booksSec" data-sub="cac">
     <b>Các sổ của bạn</b>
     <div id="bkList"></div>
     <label for="newBook">Tạo sổ nhóm mới (gia đình, nhóm bạn…)</label>
@@ -207,6 +222,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <label for="joinCode">Tham gia bằng mã mời</label>
     <div class="pre"><input id="joinCode" placeholder="VD: K7Q2ZP4M" autocapitalize="characters"><button class="btn ghost" id="joinBtn" type="button">Tham gia</button></div>
   </div>
+  <div data-sub="gs">
   <div class="sec" id="exportSec">
     <b>Google Sheet &amp; Excel</b>
     <div id="gsBox">
@@ -215,8 +231,10 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
       <p class="note" id="gsStatus"></p>
     </div>
     <label for="xlScope">Xuất file Excel</label>
-    <div class="pre"><select id="xlScope"><option value="month">Tháng đang xem</option><option value="year">Cả năm nay</option><option value="all">Toàn bộ sổ</option></select><button class="btn ghost" id="xlBtn" type="button">Xuất Excel</button></div>
-    <p class="note">File .xlsx gồm bảng chi tiết và bảng tổng hợp theo tháng, nhóm, người. Gửi qua Zalo, lưu Drive, mở bằng Google Sheets hoặc Excel đều được.</p>
+    <div class="pre"><select id="xlScope"><option value="month">Tháng đang xem</option><option value="year">Cả năm nay</option><option value="all">Toàn bộ sổ</option></select></div>
+    <div class="actions"><button class="btn" id="xlBtn" type="button">Xuất Excel vào Drive</button><button class="btn ghost" id="xlShare" type="button">Gửi file</button></div>
+    <p class="note">File .xlsx (bảng chi tiết + tổng hợp theo tháng, nhóm, người) được lưu vào thư mục <b>A_QUẢN LÝ CHI TIÊU</b> trong Google Drive của bạn. "Gửi file" để gửi qua Zalo, email…</p>
+    <p class="note" id="xlStatus"></p>
   </div>
   <details class="sec" id="advSheet">
   <summary>Nâng cao: đồng bộ vào file Google Sheet có sẵn (Apps Script)</summary>
@@ -230,7 +248,8 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <p class="note" id="shStatus"></p>
   </div>
   </details>
-  <div class="sec">
+  </div>
+  <div class="sec" data-sub="tk">
     <b>Tài khoản</b>
     <p class="note" id="acct"></p>
     <div class="actions"><button class="btn ghost" id="logout" type="button">Đăng xuất</button></div>
@@ -456,6 +475,32 @@ function drawList(){
       `<div class="tx ${r._wait?'wait':''} ${S.armed===r.id?'armed':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div>${S.armed===r.id?`<button class="del" data-del="${esc(r.id)}" aria-label="Xoá khoản này">${TRASH}Xoá</button>`:'<span></span>'}</div>`).join('')+'</div>'}).join('')
     +'<p class="lphint">Chạm vào khoản để sửa · Ấn giữ để hiện nút xoá</p>';
 }
+/* ===== Trang: thanh công cụ lớn ở trên, mỗi mục một trang; Thống kê và Cài đặt có nhánh con ===== */
+const IC={ghi:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',so:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
+  tk:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',cd:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+const PAGES=[['ghi','Ghi chép'],['so','Sổ ghi'],['tk','Thống kê'],['cd','Cài đặt']];
+const SUBS={tk:[['xu','Xu hướng'],['dm','Theo danh mục'],['ng','Theo người']],cd:[['gn','Ghi nhanh'],['so','Sổ đang dùng'],['cac','Các sổ'],['gs','Google Sheet & Excel'],['tk','Tài khoản']]};
+const NAV={pg:'ghi',sub:{tk:'xu',cd:'gn'}};
+try{const v=JSON.parse(localStorage.getItem('nav')||'null');if(v&&PAGES.some(p=>p[0]===v.pg)){NAV.pg=v.pg;Object.assign(NAV.sub,v.sub||{})}}catch(e){}
+$('nav').innerHTML=PAGES.map(([k,t])=>`<button type="button" data-nav="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${t}</button>`).join('');
+function showPage(pg,sub,keepScroll){
+  if(sub&&SUBS[pg])NAV.sub[pg]=sub;
+  const cur=NAV.pg;NAV.pg=pg;const sb=NAV.sub[pg];
+  document.querySelectorAll('[data-pg]').forEach(el=>{el.hidden=!(el.dataset.pg===pg&&(!el.dataset.sub||el.dataset.sub===sb))});
+  document.querySelectorAll('[data-pg] [data-sub]').forEach(el=>{el.hidden=el.dataset.sub!==sb});
+  $('nav').querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===pg?'page':'false'));
+  const sn=$('subnav');sn.hidden=!SUBS[pg];
+  if(SUBS[pg])sn.innerHTML=SUBS[pg].map(([k,t])=>`<button type="button" data-sub-btn="${k}" aria-pressed="${k===sb}">${t}</button>`).join('');
+  try{localStorage.setItem('nav',JSON.stringify(NAV))}catch(e){}
+  if(!keepScroll&&(cur!==pg||sub))window.scrollTo({top:0});
+  if(pg==='tk'&&sb==='xu')requestAnimationFrame(()=>{try{drawTrend()}catch(e){}});
+}
+$('nav').onclick=e=>{const b=e.target.closest('[data-nav]');if(b)showPage(b.dataset.nav)};
+$('subnav').onclick=e=>{const b=e.target.closest('[data-sub-btn]');if(b)showPage(NAV.pg,b.dataset.subBtn)};
+/** Mở đúng trang chứa phần tử (dùng khi cần đưa người dùng tới một mục). */
+window.showFor=sel=>{const e=typeof sel==='string'?document.querySelector(sel):sel;if(!e)return;const p=e.closest('[data-pg]');if(!p)return;const s=e.closest('[data-sub]');showPage(p.dataset.pg,s?s.dataset.sub:undefined,true)};
+showPage(NAV.pg,null,true);
+
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 /* Ấn giữ ~1,2 giây vào một khoản → hiện nút thùng rác (tránh lỡ tay xoá). Chạm nhanh = sửa. */
 let lp={t:0,x:0,y:0,id:'',fired:false};
@@ -481,7 +526,7 @@ $('list').onclick=async e=>{
     return}
   const t=e.target.closest('.tx');if(!t)return;if(S.armed){disarm();return}const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
   S.editId=r.id;S.type=r.type;S.cat=r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
-  window.scrollTo({top:0,behavior:'smooth'});
+  showPage('ghi');window.scrollTo({top:0,behavior:'smooth'});
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};
 ['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',drawList));
@@ -514,8 +559,8 @@ function drawSettings(){
 }
 async function refreshBooks(){try{const r=await DB.myBooks();BOOKS_CACHE=r.books;drawBooks()}catch(e){}}
 function drawBooks(){if(!BOOK)return;$('bkList').innerHTML=BOOKS_CACHE.map(b=>`<div class="brow"><span><b>${esc(b.name)}</b><br><small class="cap">${b.type==='personal'?'Sổ cá nhân':'Sổ nhóm'}</small></span>${b.id===BOOK.id?'<small class="cap">Đang dùng</small>':`<button class="chip sm" data-open="${esc(b.id)}" type="button">Mở sổ</button>`}</div>`).join('')}
-$('bookBtn').onclick=()=>{$('booksSec').scrollIntoView({behavior:'smooth',block:'start'})};
-$('bkList').onclick=e=>{const b=e.target.closest('[data-open]');if(!b)return;openBook(b.dataset.open);window.scrollTo({top:0,behavior:'smooth'})};
+$('bookBtn').onclick=()=>showPage('cd','cac');
+$('bkList').onclick=e=>{const b=e.target.closest('[data-open]');if(!b)return;openBook(b.dataset.open);showPage('ghi')};
 let armRm=null;
 $('bkMembers').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
   if(armRm!==b.dataset.rm){armRm=b.dataset.rm;b.textContent='Chắc chắn?';setTimeout(()=>{armRm=null;drawSettings()},4000);return}
@@ -562,7 +607,7 @@ $('shareCode').onclick=()=>{const msg=`Mời bạn vào sổ chi tiêu "${BOOK.n
 $('renewCode').onclick=async()=>{try{const c=await DB.renewInvite(BOOK.id);toast('Mã mới: '+c+'. Mã cũ đã hết dùng được.')}catch(e){toast('Chưa đổi được: '+(e.code||e.message))}};
 $('mkBook').onclick=async()=>{const n=$('newBook').value.trim();if(!n){$('newBook').focus();toast('Đặt tên cho sổ trước nhé');return}
   $('mkBook').disabled=true;try{const id=await DB.createBook(n,'group');$('newBook').value='';await openBook(id);toast('Đã tạo sổ "'+n+'". Gửi mã mời cho người nhà ở phần Cài đặt.')}catch(e){toast('Chưa tạo được: '+(e.code||e.message))}$('mkBook').disabled=false};
-$('joinBtn').onclick=async()=>{$('joinBtn').disabled=true;try{const r=await DB.joinByCode($('joinCode').value);$('joinCode').value='';await openBook(r.bookId);toast('Đã vào sổ "'+r.bookName+'"');window.scrollTo({top:0,behavior:'smooth'})}catch(e){toast(e.code==='permission-denied'?'Mã mời không đúng hoặc đã đổi':(e.message||e.code))}$('joinBtn').disabled=false};
+$('joinBtn').onclick=async()=>{$('joinBtn').disabled=true;try{const r=await DB.joinByCode($('joinCode').value);$('joinCode').value='';await openBook(r.bookId);toast('Đã vào sổ "'+r.bookName+'"');showPage('ghi')}catch(e){toast(e.code==='permission-denied'?'Mã mời không đúng hoặc đã đổi':(e.message||e.code))}$('joinBtn').disabled=false};
 let armLeave=false;
 $('leaveBook').onclick=async()=>{if(!armLeave){armLeave=true;$('leaveBook').textContent='Bấm lần nữa để rời sổ';setTimeout(()=>{armLeave=false;$('leaveBook').textContent='Rời sổ này'},4000);return}
   armLeave=false;try{await DB.leaveBook(BOOK.id);toast('Đã rời sổ');switchToFirst()}catch(e){toast('Chưa rời được: '+(e.code||e.message))}};
@@ -570,19 +615,35 @@ $('logout').onclick=async()=>{try{await bridge('signOut','')}catch(e){}await DB.
 /* ===== Excel ===== */
 const XLSX_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const slug=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'so';
-$('xlBtn').onclick=async()=>{
+async function xlMake(){
   const sc=$('xlScope').value,y=today().slice(0,4);let rows,label,tag;
+  if(sc==='month'){rows=S.rows.map(r=>{const x={...r};delete x._wait;return x});label='Tháng '+Number(S.month.slice(5))+'/'+S.month.slice(0,4);tag=S.month}
+  else if(sc==='year'){rows=await DB.rangeTx(BOOK.id,y+'-01-01',y+'-12-31');label='Năm '+y;tag=y}
+  else{rows=await DB.allTx(BOOK.id);label='Toàn bộ sổ';tag='toan-bo'}
+  if(!rows.length)return null;
+  return {rows,name:'So-chi-tieu_'+slug(BOOK.name)+'_'+tag+'.xlsx',b64:EXP.buildXlsx(rows,{bookName:BOOK.name,scopeLabel:label,year:Number(sc==='month'?S.month.slice(0,4):y)})};
+}
+$('xlBtn').onclick=async()=>{
   $('xlBtn').disabled=true;
   try{
-    if(sc==='month'){rows=S.rows.map(r=>{const x={...r};delete x._wait;return x});label='Tháng '+Number(S.month.slice(5))+'/'+S.month.slice(0,4);tag=S.month}
-    else if(sc==='year'){rows=await DB.rangeTx(BOOK.id,y+'-01-01',y+'-12-31');label='Năm '+y;tag=y}
-    else{rows=await DB.allTx(BOOK.id);label='Toàn bộ sổ';tag='toan-bo'}
-    if(!rows.length){toast('Không có khoản nào để xuất');return}
-    const b64=EXP.buildXlsx(rows,{bookName:BOOK.name,scopeLabel:label,year:Number(sc==='month'?S.month.slice(0,4):y)});
-    const r=await bridge('shareFile',JSON.stringify({name:'So-chi-tieu_'+slug(BOOK.name)+'_'+tag+'.xlsx',b64,mime:XLSX_MIME,title:'Gửi file Excel'}));
-    if(!r.ok)toast('Chưa xuất được: '+(r.error||'lỗi'));else toast('Đã tạo file Excel '+rows.length+' khoản');
-  }catch(e){toast('Chưa xuất được: '+(e.code||e.message))}
+    const x=await xlMake();if(!x){toast('Không có khoản nào để xuất');return}
+    $('xlStatus').textContent='Đang lưu vào Google Drive…';
+    const tok=await gsToken(true);
+    const folder=await EXP.ensureFolder(tok,ls.get('gFolder',''));ls.set('gFolder',folder);
+    await EXP.uploadXlsx(tok,folder,x.name,x.b64);
+    $('xlStatus').textContent='Đã lưu "'+x.name+'" ('+x.rows.length+' khoản) vào thư mục A_QUẢN LÝ CHI TIÊU lúc '+hhmm()+'.';
+    toast('Đã lưu file Excel vào Drive › A_QUẢN LÝ CHI TIÊU');
+  }catch(e){if(e.status===401){gsTok=null;gsExp=0}$('xlStatus').textContent='Chưa lưu được vào Drive: '+(e.message||e.code||e)}
   finally{$('xlBtn').disabled=false}
+};
+$('xlShare').onclick=async()=>{
+  $('xlShare').disabled=true;
+  try{
+    const x=await xlMake();if(!x){toast('Không có khoản nào để xuất');return}
+    const r=await bridge('shareFile',JSON.stringify({name:x.name,b64:x.b64,mime:XLSX_MIME,title:'Gửi file Excel'}));
+    if(!r.ok)toast('Chưa xuất được: '+(r.error||'lỗi'));else toast('Đã tạo file Excel '+x.rows.length+' khoản');
+  }catch(e){toast('Chưa xuất được: '+(e.code||e.message))}
+  finally{$('xlShare').disabled=false}
 };
 /* ===== Google Sheet một chạm (app tự tạo file trong Drive của người dùng) ===== */
 let gsTok=null,gsExp=0,gsBusy=false,gsAgain=false,gsTimer=0,unsubAll=null,gsWatchId='';
@@ -603,7 +664,7 @@ function drawGs(){
     $('gsInfo').textContent=isGroup()?'App tạo 1 file Google Sheet chung cho cả sổ (giống mẫu QUẢN LÝ CHI TIÊU: DASHBOARD, THEO_NGUOI, CHI_TIEU…) trong Drive của bạn và tự chia sẻ cho các thành viên. Bạn giữ quyền chính; thành viên xem và lọc "Xem của" theo từng người.':'App tạo file Google Sheet riêng của bạn (giống mẫu QUẢN LÝ CHI TIÊU: DASHBOARD xem theo Ngày/Tuần/Tháng/Năm, biểu đồ, THEO_NGUOI, CHI_TIEU…) và tự cập nhật mỗi khi sổ có thay đổi. Không cần link hay mã gì cả.';
     box.innerHTML='<button class="btn" id="gsCreate" type="button">Tạo Google Sheet cho sổ này</button>';return}
   if(gsMine()){const n=(g.shared||[]).length;
-    $('gsInfo').textContent='Sổ này đang tự cập nhật vào file "'+(g.title||'Sổ chi tiêu')+'" trong Google Drive của bạn.'+(isGroup()?(n?' Đã chia sẻ cho '+n+' thành viên (họ chỉ đổi được ô chọn ở DASHBOARD, dữ liệu do app ghi).':' Thành viên có email Google sẽ được chia sẻ tự động.'):'')+' Thay đổi của mọi người được cập nhật khi app trên máy này đang mở.';
+    $('gsInfo').textContent='Sổ này đang tự cập nhật vào file "'+(g.title||'Sổ chi tiêu')+'" trong thư mục A_QUẢN LÝ CHI TIÊU (Google Drive của bạn).'+(isGroup()?(n?' Đã chia sẻ cho '+n+' thành viên (họ chỉ đổi được ô chọn ở DASHBOARD, dữ liệu do app ghi).':' Thành viên có email Google sẽ được chia sẻ tự động.'):'')+' Thay đổi của mọi người được cập nhật khi app trên máy này đang mở.';
     box.innerHTML='<button class="btn" id="gsOpen" type="button">Mở Google Sheet</button><button class="btn ghost" id="gsNow" type="button">Cập nhật ngay</button><button class="btn ghost" id="gsStop" type="button">Ngừng tự cập nhật</button>';return}
   const mail=ME&&ME.email?' ('+ME.email+')':'';
   $('gsInfo').textContent='File Google Sheet chung của sổ do '+(g.ownerName||'chủ sổ')+' quản lý, đã chia sẻ vào email Google của bạn'+mail+'. Mở file, ở tab DASHBOARD chọn "Xem của" để xem riêng từng người.';
@@ -611,7 +672,7 @@ function drawGs(){
 }
 function gsOpts(){
   const grp=isGroup();
-  return {title:grp?'QUẢN LÝ CHI TIÊU – '+BOOK.name:'QUẢN LÝ CHI TIÊU CÁ NHÂN – '+myName(),group:grp,ownerEmail:(ME&&ME.email)||'',ownerName:myName(),bookName:BOOK.name,
+  return {folder:ls.get('gFolder',''),title:grp?'QUẢN LÝ CHI TIÊU – '+BOOK.name:'QUẢN LÝ CHI TIÊU CÁ NHÂN – '+myName(),group:grp,ownerEmail:(ME&&ME.email)||'',ownerName:myName(),bookName:BOOK.name,
     catsOut:S.catsOut,catsIn:S.catsIn,methods:S.methods,people:memberNames(),
     share:grp?MEMBERS.filter(m=>m.email&&ME&&m.uid!==ME.uid).map(m=>m.email):[]};
 }
@@ -649,6 +710,7 @@ async function gsSyncNow(interactive){
     const rows=await DB.allTx(id);
     const r=await EXP.gsSync(tok,BOOK.gsheet,rows,gsOpts());
     if(BOOK.id!==id)return;
+    if(r.gs.folder)ls.set('gFolder',r.gs.folder);
     if(JSON.stringify(r.gs)!==JSON.stringify(BOOK.gsheet)){BOOK.gsheet=r.gs;DB.saveBook(id,{gsheet:r.gs}).catch(()=>{});drawGs()}
     setGs('Đã cập nhật '+r.count+' khoản lên Google Sheet lúc '+hhmm()+'.'+(isGroup()&&(r.gs.shared||[]).length?' Đã chia sẻ cho '+r.gs.shared.length+' thành viên.':''));
   }catch(e){

@@ -114,6 +114,42 @@ async function ensureTemplate(token, gs, opt) {
 }
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+export const FOLDER_NAME = 'A_QUẢN LÝ CHI TIÊU';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Thư mục "A_QUẢN LÝ CHI TIÊU" của app trong Drive (quyền drive.file chỉ ghi được vào thư mục do app tạo): dùng lại nếu đã có, chưa có thì tạo. */
+export async function ensureFolder(token, known) {
+  if (known) {
+    try { const f = await gapi(token, `${DRIVE}/${known}?fields=id,trashed`, null, 'GET'); if (!f.trashed) return known; }
+    catch (e) { if (e.status !== 404) throw e; }
+  }
+  const q = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const l = await gapi(token, `${DRIVE}?q=${q}&spaces=drive&fields=files(id)`, null, 'GET');
+  if (l.files && l.files.length) return l.files[0].id;
+  const c = await gapi(token, `${DRIVE}?fields=id`, { name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' });
+  return c.id;
+}
+
+/** Chuyển file vào thư mục (bỏ khỏi chỗ cũ). */
+export async function moveToFolder(token, fileId, folderId) {
+  const f = await gapi(token, `${DRIVE}/${fileId}?fields=parents`, null, 'GET');
+  const ps = f.parents || [];
+  const rm = ps.filter(p => p !== folderId).join(',');
+  if (ps.includes(folderId) && !rm) return;
+  await gapi(token, `${DRIVE}/${fileId}?addParents=${folderId}${rm ? '&removeParents=' + rm : ''}&fields=id`, {}, 'PATCH');
+}
+
+/** Lưu file Excel vào thư mục trên Drive. */
+export async function uploadXlsx(token, folderId, name, b64) {
+  const bd = 'sct' + Date.now().toString(36);
+  const body = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folderId] })}\r\n`
+    + `--${bd}\r\nContent-Type: ${XLSX_MIME}\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n--${bd}--`;
+  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',
+    { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'multipart/related; boundary=' + bd }, body });
+  const t = await r.text(); let j = {}; try { j = t ? JSON.parse(t) : {}; } catch (e) { }
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return j;
+}
 /** Sổ nhóm: chia sẻ file cho email các thành viên (quyền sửa, nhưng các tab đã khoá, chỉ đổi được ô chọn ở DASHBOARD); ai bị mời ra thì gỡ quyền. */
 export async function gsShare(token, gs, emails, { bookName = '', ownerName = '' } = {}) {
   const want = [...new Set(emails.map(e => String(e || '').trim().toLowerCase()).filter(e => /@/.test(e)))].sort();
@@ -150,6 +186,10 @@ export async function gsSync(token, gs, rows, opt = {}) {
   const d = dataRanges(rows, opt);
   await gapi(token, `${API}/${gs.id}/values:batchClear`, { ranges: d.clear });
   await gapi(token, `${API}/${gs.id}/values:batchUpdate`, { valueInputOption: 'RAW', data: d.data });
+  // File nằm trong thư mục "A_QUẢN LÝ CHI TIÊU" (file tạo trước đây cũng được chuyển vào)
+  if (!gs.folder) {
+    try { const f = await ensureFolder(token, opt.folder || ''); await moveToFolder(token, gs.id, f); gs = { ...gs, folder: f }; } catch (e) { /* lần sau thử lại */ }
+  }
   if (opt.group) gs = await gsShare(token, gs, opt.share || [], { bookName: opt.bookName || '', ownerName: opt.ownerName || '' });
   return { gs, count: d.count };
 }

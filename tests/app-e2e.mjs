@@ -31,8 +31,8 @@ const server = http.createServer((req, res) => {
 }).listen(5055);
 
 // --- Google Sheets + Drive API giả lập (kiểm tra app gọi đúng và ghi đúng dữ liệu) ---
-const GS = {}; let gsN = 0; const gsLog = [];
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS', 'content-type': 'application/json' };
+const GS = {}; let gsN = 0; const gsLog = []; const DRV = {}; const UPL = [];
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,DELETE,PATCH,OPTIONS', 'content-type': 'application/json' };
 // dữ liệu của 1 tab: vals["CHI_TIEU!A2"] = [[...]]; col(tab, c) đọc cột c (0 = A) từ dòng 2
 const tab = (g, start) => g.vals[start] || [];
 async function fakeSheets(route) {
@@ -42,6 +42,21 @@ async function fakeSheets(route) {
   if (req.headers()['authorization'] !== 'Bearer TOKEN-ok') return reply(401, { error: { message: 'Invalid Credentials' } });
   const body = req.postData() ? JSON.parse(req.postData()) : {};
   gsLog.push(req.method() + ' ' + path);
+  // Drive: thư mục, chuyển file, tải file lên
+  if (path === '/drive/v3/files' && req.method() === 'GET') {
+    const q = url.searchParams.get('q') || ''; const name = (q.match(/name='([^']+)'/) || [])[1];
+    return reply(200, { files: Object.entries(DRV).filter(([, f]) => f.folder && !f.trashed && f.name === name).map(([id]) => ({ id })) }); }
+  if (path === '/drive/v3/files' && req.method() === 'POST') { const id = 'F' + (Object.keys(DRV).length + 1); DRV[id] = { name: body.name, folder: body.mimeType === 'application/vnd.google-apps.folder', parents: ['root'] }; return reply(200, { id }); }
+  if (path === '/upload/drive/v3/files' && req.method() === 'POST') {
+    const raw = req.postData() || ''; const meta = JSON.parse((raw.match(/\r\n\r\n(\{.*?\})\r\n/) || [])[1] || '{}');
+    const b64 = (raw.split('Content-Transfer-Encoding: base64\r\n\r\n')[1] || '').split('\r\n--')[0];
+    const id = 'X' + (UPL.length + 1); UPL.push({ id, name: meta.name, parents: meta.parents, b64, type: req.headers()['content-type'] || '' });
+    return reply(200, { id, webViewLink: 'https://drive.google.com/file/d/' + id }); }
+  let m0 = path.match(/^\/drive\/v3\/files\/([^/]+)$/);
+  if (m0) { const id = m0[1];
+    if (GS[id]) { if (req.method() === 'GET') return reply(200, { parents: GS[id].parents }); if (req.method() === 'PATCH') { const add = url.searchParams.get('addParents'), rm = (url.searchParams.get('removeParents') || '').split(',').filter(Boolean); GS[id].parents = GS[id].parents.filter(x => !rm.includes(x)).concat(add ? [add] : []); return reply(200, { id }); } }
+    if (DRV[id]) return reply(200, { id, trashed: !!DRV[id].trashed });
+    return reply(404, { error: { message: 'File not found: ' + id } }); }
   // Drive: quyền chia sẻ
   let m = path.match(/^\/drive\/v3\/files\/([^/]+)\/permissions(?:\/([^/]+))?$/);
   if (m) { const g = GS[m[1]]; if (!g) return reply(404, {});
@@ -51,7 +66,7 @@ async function fakeSheets(route) {
   if (path === '/v4/spreadsheets' && req.method() === 'POST') {
     const id = 'SS' + (++gsN);
     const titles = (body.sheets || []).map(x => x.properties.title);
-    GS[id] = { title: body.properties.title, locale: body.properties.locale, sheets: Object.fromEntries(titles.map((t, i) => [t, 100 + i])), vals: {}, named: [], charts: 0, formulas: 0, copies: 0, protect: [], valid: 0, perms: [{ id: 'P0', emailAddress: 'mena@example.com', role: 'owner' }], mails: 0, setups: 0 };
+    GS[id] = { title: body.properties.title, locale: body.properties.locale, sheets: Object.fromEntries(titles.map((t, i) => [t, 100 + i])), vals: {}, named: [], charts: 0, formulas: 0, copies: 0, protect: [], valid: 0, perms: [{ id: 'P0', emailAddress: 'mena@example.com', role: 'owner' }], mails: 0, setups: 0, parents: ['root'] };
     return reply(200, { spreadsheetId: id, spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + id + '/edit', sheets: titles.map((t, i) => ({ properties: { title: t, sheetId: 100 + i } })) });
   }
   m = path.match(/^\/v4\/spreadsheets\/([^/:]+)$/);
@@ -126,8 +141,15 @@ async function openUser(user) {
   }, [EMU, token, pg._cfg]);
   await pg.route('https://sheets.googleapis.com/**', fakeSheets);
   await pg.route('https://www.googleapis.com/drive/**', fakeSheets);
+  await pg.route('https://www.googleapis.com/upload/drive/**', fakeSheets);
   await pg.exposeFunction('__file', j => { pg._files = (pg._files || []).concat([JSON.parse(j)]); });
   await pg.exposeFunction('__open', u => { pg._opened = u; });
+  // Giao diện chia trang: trước khi bấm/gõ vào một ô, mở đúng trang chứa ô đó (như người dùng bấm thanh công cụ)
+  for (const k of ['click', 'fill', 'selectOption', 'check', 'uncheck']) {
+    const orig = pg[k].bind(pg);
+    pg[k] = async (sel, ...a) => { if (typeof sel === 'string') await pg.evaluate(x => window.showFor && window.showFor(x), sel).catch(() => {}); return orig(sel, ...a); };
+  }
+  pg.showFor = sel => pg.evaluate(x => window.showFor && window.showFor(x), sel).catch(() => {});
   await pg.goto('http://127.0.0.1:5055/index.html');
   return pg;
 }
@@ -212,6 +234,19 @@ try {
   console.log('F1. Mục nâng cao được giấu');
   ok(await A.isHidden('#shUrl'), 'ô link …/exec + mã nằm trong mục "Nâng cao" thu gọn, người dùng thường không thấy');
 
+  console.log('F0. Giao diện chia trang');
+  await A.click('[data-nav="so"]');
+  ok(await A.isVisible('#list') && await A.isHidden('#f') && await A.isHidden('#trend'), 'thanh công cụ trên cùng: bấm "Sổ ghi" chỉ hiện trang sổ ghi');
+  await A.click('[data-nav="tk"]');
+  ok(await A.isVisible('#subnav') && await A.isVisible('#trend') && await A.isHidden('#byCat'), 'bấm "Thống kê" → hiện nhánh con (Xu hướng / Theo danh mục / Theo người), mặc định Xu hướng');
+  await A.click('[data-sub-btn="ng"]');
+  ok(await A.isVisible('#byWho') && await A.isHidden('#trend'), 'bấm nhánh "Theo người" chỉ hiện phần đó');
+  await A.click('[data-nav="cd"]');
+  await A.click('[data-sub-btn="gs"]');
+  ok(await A.isVisible('#gsActions') && await A.isHidden('#bookSec') && await A.isHidden('#lkBox'), 'Cài đặt → nhánh "Google Sheet & Excel" chỉ hiện phần đó');
+  await A.click('[data-nav="ghi"]');
+  ok(await A.isVisible('#f') && await A.isHidden('#subnav'), 'về "Ghi chép" thấy ngay ô nhập');
+  await A.screenshot({ path: SHOTS + '/06-chia-trang.png' });
   console.log('F2. Google Sheet một chạm');
   ok((await text(A, '#gsActions')).includes('Tạo Google Sheet'), 'có nút "Tạo Google Sheet cho sổ này", không cần link hay mã');
   await A.evaluate(() => { window.__gsDeny = true; });
@@ -227,6 +262,8 @@ try {
   ok(['DASHBOARD', 'THEO_NGUOI', 'CHI_TIEU', 'DANH_MUC', 'CHECK'].every(t => t in gs.sheets), 'file có đủ 5 tab giống mẫu: DASHBOARD, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK');
   ok(gs.named.length === 5 && gs.formulas > 80 && gs.copies >= 10 && gs.valid === 3, 'dựng công thức (vùng có tên CT_*, ' + gs.formulas + ' ô công thức, chép xuống ' + gs.copies + ' bảng) + 3 ô chọn (Xem theo, Chọn ngày, Xem của)');
   ok(gs.charts === 3, 'DASHBOARD có 3 biểu đồ như mẫu (theo nhóm, thu–chi theo ngày, theo tháng)');
+  const fid = Object.keys(DRV).find(k => DRV[k].folder && DRV[k].name === 'A_QUẢN LÝ CHI TIÊU');
+  ok(!!fid && GS[ssid].parents.join() === fid, 'file Google Sheet nằm trong thư mục "A_QUẢN LÝ CHI TIÊU" (app tự tạo thư mục)');
   ok(gs.protect.length === 5 && gs.protect.every(p => p.warningOnly === false && p.editors && p.editors.users[0] === 'mena@example.com'), 'sổ nhóm: cả 5 tab khoá, chỉ chủ sổ (Mẹ) sửa được');
   ok(gs.protect.find(p => p.range.sheetId === gs.sheets.DASHBOARD).unprotectedRanges.length === 2, 'thành viên vẫn đổi được ô "Xem theo/Chọn ngày" và "Xem của" để lọc');
   ok(CT().some(r => r[4] === 200000 && r[7] === 'Bố Tuấn' && typeof r[0] === 'number' && r[1] === 'Chi'), 'CHI_TIEU có khoản 200.000 của Bố (ngày là ngày thật, cột H = Người)');
@@ -249,11 +286,12 @@ try {
   await addTx(A, '15000', 'Ăn uống', 'trà đá', 'Mẹ Na');
   let mine = false; for (let i = 0; i < 30 && !mine; i++) { await A.waitForTimeout(500); mine = CT().some(r => r[4] === 15000); }
   ok(mine, 'khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet');
+  await A.showFor('#list');
   const tra = () => A.locator('#list .tx', { hasText: 'trà đá' });
   ok(await A.locator('#list .del').count() === 0, 'danh sách không còn nút X (tránh lỡ tay xoá)');
   await tra().click();
   ok(await A.locator('#list .del').count() === 0 && (await A.locator('#save').textContent()) === 'Cập nhật', 'chạm nhanh vào khoản = mở để sửa, không hiện nút xoá');
-  await A.click('#cancel');
+  await A.click('#cancel'); await A.showFor('#list');
   await A.waitForTimeout(900); await tra().scrollIntoViewIfNeeded(); await A.waitForTimeout(300);
   const bx = await tra().boundingBox();
   await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(600); const early = await tra().locator('[data-del]').count(); await A.waitForTimeout(1000); await A.mouse.up();
@@ -267,9 +305,15 @@ try {
   console.log('F3. Xuất Excel');
   await A.selectOption('#xlScope', 'all');
   await A.click('#xlBtn');
+  await waitText(A, '#xlStatus', /Đã lưu .* vào thư mục A_QUẢN LÝ CHI TIÊU/, 15000);
+  const up = UPL[0], fid2 = Object.keys(DRV).filter(k => DRV[k].folder);
+  ok(up && /^So-chi-tieu_So-nha-minh_toan-bo\.xlsx$/.test(up.name) && fid2.length === 1 && up.parents[0] === fid2[0] && /multipart\/related/.test(up.type), 'Xuất Excel → lưu "' + (up && up.name) + '" vào thư mục A_QUẢN LÝ CHI TIÊU trên Drive (dùng lại thư mục, không tạo trùng)');
+  const wbu = XLSX.read(up.b64, { type: 'base64' });
+  ok(XLSX.utils.sheet_to_json(wbu.Sheets['Chi tiết'], { header: 1 }).length === 3, 'file Excel lưu trên Drive mở đọc được, đủ 2 khoản');
+  await A.click('#xlShare');
   await A.waitForFunction(() => true); await A.waitForTimeout(800);
   const f = (A._files || [])[0];
-  ok(f && /^So-chi-tieu_So-nha-minh_toan-bo\.xlsx$/.test(f.name) && f.mime.includes('spreadsheetml'), 'tạo file Excel "' + (f && f.name) + '" và mở bảng chia sẻ (Zalo, Drive…)');
+  ok(f && /^So-chi-tieu_So-nha-minh_toan-bo\.xlsx$/.test(f.name) && f.mime.includes('spreadsheetml'), 'nút "Gửi file" tạo file Excel "' + (f && f.name) + '" và mở bảng chia sẻ (Zalo, email…)');
   const wbx = XLSX.read(f.b64, { type: 'base64', cellDates: true });
   const det = XLSX.utils.sheet_to_json(wbx.Sheets['Chi tiết'], { header: 1 });
   ok(det.length === 3 && det.slice(1).reduce((a, r) => a + r[4], 0) === 277000, 'file Excel có 2 khoản, tổng 277.000 — khớp với sổ');
@@ -311,6 +355,7 @@ try {
   await A.screenshot({ path: SHOTS + '/05-xu-huong.png' });
 
   console.log('H. Mời ra, đăng xuất');
+  await A.showFor('#bkMembers');
   const rmBtn = () => A.locator('#bkMembers .mrow', { hasText: 'Bố Tuấn' }).locator('button');
   ok(await A.locator('#bkMembers .mrow', { hasText: 'Mẹ Na' }).locator('button').count() === 0, 'chủ sổ không có nút tự mời mình ra');
   await rmBtn().click();

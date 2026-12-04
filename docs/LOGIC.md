@@ -2,7 +2,7 @@
 
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
-> Phiên bản hiện tại: **2.5** (versionCode 19) — cập nhật 04/12/2026.
+> Phiên bản hiện tại: **2.6** (versionCode 20) — cập nhật 04/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -56,6 +56,13 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - **Xu hướng**: tuần (thứ 2→CN, 12 tuần), tháng (12), quý (8), năm (5); lọc theo nhóm; tính trong `fb.js` (`buckets`/`bucketize`) giống hệt Code.gs.
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 
+## 5b. Giao diện chia trang (từ 2.6)
+- Thanh công cụ lớn cố định trên cùng (dưới thanh tên sổ/tháng): **Ghi chép · Sổ ghi · Thống kê · Cài đặt**; mỗi mục là một trang (`data-pg`), không còn cuộn dài.
+  - Ghi chép = ô nhập + "Còn lại tháng này". Sổ ghi = danh sách khoản (chạm để sửa → tự về trang Ghi chép; ấn giữ 1,2 giây để hiện nút xoá).
+  - **Thống kê** có nhánh con: Xu hướng · Theo danh mục · Theo người. **Cài đặt** có nhánh con: Ghi nhanh · Sổ đang dùng · Các sổ · Google Sheet & Excel (gồm mục Nâng cao) · Tài khoản. Bấm tiêu đề nhánh → chỉ hiện nhánh đó (`data-sub`).
+  - Nhớ trang/nhánh đang xem (localStorage `nav`). Nút tên sổ ở đầu → Cài đặt › Các sổ. Mở sổ / tham gia sổ xong → về Ghi chép. `window.showFor(sel)` mở đúng trang chứa một phần tử (test dùng để bấm như người dùng).
+  - Biểu đồ xu hướng vẽ lại khi mở nhánh Xu hướng (lúc ẩn không đo được kích thước).
+
 ## 6. Ghi nhanh trên màn hình khoá (Android)
 - **Bảng tự hiện mỗi khi khoá máy (từ 2.3)**: `LockService` là dịch vụ nền (foreground, loại `specialUse`, dùng chung thông báo ghim ID 7). Dịch vụ nghe `SCREEN_OFF`: tắt màn hình thì đặt sẵn `QuickAddActivity` (chế độ `lock`) lên trên màn hình khoá, nên bật màn hình lên là thấy ngay. Nghe thêm `SCREEN_ON` dự phòng (thử sau 0,3 s và 1,2 s): máy đang khoá mà bảng chưa hiện thì mở. Log tag `SoChiTieuLock`. Đang gọi điện thì không hiện.
   - Điều kiện chạy: công tắc **"Bảng ghi nhanh trên màn hình khoá"** (`lockOn`, mặc định bật) **và** quyền **"Hiển thị trên ứng dụng khác"** (`SYSTEM_ALERT_WINDOW`, để được mở màn hình từ nền). `LockService.sync()` chạy khi mở app, khi đổi công tắc, khi khởi động máy.
@@ -92,8 +99,10 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Lưu `books/{b}.gsheet = { id, url, ids{tab: sheetId}, v: 2, formatted, title, ownerUid, ownerName, shared[] }`.
 - **Đồng bộ**: máy chủ file theo dõi mọi khoản; có thay đổi → gom 3 giây → `ensureTemplate` (chỉ dựng mẫu 1 lần; file bản cũ CHI_TIET/TONG_HOP được nâng cấp tại chỗ) → xoá rồi ghi lại CHI_TIEU + DANH_MUC (công thức tự tính phần còn lại) → chia sẻ nếu danh sách thành viên đổi. Danh mục / người / thành viên đổi cũng tự cập nhật.
 - Token Drive giữ 50 phút; hết hạn thì xin lại im lặng, cần hộp thoại thì báo bấm "Cập nhật ngay". File bị xoá (404) → báo "Ngừng tự cập nhật" rồi tạo lại.
-### 7.2 Xuất Excel
-- Phạm vi: tháng đang xem / cả năm nay / toàn bộ sổ → file `So-chi-tieu_<ten-so>_<phạm vi>.xlsx` (trang "Chi tiết" có ngày thật + lọc; trang "Tổng hợp" theo tháng, nhóm, người) → bảng chia sẻ Android (FileProvider `vn.sochitieu.giadinh.files`).
+### 7.2 Thư mục "A_QUẢN LÝ CHI TIÊU" và Xuất Excel (từ 2.6)
+- Mọi file app xuất ra nằm trong thư mục **A_QUẢN LÝ CHI TIÊU** ở Google Drive của người dùng. Quyền `drive.file` chỉ ghi được vào thư mục **do app tạo**, nên app tự tạo thư mục cùng tên (hoặc dùng lại thư mục app đã tạo trước đó: tìm theo tên, lưu id trong localStorage `gFolder` và `gsheet.folder`). Thư mục cùng tên do người dùng tự tạo trước đó app không thấy được → có thể có 2 thư mục trùng tên; người dùng tự kéo file cũ sang thư mục của app.
+- File Google Sheet một chạm: lần đồng bộ đầu (hoặc file tạo trước 2.6) → chuyển vào thư mục (`moveToFolder`: thêm thư mục, bỏ chỗ cũ).
+- **Xuất Excel vào Drive** (`xlBtn`): phạm vi tháng đang xem / cả năm / toàn bộ sổ → file `So-chi-tieu_<ten-so>_<phạm vi>.xlsx` (trang "Chi tiết" + "Tổng hợp") tải lên thư mục bằng `uploadType=multipart` (base64). **Gửi file** (`xlShare`): mở bảng chia sẻ Android (FileProvider `vn.sochitieu.giadinh.files`).
 ### 7.3 Nâng cao: file Google Sheet có sẵn + Apps Script (mục thu gọn)
 - Dành cho file QUAN_LY_CHI_TIEU có Apps Script (`Code.gs`): dán link `…/exec` + mã file (ô B2 tab APP_CAI_DAT) → "Lưu và kiểm tra".
 - Mỗi khoản ghi/xoá → gửi sang Apps Script (mất mạng thì xếp hàng gửi sau); có "Nhập dữ liệu cũ từ Sheet" và "Đẩy toàn bộ sổ lên Sheet" (lệnh `bulk`). Danh sách người → APP_CAI_DAT!B3 (tab THEO_NGUOI tự theo).
@@ -110,6 +119,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.6** (04/12/2026): giao diện chia trang (thanh công cụ lớn: Ghi chép · Sổ ghi · Thống kê · Cài đặt, có nhánh con); file Google Sheet và Excel lưu vào thư mục A_QUẢN LÝ CHI TIÊU trên Drive; nút Gửi file riêng.
 - **2.5** (04/12/2026): màn hình khoá: bỏ tiêu đề, khung thu chi ở nửa trên, giờ ở giữa, thông báo của máy ở nửa dưới (quyền Truy cập thông báo); ấn giữ 1,2 giây mới hiện nút xoá (sửa lỗi: lần chạm đầu vào nút thùng rác sau khi ấn giữ bị nuốt); thêm biểu tượng app trên bảng khoá để mở khoá rồi vào app.
 - **2.4.2** (04/12/2026): bỏ nút X trong danh sách; ấn giữ khoản mới hiện nút thùng rác để xoá.
 - **2.4.1** (04/12/2026): màn hình khoá bỏ nút "Mở khoá máy", vuốt nhanh lên bất kỳ đâu để mở ô mật khẩu; giữ tiêu đề và đồng hồ chạy thật (test máy ảo đọc giờ 2 lần cách 61 giây).
