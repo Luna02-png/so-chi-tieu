@@ -30,8 +30,11 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.ownerUid == me()
                     && shortStr(request.resource.data.name, 80);
       allow read: if isMember(b);
+      // Sổ nhóm: chỉ chủ sổ được gắn/đổi file Google Sheet chung (gsheet)
       allow update: if isMember(b) && request.resource.data.ownerUid == resource.data.ownerUid
-                    && shortStr(request.resource.data.name, 80);
+                    && shortStr(request.resource.data.name, 80)
+                    && (resource.data.get('type', '') != 'group' || resource.data.ownerUid == me()
+                        || request.resource.data.get('gsheet', null) == resource.data.get('gsheet', null));
       allow delete: if isOwner(b);
 
       match /members/{uid} {

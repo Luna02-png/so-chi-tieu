@@ -50,6 +50,11 @@ await t('thành viên đọc được sổ', () => assertSucceeds(B.doc('books/b
 await t('thành viên không tự nâng quyền thành chủ', () => assertFails(B.doc('books/b1/members/uidB').update({ role: 'owner' })));
 await t('thành viên đổi được tên hiển thị của mình', () => assertSucceeds(B.doc('books/b1/members/uidB').update({ name: 'Bố' })));
 await t('thành viên không chiếm quyền chủ sổ', () => assertFails(B.doc('books/b1').update({ ownerUid: 'uidB' })));
+await t('thành viên sổ nhóm không tự gắn file Google Sheet chung', () => assertFails(B.doc('books/b1').update({ gsheet: { id: 'X', ownerUid: 'uidB' } })));
+await t('thành viên vẫn sửa được danh mục của sổ', () => assertSucceeds(B.doc('books/b1').update({ catsOut: ['Ăn uống', 'Học phí'] })));
+await t('chủ sổ gắn được file Google Sheet chung', () => assertSucceeds(A.doc('books/b1').update({ gsheet: { id: 'SS1', ownerUid: 'uidA' } })));
+await t('thành viên đổi danh mục không làm mất file chung', () => assertSucceeds(B.doc('books/b1').update({ catsIn: ['Lương'] })));
+await t('thành viên không gỡ file chung của chủ sổ', () => assertFails(B.doc('books/b1').update({ gsheet: null })));
 
 console.log('4. Khoản thu chi');
 await t('thành viên ghi khoản chi', () => assertSucceeds(B.doc('books/b1/tx/t1').set(tx())));

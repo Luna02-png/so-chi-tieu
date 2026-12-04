@@ -30,9 +30,11 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 }).listen(5055);
 
-// --- Google Sheets API giả lập (kiểm tra app gọi đúng và ghi đúng dữ liệu) ---
+// --- Google Sheets + Drive API giả lập (kiểm tra app gọi đúng và ghi đúng dữ liệu) ---
 const GS = {}; let gsN = 0; const gsLog = [];
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'content-type': 'application/json' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS', 'content-type': 'application/json' };
+// dữ liệu của 1 tab: vals["CHI_TIEU!A2"] = [[...]]; col(tab, c) đọc cột c (0 = A) từ dòng 2
+const tab = (g, start) => g.vals[start] || [];
 async function fakeSheets(route) {
   const req = route.request(), url = new URL(req.url()), path = url.pathname;
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -40,27 +42,47 @@ async function fakeSheets(route) {
   if (req.headers()['authorization'] !== 'Bearer TOKEN-ok') return reply(401, { error: { message: 'Invalid Credentials' } });
   const body = req.postData() ? JSON.parse(req.postData()) : {};
   gsLog.push(req.method() + ' ' + path);
+  // Drive: quyền chia sẻ
+  let m = path.match(/^\/drive\/v3\/files\/([^/]+)\/permissions(?:\/([^/]+))?$/);
+  if (m) { const g = GS[m[1]]; if (!g) return reply(404, {});
+    if (req.method() === 'GET') return reply(200, { permissions: g.perms });
+    if (req.method() === 'POST') { if (!/@/.test(body.emailAddress || '')) return reply(400, { error: { message: 'bad email' } }); const p = { id: 'P' + (g.perms.length + 1), emailAddress: body.emailAddress, role: body.role }; g.perms.push(p); g.mails += url.searchParams.get('sendNotificationEmail') === 'true' ? 1 : 0; return reply(200, p); }
+    if (req.method() === 'DELETE') { g.perms = g.perms.filter(p => p.id !== m[2]); return route.fulfill({ status: 204, headers: CORS }); } }
   if (path === '/v4/spreadsheets' && req.method() === 'POST') {
     const id = 'SS' + (++gsN);
     const titles = (body.sheets || []).map(x => x.properties.title);
-    GS[id] = { title: body.properties.title, locale: body.properties.locale, tabs: Object.fromEntries(titles.map(t => [t, []])), charts: 0, formats: 0 };
+    GS[id] = { title: body.properties.title, locale: body.properties.locale, sheets: Object.fromEntries(titles.map((t, i) => [t, 100 + i])), vals: {}, named: [], charts: 0, formulas: 0, copies: 0, protect: [], valid: 0, perms: [{ id: 'P0', emailAddress: 'mena@example.com', role: 'owner' }], mails: 0, setups: 0 };
     return reply(200, { spreadsheetId: id, spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + id + '/edit', sheets: titles.map((t, i) => ({ properties: { title: t, sheetId: 100 + i } })) });
   }
-  let m = path.match(/^\/v4\/spreadsheets\/([^/:]+)\/values:batchClear$/);
-  if (m) { const g = GS[m[1]]; if (!g) return reply(404, { error: { message: 'Requested entity was not found.' } }); for (const r of body.ranges) g.tabs[r.split('!')[0]] = []; return reply(200, {}); }
+  m = path.match(/^\/v4\/spreadsheets\/([^/:]+)$/);
+  if (m && req.method() === 'GET') { const g = GS[m[1]]; if (!g) return reply(404, { error: { message: 'Requested entity was not found.' } });
+    return reply(200, { sheets: Object.entries(g.sheets).map(([t, id]) => ({ properties: { title: t, sheetId: id } })), namedRanges: g.named.map(n => ({ name: n })) }); }
+  m = path.match(/^\/v4\/spreadsheets\/([^/:]+)\/values:batchClear$/);
+  if (m) { const g = GS[m[1]]; if (!g) return reply(404, { error: { message: 'Requested entity was not found.' } });
+    for (const r of body.ranges) { const t = r.split('!')[0]; if (!(t in g.sheets)) return reply(400, { error: { message: 'Unable to parse range: ' + r } }); delete g.vals[r.split(':')[0]]; }
+    return reply(200, {}); }
   m = path.match(/^\/v4\/spreadsheets\/([^/:]+)\/values:batchUpdate$/);
   if (m) { const g = GS[m[1]]; if (!g) return reply(404, {}); if (body.valueInputOption !== 'RAW') return reply(400, { error: { message: 'bad valueInputOption' } });
-    for (const d of body.data) { const tab = d.range.split('!')[0]; if (!(tab in g.tabs)) return reply(400, { error: { message: 'Unable to parse range: ' + d.range } }); g.tabs[tab] = d.values; }
+    for (const d of body.data) { const t = d.range.split('!')[0]; if (!(t in g.sheets)) return reply(400, { error: { message: 'Unable to parse range: ' + d.range } }); g.vals[d.range] = d.values; }
     return reply(200, {}); }
   m = path.match(/^\/v4\/spreadsheets\/([^/:]+):batchUpdate$/);
   if (m) { const g = GS[m[1]]; if (!g) return reply(404, {});
+    const ids = () => Object.values(g.sheets); const replies = [];
+    const chk = rng => rng && rng.sheetId !== undefined && !ids().includes(rng.sheetId);
     for (const r of body.requests) {
-      const rng = (r.repeatCell && r.repeatCell.range) || (r.updateDimensionProperties && r.updateDimensionProperties.range);
-      if (rng && ![100, 101].includes(rng.sheetId)) return reply(400, { error: { message: 'No grid with id: ' + rng.sheetId } });
-      if (r.repeatCell) g.formats++;
-      if (r.addChart) { const a = r.addChart.chart.position.overlayPosition.anchorCell; if (a.sheetId !== 101 || a.columnIndex >= 22) return reply(400, { error: { message: 'chart outside grid' } }); g.charts++; }
+      const k = Object.keys(r)[0], v = r[k]; let rep = {};
+      if (k === 'addSheet') { const id = 200 + Object.keys(g.sheets).length; g.sheets[v.properties.title] = id; rep = { addSheet: { properties: { title: v.properties.title, sheetId: id } } }; }
+      else if (k === 'deleteSheet') { for (const [t, id] of Object.entries(g.sheets)) if (id === v.sheetId) delete g.sheets[t]; }
+      else if (k === 'addNamedRange') { if (g.named.includes(v.namedRange.name)) return reply(400, { error: { message: 'named range exists: ' + v.namedRange.name } }); g.named.push(v.namedRange.name); }
+      else if (k === 'updateCells') { if (chk(v.start)) return reply(400, { error: { message: 'No grid with id: ' + v.start.sheetId } }); for (const row of v.rows) for (const c of row.values || []) if (c.userEnteredValue && c.userEnteredValue.formulaValue) { g.formulas++; if (/\$[A-Z]+\$\d+,/.test(c.userEnteredValue.formulaValue)) return reply(400, { error: { message: 'dấu phẩy trong công thức vi_VN: ' + c.userEnteredValue.formulaValue } }); } if (v.start.sheetId === g.sheets.DASHBOARD) g.setups++; }
+      else if (k === 'copyPaste') { if (chk(v.source) || chk(v.destination)) return reply(400, { error: { message: 'bad copy range' } }); g.copies++; }
+      else if (k === 'addChart') { const a = v.chart.position.overlayPosition.anchorCell; if (a.sheetId !== g.sheets.DASHBOARD || a.columnIndex >= 26) return reply(400, { error: { message: 'chart outside grid' } }); g.charts++; }
+      else if (k === 'addProtectedRange') { g.protect.push(v.protectedRange); }
+      else if (k === 'setDataValidation') g.valid++;
+      else { const rng = v.range || (v.properties && { sheetId: v.properties.sheetId }); if (chk(rng)) return reply(400, { error: { message: 'No grid with id: ' + rng.sheetId } }); }
+      replies.push(rep);
     }
-    return reply(200, {}); }
+    return reply(200, { replies }); }
   return reply(404, { error: { message: 'unknown ' + path } });
 }
 
@@ -103,6 +125,7 @@ async function openUser(user) {
     };
   }, [EMU, token, pg._cfg]);
   await pg.route('https://sheets.googleapis.com/**', fakeSheets);
+  await pg.route('https://www.googleapis.com/drive/**', fakeSheets);
   await pg.exposeFunction('__file', j => { pg._files = (pg._files || []).concat([JSON.parse(j)]); });
   await pg.exposeFunction('__open', u => { pg._opened = u; });
   await pg.goto('http://127.0.0.1:5055/index.html');
@@ -199,29 +222,36 @@ try {
   await A.click('#gsCreate');
   await waitText(A, '#gsStatus', /Đã cập nhật \d+ khoản lên Google Sheet/, 20000);
   const ssid = Object.keys(GS)[0], gs = GS[ssid];
-  ok(!!gs && gs.title === 'Sổ chi tiêu – Sổ nhà mình' && gs.locale === 'vi_VN', 'tạo file "Sổ chi tiêu – Sổ nhà mình" (tiếng Việt, giờ VN) trong Drive của Mẹ');
-  ok(gs.tabs.CHI_TIET[0].join('|') === 'Ngày|Loại|Nhóm|Nội dung|Số tiền|Phương thức|Người', 'tab CHI_TIET có đủ cột như sổ cũ');
-  ok(gs.tabs.CHI_TIET.some(r => r[4] === 200000 && r[6] === 'Bố Tuấn' && typeof r[0] === 'number'), 'khoản 200.000 của Bố có trong file, ngày là ngày thật');
-  ok(gs.charts === 1 && gs.formats > 0, 'tab TONG_HOP có bảng tổng hợp + 1 biểu đồ đường thu chi theo tháng');
-  await waitText(B, '#gsInfo', /Google Sheet của Mẹ Na/, 15000);
-  ok(true, 'máy Bố thấy "Sổ này đang được cập nhật vào Google Sheet của Mẹ Na"');
+  const CT = () => tab(GS[ssid], 'CHI_TIEU!A2');
+  ok(!!gs && gs.title === 'Sổ chi tiêu – Sổ nhà mình' && gs.locale === 'vi_VN', 'tạo file "Sổ chi tiêu – Sổ nhà mình" (tiếng Việt, giờ VN) trong Drive của Mẹ (chủ sổ)');
+  ok(['DASHBOARD', 'THEO_NGUOI', 'CHI_TIEU', 'DANH_MUC', 'CHECK'].every(t => t in gs.sheets), 'file có đủ 5 tab giống mẫu: DASHBOARD, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK');
+  ok(gs.named.length === 5 && gs.formulas > 80 && gs.copies >= 10 && gs.valid === 3, 'dựng công thức (vùng có tên CT_*, ' + gs.formulas + ' ô công thức, chép xuống ' + gs.copies + ' bảng) + 3 ô chọn (Xem theo, Chọn ngày, Xem của)');
+  ok(gs.charts === 3, 'DASHBOARD có 3 biểu đồ như mẫu (theo nhóm, thu–chi theo ngày, theo tháng)');
+  ok(gs.protect.length === 5 && gs.protect.every(p => p.warningOnly === false && p.editors && p.editors.users[0] === 'mena@example.com'), 'sổ nhóm: cả 5 tab khoá, chỉ chủ sổ (Mẹ) sửa được');
+  ok(gs.protect.find(p => p.range.sheetId === gs.sheets.DASHBOARD).unprotectedRanges.length === 2, 'thành viên vẫn đổi được ô "Xem theo/Chọn ngày" và "Xem của" để lọc');
+  ok(CT().some(r => r[4] === 200000 && r[7] === 'Bố Tuấn' && typeof r[0] === 'number' && r[1] === 'Chi'), 'CHI_TIEU có khoản 200.000 của Bố (ngày là ngày thật, cột H = Người)');
+  const ppl = tab(gs, 'DANH_MUC!G2').map(r => r[0]), pick = tab(gs, 'DANH_MUC!I2').map(r => r[0]);
+  ok(ppl.includes('Bố Tuấn') && ppl.includes('Mẹ Na') && pick[0] === 'Tất cả' && pick.includes('Bố Tuấn'), 'DANH_MUC có danh sách người, ô "Xem của" chọn được Tất cả / Mẹ Na / Bố Tuấn…');
+  let shared = false; for (let i = 0; i < 20 && !shared; i++) { shared = GS[ssid].perms.some(p => p.emailAddress === 'botuan@example.com' && p.role === 'writer'); if (!shared) await A.waitForTimeout(300); }
+  ok(shared && GS[ssid].mails >= 1, 'file tự chia sẻ cho email Google của Bố (có thư báo), không cần Mẹ làm gì');
+  await waitText(B, '#gsInfo', /đã chia sẻ vào email Google của bạn \(botuan@example.com\)/, 15000);
+  ok(true, 'máy Bố thấy "File Google Sheet chung… đã chia sẻ vào email Google của bạn"');
+  ok(!(await text(B, '#gsActions')).includes('Tạo Google Sheet'), 'Bố (thành viên) không có nút tạo file riêng cho sổ chung');
   await addTx(B, '77000', 'Mua sắm', 'dép', 'Bố Tuấn');
   await A.waitForFunction(() => /Đã cập nhật/.test(document.querySelector('#gsStatus').textContent), null, { timeout: 5000 }).catch(() => {});
-  let seen = false; for (let i = 0; i < 40 && !seen; i++) { await A.waitForTimeout(500); seen = GS[ssid].tabs.CHI_TIET.some(r => r[4] === 77000); }
+  let seen = false; for (let i = 0; i < 40 && !seen; i++) { await A.waitForTimeout(500); seen = CT().some(r => r[4] === 77000); }
   ok(seen, 'Bố ghi 77.000 → máy Mẹ tự cập nhật vào Google Sheet (không phải bấm gì)');
-  ok(GS[ssid].charts === 1, 'cập nhật lần sau không vẽ thêm biểu đồ trùng');
+  ok(GS[ssid].charts === 3 && GS[ssid].setups === 1, 'cập nhật lần sau chỉ ghi dữ liệu, không dựng lại mẫu/biểu đồ');
   await A.click('#gsOpen');
   await A.waitForTimeout(200);
   ok((A._opened || '').includes('/spreadsheets/d/' + ssid), 'nút "Mở Google Sheet" mở đúng file');
-  const tong = GS[ssid].tabs.TONG_HOP;
-  ok(tong[2][0] === 'Tháng' && tong.some(r => r[5] === 'Đi lại' && r[6] === 200000), 'TONG_HOP tính đúng: nhóm Đi lại = 200.000');
 
   await addTx(A, '15000', 'Ăn uống', 'trà đá', 'Mẹ Na');
-  let mine = false; for (let i = 0; i < 30 && !mine; i++) { await A.waitForTimeout(500); mine = GS[ssid].tabs.CHI_TIET.some(r => r[4] === 15000); }
+  let mine = false; for (let i = 0; i < 30 && !mine; i++) { await A.waitForTimeout(500); mine = CT().some(r => r[4] === 15000); }
   ok(mine, 'khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet');
   await A.locator('#list .tx', { hasText: 'trà đá' }).locator('.del').click();
   await A.locator('#list .tx', { hasText: 'trà đá' }).locator('.del').click();
-  let gone = false; for (let i = 0; i < 30 && !gone; i++) { await A.waitForTimeout(500); gone = !GS[ssid].tabs.CHI_TIET.some(r => r[4] === 15000); }
+  let gone = false; for (let i = 0; i < 30 && !gone; i++) { await A.waitForTimeout(500); gone = !CT().some(r => r[4] === 15000); }
   ok(gone, 'xoá khoản trong app → Google Sheet cũng bỏ khoản đó');
 
   console.log('F3. Xuất Excel');
@@ -266,8 +296,8 @@ try {
   await waitText(A, '#trSum', /tổng chi 437\.000/, 15000).catch(() => {});
   const sum = await text(A, '#trSum');
   ok(sum.includes('tổng chi 437.000'), 'biểu đồ 12 tháng cộng đúng 200k + 77k + 120k + 40k = 437.000: ' + sum.slice(0, 110));
-  let both = false; for (let i = 0; i < 20 && !both; i++) { both = GS[ssid].tabs.CHI_TIET.some(r => r[4] === 40000) && GS[ssid].tabs.CHI_TIET.some(r => r[4] === 120000); if (!both) await A.waitForTimeout(500); }
-  ok(both, 'Google Sheet một chạm cũng có khoản nhập từ sổ cũ và khoản 120.000' + (both ? '' : ' | gsStatus=' + (await text(A, '#gsStatus')) + ' | số tiền trên Sheet=' + GS[ssid].tabs.CHI_TIET.slice(1).map(r => r[4]).join(',') + ' | log=' + gsLog.slice(-6).join(' ; ')));
+  const CT2 = () => tab(GS[ssid], 'CHI_TIEU!A2'); let both = false; for (let i = 0; i < 20 && !both; i++) { both = CT2().some(r => r[4] === 40000) && CT2().some(r => r[4] === 120000); if (!both) await A.waitForTimeout(500); }
+  ok(both, 'Google Sheet một chạm cũng có khoản nhập từ sổ cũ và khoản 120.000' + (both ? '' : ' | gsStatus=' + (await text(A, '#gsStatus')) + ' | số tiền trên Sheet=' + CT2().map(r => r[4]).join(',') + ' | log=' + gsLog.slice(-6).join(' ; ')));
   await A.screenshot({ path: SHOTS + '/05-xu-huong.png' });
 
   console.log('H. Mời ra, đăng xuất');
@@ -278,6 +308,8 @@ try {
   await waitText(B, '#bookName', /Sổ của Bố Tuấn/, 20000);
   ok(true, 'Mẹ mời Bố ra khỏi sổ → máy Bố tự chuyển về sổ cá nhân');
   ok(!(await text(B, '#list')).includes('120.000'), 'Bố không còn thấy dữ liệu sổ nhà');
+  let revoked = false; for (let i = 0; i < 30 && !revoked; i++) { revoked = !GS[ssid].perms.some(p => p.emailAddress === 'botuan@example.com'); if (!revoked) await A.waitForTimeout(500); }
+  ok(revoked, 'Bố bị mời ra → file Google Sheet chung tự gỡ quyền xem của Bố');
   await A.click('#logout');
   await A.waitForSelector('#gLogin', { state: 'visible' });
   ok(true, 'đăng xuất → về màn hình đăng nhập');

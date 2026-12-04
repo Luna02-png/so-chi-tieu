@@ -66,6 +66,7 @@ export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', 
 export const parseXlsx = b64 => XLSX.read(b64, { type: 'base64', cellDates: true });
 
 /* ---------------- Google Sheet một chạm ---------------- */
+import { TABS, setupRequests, dataRanges, serialOf } from './gstpl.js';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 async function gapi(token, url, body, method = 'POST') {
   const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -78,62 +79,77 @@ async function gapi(token, url, body, method = 'POST') {
   return j;
 }
 
-/** Tạo file Google Sheet mới trong Drive của người dùng. */
+/** Tạo file Google Sheet mới (5 tab giống mẫu QUAN_LY_CHI_TIEU) trong Drive của người dùng. */
 export async function gsCreate(token, title) {
   const j = await gapi(token, API, {
     properties: { title, locale: 'vi_VN', timeZone: 'Asia/Ho_Chi_Minh' },
-    sheets: [
-      { properties: { title: 'CHI_TIET', gridProperties: { frozenRowCount: 1, columnCount: 7 } } },
-      { properties: { title: 'TONG_HOP', gridProperties: { columnCount: 22 } } }
-    ]
+    sheets: TABS.map(t => ({ properties: { title: t } }))
   });
   const ids = {};
   for (const s of j.sheets || []) ids[s.properties.title] = s.properties.sheetId;
-  return { id: j.spreadsheetId, url: j.spreadsheetUrl, s1: ids.CHI_TIET, s2: ids.TONG_HOP, formatted: false };
+  return { id: j.spreadsheetId, url: j.spreadsheetUrl, ids, v: 0 };
 }
 
-const MAXM = 24; // số tháng gần nhất trong bảng/biểu đồ theo tháng
-/** Ghi lại toàn bộ dữ liệu sổ vào file (ghi đè, nên luôn khớp với app). */
-export async function gsSync(token, gs, rows, { bookName = 'Sổ chi tiêu', year = new Date().getFullYear(), now = new Date() } = {}) {
-  const S = summarize(rows, year);
-  const detail = [HEAD].concat(S.sorted.map(r => [serial(r.date), typeName(r.type), r.cat || '', r.note || '', Number(r.amount) || 0, r.method || '', r.who || '']));
-  const months = S.months.slice(-MAXM);
-  const stamp = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' ' + pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear();
-  const top = [[bookName + ' — tự cập nhật từ app Sổ chi tiêu', '', '', '', '', 'Cập nhật lúc ' + stamp], [],
-    ['Tháng', 'Thu', 'Chi', 'Còn lại', '', 'Chi theo nhóm (năm ' + year + ')', 'Số tiền', '% tổng chi', '', 'Theo người (năm ' + year + ')', 'Thu', 'Chi']];
-  const n = Math.max(months.length, S.cats.length, S.people.length);
-  for (let i = 0; i < n; i++) {
-    const m = months[i], c = S.cats[i], p = S.people[i];
-    top.push([m ? m.label : '', m ? m.thu : '', m ? m.chi : '', m ? m.thu - m.chi : '', '', c ? c.c : '', c ? c.v : '', c ? c.p : '', '', p ? p.w : '', p ? p.thu : '', p ? p.chi : '']);
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+
+/** Dựng mẫu (công thức, định dạng, biểu đồ, khoá) nếu file chưa có. File bản cũ (CHI_TIET/TONG_HOP) được nâng cấp tại chỗ. */
+async function ensureTemplate(token, gs, opt) {
+  if (gs.v === 2) return gs;
+  const meta = await gapi(token, `${API}/${gs.id}?fields=sheets.properties(sheetId,title),namedRanges(name)`, null, 'GET');
+  const have = {};
+  for (const s of meta.sheets || []) have[s.properties.title] = s.properties.sheetId;
+  const done = (meta.namedRanges || []).some(n => n.name === 'CT_NGAY') && TABS.every(t => t in have);
+  const ids = {};
+  if (!done) {
+    const add = TABS.filter(t => !(t in have)).map(t => ({ addSheet: { properties: { title: t } } }));
+    if (add.length) {
+      const r = await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: add });
+      for (const x of r.replies || []) if (x.addSheet) have[x.addSheet.properties.title] = x.addSheet.properties.sheetId;
+    }
+    for (const t of TABS) ids[t] = have[t];
+    const old = ['CHI_TIET', 'TONG_HOP'].filter(t => t in have).map(t => ({ deleteSheet: { sheetId: have[t] } }));
+    await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: setupRequests(ids, opt).concat(old) });
+  } else for (const t of TABS) ids[t] = have[t];
+  return { ...gs, ids, v: 2, formatted: true };
+}
+
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+/** Sổ nhóm: chia sẻ file cho email các thành viên (quyền sửa, nhưng các tab đã khoá, chỉ đổi được ô chọn ở DASHBOARD); ai bị mời ra thì gỡ quyền. */
+export async function gsShare(token, gs, emails, { bookName = '', ownerName = '' } = {}) {
+  const want = [...new Set(emails.map(e => String(e || '').trim().toLowerCase()).filter(e => /@/.test(e)))].sort();
+  const had = (gs.shared || []).slice().sort();
+  if (want.join(',') === had.join(',')) return gs;
+  const list = await gapi(token, `${DRIVE}/${gs.id}/permissions?fields=permissions(id,emailAddress,role)`, null, 'GET');
+  const perms = list.permissions || [];
+  const byMail = {};
+  for (const p of perms) if (p.emailAddress) byMail[p.emailAddress.toLowerCase()] = p;
+  const ok = [];
+  const msg = encodeURIComponent((ownerName ? ownerName + ' ' : '') + 'chia sẻ file Google Sheet của sổ "' + bookName + '" (app Sổ chi tiêu tự cập nhật). Ở tab DASHBOARD chọn "Xem của" để xem riêng từng người.');
+  for (const e of want) {
+    if (byMail[e]) { ok.push(e); continue; }
+    try {
+      await gapi(token, `${DRIVE}/${gs.id}/permissions?sendNotificationEmail=true&emailMessage=${msg}`, { type: 'user', role: 'writer', emailAddress: e });
+      ok.push(e);
+    } catch (err) { /* email không hợp lệ / lỗi tạm: lần sau thử lại */ }
   }
-  await gapi(token, `${API}/${gs.id}/values:batchClear`, { ranges: ['CHI_TIET!A:G', 'TONG_HOP!A:L'] });
-  await gapi(token, `${API}/${gs.id}/values:batchUpdate`, {
-    valueInputOption: 'RAW',
-    data: [{ range: 'CHI_TIET!A1', values: detail }, { range: 'TONG_HOP!A1', values: top }]
-  });
-  if (!gs.formatted) {
-    const fmt = (sheetId, r0, r1, c0, c1, pattern, type = 'NUMBER') => ({ repeatCell: {
-      range: { sheetId, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 },
-      cell: { userEnteredFormat: { numberFormat: { type, pattern } } }, fields: 'userEnteredFormat.numberFormat' } });
-    const bold = (sheetId, r0, r1, c0, c1) => ({ repeatCell: {
-      range: { sheetId, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 },
-      cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
-    await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: [
-      fmt(gs.s1, 1, 10000, 0, 1, 'dd/mm/yyyy', 'DATE'), fmt(gs.s1, 1, 10000, 4, 5, '#,##0'), bold(gs.s1, 0, 1, 0, 7),
-      fmt(gs.s2, 3, 200, 1, 4, '#,##0'), fmt(gs.s2, 3, 200, 6, 7, '#,##0'), fmt(gs.s2, 3, 200, 7, 8, '0.0%', 'PERCENT'), fmt(gs.s2, 3, 200, 10, 12, '#,##0'),
-      bold(gs.s2, 0, 1, 0, 1), bold(gs.s2, 2, 3, 0, 12),
-      { updateDimensionProperties: { range: { sheetId: gs.s1, dimension: 'COLUMNS', startIndex: 3, endIndex: 4 }, properties: { pixelSize: 260 }, fields: 'pixelSize' } },
-      { addChart: { chart: {
-        spec: { title: 'Thu chi theo tháng', basicChart: {
-          chartType: 'LINE', legendPosition: 'BOTTOM_LEGEND', headerCount: 1,
-          axis: [{ position: 'BOTTOM_AXIS', title: 'Tháng' }, { position: 'LEFT_AXIS', title: 'Đồng' }],
-          domains: [{ domain: { sourceRange: { sources: [{ sheetId: gs.s2, startRowIndex: 2, endRowIndex: 3 + MAXM, startColumnIndex: 0, endColumnIndex: 1 }] } } }],
-          series: [1, 2].map(c => ({ series: { sourceRange: { sources: [{ sheetId: gs.s2, startRowIndex: 2, endRowIndex: 3 + MAXM, startColumnIndex: c, endColumnIndex: c + 1 }] } }, targetAxis: 'LEFT_AXIS' }))
-        } },
-        position: { overlayPosition: { anchorCell: { sheetId: gs.s2, rowIndex: 2, columnIndex: 13 } } }
-      } } }
-    ] });
-    gs = { ...gs, formatted: true };
+  for (const e of had) {
+    if (want.includes(e)) continue;
+    const p = byMail[e];
+    if (p && p.role !== 'owner') { try { await gapi(token, `${DRIVE}/${gs.id}/permissions/${p.id}`, null, 'DELETE'); } catch (err) { ok.push(e); } }
   }
-  return { gs, count: detail.length - 1 };
+  return { ...gs, shared: ok.sort() };
+}
+
+/**
+ * Ghi lại toàn bộ dữ liệu sổ vào file (ghi đè, nên luôn khớp với app). Công thức trong file tự tính phần còn lại.
+ * opt: { title, group, ownerEmail, ownerName, bookName, catsOut, catsIn, methods, people, share: [email thành viên] }
+ */
+export async function gsSync(token, gs, rows, opt = {}) {
+  const now = opt.now || new Date();
+  gs = await ensureTemplate(token, gs, { title: opt.title || 'QUẢN LÝ CHI TIÊU', today: serialOf(ymd(now)), group: !!opt.group, ownerEmail: opt.ownerEmail || '' });
+  const d = dataRanges(rows, opt);
+  await gapi(token, `${API}/${gs.id}/values:batchClear`, { ranges: d.clear });
+  await gapi(token, `${API}/${gs.id}/values:batchUpdate`, { valueInputOption: 'RAW', data: d.data });
+  if (opt.group) gs = await gsShare(token, gs, opt.share || [], { bookName: opt.bookName || '', ownerName: opt.ownerName || '' });
+  return { gs, count: d.count };
 }
