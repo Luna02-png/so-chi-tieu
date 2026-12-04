@@ -2,7 +2,7 @@
 
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
-> Phiên bản hiện tại: **2.3.1** (versionCode 15) — cập nhật 04/12/2026.
+> Phiên bản hiện tại: **2.4** (versionCode 16) — cập nhật 04/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -15,12 +15,13 @@
 |---|---|---|
 | Giao diện | `app/src/main/assets/index.html` | Toàn bộ màn hình (HTML/CSS/JS) chạy trong WebView |
 | Lớp dữ liệu | `web/fb.js` | Firebase JS: đăng nhập, sổ, mã mời, thu chi, xu hướng |
-| Xuất dữ liệu | `web/export.js` | Excel (.xlsx, SheetJS) + Google Sheet một chạm (Sheets API) |
+| Xuất dữ liệu | `web/export.js` | Excel (.xlsx, SheetJS) + Google Sheet một chạm (Sheets API) + chia sẻ (Drive API) |
+| Mẫu Google Sheet | `web/gstpl.js` | Dựng file giống mẫu QUAN_LY_CHI_TIEU: công thức, định dạng, biểu đồ, ô chọn, khoá (hàm thuần, test được) |
 | Gói JS | `web/entry.js` → `assets/fb.js` | `npm run build:web` (esbuild) — `window.DB`, `window.EXP` |
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (40), `app-e2e.mjs` (53), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (59), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -76,12 +77,19 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash.
 
 ## 7. Google Sheet & Excel (Cài đặt → "Google Sheet & Excel")
-### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã)
-- Bấm "Tạo Google Sheet cho sổ này" → Android `AuthorizationClient` xin quyền **`drive.file`** (chỉ file do app tạo; Google xếp loại non-sensitive, không cần nộp duyệt; đã khai báo ở Google Auth Platform → Data access; Google Sheets API đã bật).
-- App tạo file "Sổ chi tiêu – <tên sổ>" (locale vi_VN, giờ VN) trong Drive của người bấm, tab `CHI_TIET` (Ngày, Loại, Nhóm, Nội dung, Số tiền, Phương thức, Người) + `TONG_HOP` (theo tháng 24 tháng gần nhất, chi theo nhóm năm nay, theo người năm nay, biểu đồ đường Thu/Chi theo tháng — vẽ 1 lần).
-- Lưu `books/{b}.gsheet = { id, url, s1, s2, formatted, title, ownerUid, ownerName }`.
-- **Máy của người tạo file** (ownerUid) theo dõi mọi khoản của sổ; có thay đổi (của bất kỳ ai) → gom 3 giây → **ghi đè toàn bộ** 2 tab (luôn khớp app). Thay đổi của người khác lúc máy đó tắt app sẽ cập nhật ở lần mở app sau.
-- Thành viên khác thấy "đang được cập nhật vào Google Sheet của <tên>"; muốn xem file thì người tạo chia sẻ trong Drive.
+### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã) — giống mẫu QUAN_LY_CHI_TIEU (từ 2.4)
+- **Ai tạo được**: sổ **cá nhân** → chính tài khoản đó (mỗi tài khoản 1 file riêng). Sổ **nhóm** → **chỉ chủ sổ** tạo **1 file chung**; thành viên không có nút tạo. Luật Firestore chặn thành viên sổ nhóm gắn/đổi/gỡ `gsheet` (đã xuất bản 04/12/2026).
+- Bấm "Tạo Google Sheet cho sổ này" → Android `AuthorizationClient` xin quyền **`drive.file`** (chỉ file do app tạo; non-sensitive; Sheets API đã bật) → tạo file "Sổ chi tiêu – <tên sổ>" (vi_VN, giờ VN) với 5 tab:
+  - **DASHBOARD** (giống mẫu): B1 tiêu đề ("QUẢN LÝ CHI TIÊU CÁ NHÂN – <tên>" hoặc "QUẢN LÝ CHI TIÊU – <tên sổ>"); C3 **Xem theo** Ngày/Tuần/Tháng/Năm; C4 **Chọn ngày** (mặc định ngày tạo); C5/C6 từ–đến; D6 "Kiểm tra số liệu: PASS (7/7)"; **C7 "Xem của"** (Tất cả / từng người, danh sách từ DANH_MUC!I) — mọi bảng lọc theo người qua ô ẩn Z7 (`"<>#ALL#"` khi Tất cả); Tổng quan (thu, chi, còn lại, số giao dịch, chi TB/ngày); Chi theo nhóm (15 dòng, dòng cuối gom "Các nhóm khác" nếu > 15 nhóm); theo ngày trong tháng; theo tuần (thứ 2→CN); theo tháng trong năm; 3 biểu đồ (thanh theo nhóm, cột thu–chi theo ngày, cột theo tháng).
+  - **THEO_NGUOI**: tổng quan theo người (thu, chi, %, số khoản, khoản lớn nhất, chưa ghi tên, tên khác), người × nhóm chi, chi theo tháng của từng người (tối đa 12 người, lấy từ DANH_MUC!G).
+  - **CHI_TIEU**: A Ngày (số ngày thật), B Loại (Thu/Chi), C Nhóm, D Nội dung, E Số tiền, F Phương thức, G Ghi chú, H Người, Z Mã dòng app. Ghi chú J1: dữ liệu do app ghi, sửa trực tiếp sẽ bị ghi đè.
+  - **DANH_MUC**: A nhóm chi, C nhóm thu, E phương thức, G người, I danh sách "Xem của" (Tất cả + người). Danh mục = của sổ + danh mục có trong dữ liệu (kể cả danh mục mới).
+  - **CHECK**: 7 phép kiểm tra tự tính lại bằng SUMPRODUCT (cũng theo "Xem của").
+- Công thức dùng **vùng có tên** CT_NGAY, CT_LOAI, CT_NHOM, CT_TIEN, CT_NGUOI (CHI_TIEU dòng 2..19000), viết theo vi_VN (dấu `;`, `0,5`). Mỗi bảng ghi 1 dòng mẫu rồi `copyPaste` (dùng `ROW()`/`COLUMN()`), cả mẫu ~57 KB, gửi 1 lần. Đã chạy thử trên Google Sheet thật (04/12/2026): dữ liệu 3 người + khoản chưa ghi tên + danh mục mới → Tổng thu 15.000.000, chi 627.000, CHECK PASS 7/7; lọc "Bố Tuấn" → thu 15.000.000, chi 200.000, PASS; THEO_NGUOI chia đúng; định dạng, 3 biểu đồ, ô chọn, khoá đều được API nhận.
+- **Khoá**: sổ nhóm → cả 5 tab khoá, chỉ email chủ sổ sửa được; DASHBOARD chừa ô C3:C4 và C7 để thành viên đổi kỳ xem và lọc người (lưu ý: file chung nên ô chọn cũng dùng chung). Sổ cá nhân → khoá dạng cảnh báo.
+- **Chia sẻ** (sổ nhóm, `gsShare`): máy chủ sổ so danh sách email thành viên với `gsheet.shared`; thiếu thì thêm quyền `writer` qua Drive API (có thư báo), ai bị mời ra thì gỡ quyền. Thành viên thấy: "File Google Sheet chung… đã chia sẻ vào email Google của bạn (<email>)".
+- Lưu `books/{b}.gsheet = { id, url, ids{tab: sheetId}, v: 2, formatted, title, ownerUid, ownerName, shared[] }`.
+- **Đồng bộ**: máy chủ file theo dõi mọi khoản; có thay đổi → gom 3 giây → `ensureTemplate` (chỉ dựng mẫu 1 lần; file bản cũ CHI_TIET/TONG_HOP được nâng cấp tại chỗ) → xoá rồi ghi lại CHI_TIEU + DANH_MUC (công thức tự tính phần còn lại) → chia sẻ nếu danh sách thành viên đổi. Danh mục / người / thành viên đổi cũng tự cập nhật.
 - Token Drive giữ 50 phút; hết hạn thì xin lại im lặng, cần hộp thoại thì báo bấm "Cập nhật ngay". File bị xoá (404) → báo "Ngừng tự cập nhật" rồi tạo lại.
 ### 7.2 Xuất Excel
 - Phạm vi: tháng đang xem / cả năm nay / toàn bộ sổ → file `So-chi-tieu_<ten-so>_<phạm vi>.xlsx` (trang "Chi tiết" có ngày thật + lọc; trang "Tổng hợp" theo tháng, nhóm, người) → bảng chia sẻ Android (FileProvider `vn.sochitieu.giadinh.files`).
@@ -101,6 +109,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.4** (04/12/2026): Google Sheet một chạm dựng file giống mẫu QUAN_LY_CHI_TIEU (DASHBOARD + "Xem của" lọc theo người, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK, 3 biểu đồ); sổ cá nhân mỗi tài khoản 1 file; sổ nhóm 1 file chung do chủ sổ tạo, tự chia sẻ/gỡ quyền thành viên, khoá chỉ chủ sổ sửa; luật Firestore: chỉ chủ sổ nhóm gắn được file chung.
 - **2.3.1** (04/12/2026): bố cục màn hình khoá theo mẫu mới (ngày giờ ở giữa, ô trống phía dưới), ngày tiếng Việt, thử mở lại khi bật màn hình.
 - **2.3** (04/12/2026): bảng "GHI NHANH CHI TIÊU" tự hiện trên màn hình khoá mỗi lần bật màn hình (theo mẫu người dùng vẽ: tiêu đề, bảng, ngày giờ); danh sách quyền và nút mở quyền riêng cho Xiaomi; mở khoá thì bảng tự ẩn.
 - **2.2** (04/12/2026): bảng ghi nhanh hiện trên màn hình khoá không cần mở khoá (Chi/Thu, Danh mục, Số tiền; "Khác" thêm danh mục mới vào sổ); thông báo đổi kênh để hiện được trên màn hình khoá Android 12+; bỏ ô gõ chữ trong thông báo.
