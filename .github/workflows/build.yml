@@ -33,8 +33,8 @@ jobs:
         run: |
           echo '{"web":${{ github.run_number }}}' > app/src/main/assets/web-version.json
       - name: Đóng gói APK
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
-      - run: cp app/build/outputs/apk/release/app-release.apk SoChiTieu.apk
+        run: gradle :app:assembleRelease :testnoti:assembleDebug --no-daemon --stacktrace
+      - run: cp app/build/outputs/apk/release/app-release.apk SoChiTieu.apk && cp testnoti/build/outputs/apk/debug/testnoti-debug.apk TestNoti.apk
       - name: Đóng gói thêm 1 APK "giao diện cũ" để thử tự cập nhật trên máy ảo
         run: |
           cp app/src/main/assets/web-version.json /tmp/wv.json

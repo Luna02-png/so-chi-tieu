@@ -1,0 +1,15 @@
+// App phụ CHỈ dùng khi test trên máy ảo: đăng 1 thông báo có lệnh mở app (để kiểm tra chạm thông báo trên bảng khoá).
+plugins { id 'com.android.application' }
+android {
+  namespace 'vn.sochitieu.testnoti'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'vn.sochitieu.testnoti'
+    minSdk 26
+    targetSdk 34
+    versionCode 1
+    versionName '1'
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  lint { checkReleaseBuilds false; abortOnError false }
+}

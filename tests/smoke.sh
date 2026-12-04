@@ -172,14 +172,16 @@ if panelTop; then
   if panelTop; then echo "VUOT_DAI_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; adb logcat -d | grep SoChiTieuLock | tail -6 | tee -a smoke/result.txt; exit 1; else echo "NHIEU_THONG_BAO_VUOT_DAI_MO_KHOA" | tee -a smoke/result.txt; fi
 else echo "BANG_KHONG_HIEN_KHI_NHIEU_THONG_BAO" | tee -a smoke/result.txt; exit 1; fi
 adb logcat -d | grep -E "SoChiTieuLock" | tail -12 >> smoke/lock-log.txt
-# Chạm vào thông báo → mở khoá → mở luôn app của thông báo (thông báo thử: chạm thì mở app Cài đặt)
-adb shell cmd notification post -t MoCaiDat -c com.android.settings/.Settings smokeopen BamDeMoCaiDat 2>&1 | tail -2 | tee -a smoke/result.txt
+# Chạm vào thông báo → mở khoá → mở luôn app của thông báo. App phụ TestNoti đăng thông báo "BamDeMoAppThu";
+# chạm thì phải mở màn hình Opened của app đó (Android 14: app gửi lệnh mở phải cho phép rõ ràng, không thì bị chặn)
+adb install -r TestNoti.apk >/dev/null 2>&1; adb shell pm grant vn.sochitieu.testnoti android.permission.POST_NOTIFICATIONS || true
+adb shell am start -W -n vn.sochitieu.testnoti/.Post >/dev/null 2>&1; sleep 2; adb shell input keyevent KEYCODE_HOME
 sleep 2; adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
 adb shell uiautomator dump /sdcard/qa9.xml >/dev/null 2>&1; adb pull /sdcard/qa9.xml smoke/qa9.xml >/dev/null 2>&1
 TXY=$(python3 - <<'PY'
 import re
 x=open('smoke/qa9.xml',encoding='utf-8').read()
-m=re.search(r'text="BamDeMoCaiDat"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+m=re.search(r'text="BamDeMoAppThu"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
 print("%d %d" % ((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else "")
 PY
 )
@@ -187,7 +189,7 @@ if [ -n "$TXY" ] && panelTop; then
   adb shell input tap $TXY; sleep 5
   adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top5.txt
   adb exec-out screencap -p > smoke/09-cham-thong-bao.png
-  if grep -q "com.android.settings" smoke/top5.txt; then echo "CHAM_THONG_BAO_MO_DUNG_APP" | tee -a smoke/result.txt
+  if grep -q "vn.sochitieu.testnoti/.Opened" smoke/top5.txt; then echo "CHAM_THONG_BAO_MO_DUNG_APP" | tee -a smoke/result.txt
   else echo "CHAM_THONG_BAO_KHONG_MO_APP" | tee -a smoke/result.txt; adb logcat -d | grep -E "SoChiTieuLock|Background activity|BAL" | tail -12 | tee -a smoke/result.txt; exit 1; fi
   adb shell input keyevent KEYCODE_HOME; sleep 1
 else echo "KHONG_THAY_THONG_BAO_CO_LENH_MO ($TXY)" | tee -a smoke/result.txt; exit 1; fi
