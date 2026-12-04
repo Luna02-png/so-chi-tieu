@@ -254,6 +254,7 @@ try {
   await tra().click();
   ok(await A.locator('#list .del').count() === 0 && (await A.locator('#save').textContent()) === 'Cập nhật', 'chạm nhanh vào khoản = mở để sửa, không hiện nút xoá');
   await A.click('#cancel');
+  await A.waitForTimeout(900); await tra().scrollIntoViewIfNeeded(); await A.waitForTimeout(300);
   const bx = await tra().boundingBox();
   await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(600); const early = await tra().locator('[data-del]').count(); await A.waitForTimeout(1000); await A.mouse.up();
   ok(early === 0, 'giữ chưa tới 1,2 giây thì chưa hiện nút xoá');
