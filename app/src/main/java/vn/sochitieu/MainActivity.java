@@ -60,6 +60,12 @@ public class MainActivity extends Activity {
     private String pendingAuthCb;
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra("quick", false)) startActivity(QuickAddActivity.intent(this));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         // Mở thẳng bảng ghi nhanh (dùng khi kiểm tra tự động: am start ... --ez quick true)

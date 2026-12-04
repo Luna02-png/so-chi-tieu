@@ -30,6 +30,8 @@ adb shell pidof $PKG >/dev/null && echo "DANG_NHAP_KHONG_CRASH" | tee -a smoke/r
 adb shell locksettings set-disabled false >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2
 adb shell dumpsys activity activities | grep -iE "KeyguardController|mKeyguardShowing|keyguardShowing" | head -5 | tee smoke/keyguard-truoc.txt
+adb shell am force-stop $PKG; sleep 1
+adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2
 adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez quick true
 sleep 5
 adb exec-out screencap -p > smoke/04-ghi-nhanh-man-hinh-khoa.png
