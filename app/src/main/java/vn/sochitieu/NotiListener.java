@@ -105,15 +105,15 @@ public class NotiListener extends NotificationListenerService {
             return (group && !isEmpty(who) ? who + ": " : "") + last.getCharSequence("text").toString();
         }
         CharSequence t = e.getCharSequence(Notification.EXTRA_BIG_TEXT);
-        if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_TEXT);
-        if (isEmpty(t)) {
+        if (isEmpty(t)) {   // kiểu hộp thư (Gmail…): các dòng chi tiết rõ hơn dòng tóm tắt
             CharSequence[] lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
             if (lines != null && lines.length > 0) {
                 StringBuilder sb = new StringBuilder();
-                for (int i = Math.max(0, lines.length - 3); i < lines.length; i++) { if (sb.length() > 0) sb.append('\n'); sb.append(lines[i]); }
+                for (int i = 0; i < Math.min(3, lines.length); i++) { if (sb.length() > 0) sb.append('\n'); sb.append(lines[i]); }
                 t = sb;
             }
         }
+        if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_TEXT);
         if (isEmpty(t)) t = e.getCharSequence(Notification.EXTRA_SUB_TEXT);
         if (isEmpty(t) && n.tickerText != null) t = n.tickerText;
         return t;
