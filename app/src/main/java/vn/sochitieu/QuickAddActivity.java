@@ -340,9 +340,13 @@ public class QuickAddActivity extends Activity {
     private void refreshNoti() {
         if (notiList == null) return;
         notiList.removeAllViews();
-        if (!NotiListener.enabled(this)) return;   // chưa cấp quyền: để trống như màn hình khoá
+        if (!NotiListener.enabled(this)) {   // chưa cấp quyền: nói rõ cần bật ở đâu
+            notiList.addView(notiHint("Thông báo chưa hiện ở đây vì chưa bật quyền \"Truy cập thông báo\".\nMở app › Cài đặt › Ghi nhanh › bấm Bật. Bị chặn thì: App info › ⋮ › Allow restricted settings."));
+            return;
+        }
+        NotiListener.rebindIfNeeded(this);
         int mode = NotiListener.lockMode(this);
-        if (mode == 0) return;
+        if (mode == 0) { notiList.addView(notiHint("Máy đang tắt hiển thị thông báo trên màn hình khoá (cài đặt của máy).")); return; }
         android.content.pm.PackageManager pm = getPackageManager();
         for (android.service.notification.StatusBarNotification sbn : NotiListener.list(this)) {
             android.app.Notification n = sbn.getNotification();
@@ -361,6 +365,14 @@ public class QuickAddActivity extends Activity {
             if (hide && n.publicVersion == null) { title = app; text = "Nội dung bị ẩn"; }
             notiList.addView(notiRow(sbn, icon, app, title, text));
         }
+    }
+
+    private View notiHint(String t) {
+        TextView v = white(t, 13, false);
+        v.setAlpha(0.85f);
+        v.setPadding(dp(16), dp(10), dp(16), dp(10));
+        v.setContentDescription("notiHint");
+        return v;
     }
 
     private View notiRow(android.service.notification.StatusBarNotification sbn, android.graphics.drawable.Drawable icon, String app, CharSequence title, CharSequence text) {

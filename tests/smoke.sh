@@ -71,6 +71,11 @@ adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell wm size 1080x2400; adb shell wm density 420; sleep 2   # kích thước giống điện thoại Xiaomi
 adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez lockOn true; sleep 5
 adb shell dumpsys activity services $PKG | grep -E "LockService|isForeground" | head -4 | tee smoke/lockservice.txt
+# chưa cấp quyền đọc thông báo → bảng phải nói rõ cần bật ở đâu
+adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+adb shell uiautomator dump /sdcard/qa6.xml >/dev/null 2>&1; adb pull /sdcard/qa6.xml smoke/qa6.xml >/dev/null 2>&1
+if grep -q 'Truy cập thông báo' smoke/qa6.xml; then echo "BAO_CHUA_BAT_QUYEN_THONG_BAO" | tee -a smoke/result.txt; else echo "KHONG_BAO_QUYEN_THONG_BAO" | tee -a smoke/result.txt; exit 1; fi
+adb shell wm dismiss-keyguard; sleep 2
 adb shell cmd notification allow_listener $PKG/vn.sochitieu.NotiListener; sleep 2
 adb shell cmd notification post -S bigtext -t TinNhanThu smoke1 MeOiToiNayAnGi >/dev/null 2>&1; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 1

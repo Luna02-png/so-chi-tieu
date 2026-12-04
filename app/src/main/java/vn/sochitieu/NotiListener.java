@@ -36,8 +36,19 @@ public class NotiListener extends NotificationListenerService {
     }
 
     static boolean enabled(Context c) {
-        String s = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
-        return s != null && s.contains(new ComponentName(c, NotiListener.class).flattenToString());
+        if (inst != null) return true;
+        try { if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.getPackageName())) return true; } catch (Exception ignored) {}
+        try {
+            String s = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+            return s != null && s.contains(new ComponentName(c, NotiListener.class).flattenToString());
+        } catch (Exception e) { return false; }
+    }
+
+    /** Đã cho quyền mà máy (Xiaomi…) ngắt kết nối → xin nối lại. */
+    static void rebindIfNeeded(Context c) {
+        if (inst == null && enabled(c)) {
+            try { requestRebind(new ComponentName(c, NotiListener.class)); } catch (Exception ignored) {}
+        }
     }
 
     /** 0 = không hiện thông báo trên màn hình khoá; 1 = chỉ bản công khai; 2 = đầy đủ. */

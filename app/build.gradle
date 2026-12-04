@@ -6,8 +6,8 @@ android {
     applicationId 'vn.sochitieu.giadinh'
     minSdk 26
     targetSdk 34
-    versionCode 22
-    versionName '2.8'
+    versionCode 23
+    versionName '2.8.1'
   }
   signingConfigs {
     release {
