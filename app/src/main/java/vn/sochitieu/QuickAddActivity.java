@@ -87,9 +87,9 @@ public class QuickAddActivity extends Activity {
         // Mở khoá máy (vân tay, khuôn mặt, mã PIN) → đóng bảng để vào máy như bình thường
         rx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
-                if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) finish();
+                if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { android.util.Log.i("SoChiTieuLock", "unlocked -> close"); finish(); }
                 else if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && lockMode)
-                    h.postDelayed(() -> { if (!locked(QuickAddActivity.this)) finish(); }, 600);
+                    h.postDelayed(() -> { if (!locked(QuickAddActivity.this)) { android.util.Log.i("SoChiTieuLock", "not locked -> close"); finish(); } }, 600);
             }
         };
         IntentFilter f = new IntentFilter(Intent.ACTION_USER_PRESENT);
@@ -104,7 +104,7 @@ public class QuickAddActivity extends Activity {
         if (i != null && i.getBooleanExtra("lock", false)) lockMode = true;
     }
 
-    @Override protected void onResume() { super.onResume(); shown = true; }
+    @Override protected void onResume() { super.onResume(); shown = true; android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
     @Override protected void onPause() { super.onPause(); shown = false; }
 
     @Override

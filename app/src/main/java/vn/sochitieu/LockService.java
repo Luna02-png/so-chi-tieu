@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.util.Log;
 
 /**
  * Chạy nền nhẹ: mỗi lần tắt màn hình thì đặt sẵn bảng "GHI NHANH CHI TIÊU" lên trên màn hình khoá,
@@ -48,7 +49,11 @@ public class LockService extends Service {
             @Override public void onReceive(Context c, Intent i) {
                 String a = i.getAction();
                 if (Intent.ACTION_SCREEN_OFF.equals(a)) show(true);
-                else if (Intent.ACTION_SCREEN_ON.equals(a)) h.postDelayed(() -> show(false), 350);
+                else if (Intent.ACTION_SCREEN_ON.equals(a)) {
+                    // dự phòng: máy khoá mà bảng chưa hiện thì mở (thử lại vài lần, vì có máy khoá chậm)
+                    h.postDelayed(() -> show(false), 300);
+                    h.postDelayed(() -> show(false), 1200);
+                }
             }
         };
         IntentFilter f = new IntentFilter();
@@ -65,9 +70,11 @@ public class LockService extends Service {
     }
 
     private void show(boolean screenOff) {
+        boolean locked = QuickAddActivity.locked(this);
+        Log.i("SoChiTieuLock", "show screenOff=" + screenOff + " locked=" + locked + " shown=" + QuickAddActivity.shown + " overlay=" + Perms.overlay(this));
         if (!Store.lockOn(this) || !Perms.overlay(this) || inCall()) return;
-        if (!screenOff && (QuickAddActivity.shown || !QuickAddActivity.locked(this))) return;
-        try { startActivity(QuickAddActivity.lockIntent(this)); } catch (Exception ignored) {}
+        if (!screenOff && (QuickAddActivity.shown || !locked)) return;
+        try { startActivity(QuickAddActivity.lockIntent(this)); } catch (Exception e) { Log.w("SoChiTieuLock", "start failed", e); }
     }
 
     @Override

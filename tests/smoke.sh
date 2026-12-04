@@ -79,6 +79,7 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | te
 adb shell dumpsys activity activities | grep -iE "KeyguardShowing=|Occluded=" | head -2 | tee smoke/keyguard2.txt
 adb shell uiautomator dump /sdcard/qa3.xml >/dev/null 2>&1; adb pull /sdcard/qa3.xml smoke/qa3.xml >/dev/null 2>&1
 grep -oE "text=\"[0-9]{2}:[0-9]{2}\"|text=\"(Thứ [^\"]*|Chủ Nhật[^\"]*)\"" smoke/qa3.xml | head -2 | tee -a smoke/result.txt
+adb logcat -d | grep -E "SoChiTieuLock|Background activity|BAL|Abort background" | tail -40 > smoke/lock-log.txt
 if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
 # Mở khoá máy → bảng phải tự ẩn
 adb shell wm dismiss-keyguard; sleep 3
