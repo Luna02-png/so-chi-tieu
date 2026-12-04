@@ -266,7 +266,8 @@ try {
   await waitText(A, '#trSum', /tổng chi 437\.000/, 15000).catch(() => {});
   const sum = await text(A, '#trSum');
   ok(sum.includes('tổng chi 437.000'), 'biểu đồ 12 tháng cộng đúng 200k + 77k + 120k + 40k = 437.000: ' + sum.slice(0, 110));
-  ok(GS[ssid].tabs.CHI_TIET.some(r => r[4] === 40000) && GS[ssid].tabs.CHI_TIET.some(r => r[4] === 120000), 'Google Sheet một chạm cũng có khoản nhập từ sổ cũ và khoản 120.000');
+  let both = false; for (let i = 0; i < 20 && !both; i++) { both = GS[ssid].tabs.CHI_TIET.some(r => r[4] === 40000) && GS[ssid].tabs.CHI_TIET.some(r => r[4] === 120000); if (!both) await A.waitForTimeout(500); }
+  ok(both, 'Google Sheet một chạm cũng có khoản nhập từ sổ cũ và khoản 120.000' + (both ? '' : ' | gsStatus=' + (await text(A, '#gsStatus')) + ' | số tiền trên Sheet=' + GS[ssid].tabs.CHI_TIET.slice(1).map(r => r[4]).join(',') + ' | log=' + gsLog.slice(-6).join(' ; ')));
   await A.screenshot({ path: SHOTS + '/05-xu-huong.png' });
 
   console.log('H. Mời ra, đăng xuất');
