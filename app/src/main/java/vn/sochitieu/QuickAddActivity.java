@@ -167,8 +167,8 @@ public class QuickAddActivity extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.setPadding(dp(16), dp(32), dp(16), dp(24));
-        sv.addView(page);
+        page.setPadding(dp(16), dp(28), dp(16), dp(12));
+        sv.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Tiêu đề
         page.addView(white("GHI NHANH CHI TIÊU", 22, true));
@@ -271,16 +271,16 @@ public class QuickAddActivity extends Activity {
         bCancel.setOnClickListener(v -> finish());
         bSave.setOnClickListener(v -> save());
 
-        // Ngày giờ (dưới bảng, như màn hình khoá)
+        // Ngày giờ: nằm giữa, ngay dưới bảng
         TextClock time = new TextClock(this);
         time.setFormat24Hour("HH:mm");
         time.setFormat12Hour("HH:mm");
         time.setTextColor(Color.WHITE);
-        time.setTextSize(56);
+        time.setTextSize(48);
         time.setGravity(Gravity.CENTER_HORIZONTAL);
         time.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
-        time.setPadding(0, dp(18), 0, 0);
-        page.addView(time);
+        time.setPadding(0, dp(14), 0, 0);
+        page.addView(time, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextClock date = new TextClock(this);
         date.setFormat24Hour("EEEE, dd/MM/yyyy");
         date.setFormat12Hour("EEEE, dd/MM/yyyy");
@@ -288,10 +288,16 @@ public class QuickAddActivity extends Activity {
         date.setTextSize(16);
         date.setGravity(Gravity.CENTER_HORIZONTAL);
         date.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
-        page.addView(date);
+        page.addView(date, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView unlock = white("Mở khoá máy  ›", 15, true);
-        unlock.setPadding(dp(16), dp(18), dp(16), dp(10));
+        // Ô trống phía dưới (thấy hình nền), chiếm phần còn lại của màn hình
+        View empty = new View(this);
+        empty.setMinimumHeight(dp(120));
+        page.addView(empty, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextView unlock = white("Mở khoá máy  ›", 14, false);
+        unlock.setAlpha(0.85f);
+        unlock.setPadding(dp(16), dp(10), dp(16), dp(6));
         unlock.setOnClickListener(v -> unlockPhone());
         page.addView(unlock);
         return sv;
