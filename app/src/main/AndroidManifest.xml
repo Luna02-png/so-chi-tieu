@@ -17,6 +17,12 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <activity android:name=".QuickAddActivity" android:exported="false"
+        android:showWhenLocked="true" android:turnScreenOn="true"
+        android:taskAffinity="vn.sochitieu.quickadd" android:excludeFromRecents="true"
+        android:launchMode="singleTask" android:label="Ghi nhanh"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="stateVisible|adjustResize" />
     <receiver android:name=".QuickReceiver" android:exported="false" />
     <provider android:name="androidx.core.content.FileProvider"
         android:authorities="vn.sochitieu.giadinh.files"

@@ -62,6 +62,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Mở thẳng bảng ghi nhanh (dùng khi kiểm tra tự động: am start ... --ez quick true)
+        if (getIntent() != null && getIntent().getBooleanExtra("quick", false)) {
+            startActivity(QuickAddActivity.intent(this));
+            finish();
+            return;
+        }
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         getWindow().setStatusBarColor(0xFF1240E0);
         getWindow().setNavigationBarColor(dark ? 0xFF0A0D18 : 0xFFFFFFFF);
@@ -247,6 +253,28 @@ public class MainActivity extends Activity {
                 reply(cb, err(e));
             }
         }
+
+        /** Mở cài đặt thông báo ghi nhanh (để bật "hiện trên màn hình khoá" ở máy OPPO, Xiaomi, Samsung…). */
+        @JavascriptInterface
+        public void openNotifSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent it = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
+                            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, QuickNotify.CH);
+                    startActivity(it);
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        /** Thử mở bảng ghi nhanh ngay trong app. */
+        @JavascriptInterface
+        public void openQuickAdd() { runOnUiThread(() -> startActivity(QuickAddActivity.intent(MainActivity.this))); }
 
         /** Mở link (VD: file Google Sheet) bằng app Google Sheets hoặc trình duyệt. */
         @JavascriptInterface

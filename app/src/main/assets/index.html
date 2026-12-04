@@ -161,13 +161,15 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 <section class="band">
   <h2>Cài đặt</h2>
   <div class="panel">
-    <div class="sw"><div><b>Ghi nhanh trên màn hình khoá</b><div class="cap">Thông báo ghim sẵn với 2 nút ghi nhanh + ô nhập số tiền</div></div><input type="checkbox" id="nOn"></div>
+    <div class="sw"><div><b>Ghi nhanh trên màn hình khoá</b><div class="cap">Thông báo ghim trên màn hình khoá: chạm vào là hiện bảng ghi nhanh (Chi/Thu, Danh mục, Số tiền), không cần mở khoá. Có thêm 2 nút ghi một chạm.</div></div><input type="checkbox" id="nOn"></div>
+    <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt hiện trên màn hình khoá</button></div>
+    <p class="note">Không thấy thông báo trên màn hình khoá? Bấm "Cài đặt hiện trên màn hình khoá" và bật cho phép hiện trên màn hình khoá. Máy OPPO/Realme/Xiaomi có thể cần bật thêm "Màn hình khoá" trong cài đặt thông báo của app.</p>
     <div id="preBox">
       <div class="cap" style="margin-top:8px">Nút ghi nhanh 1</div>
       <div class="pre"><input id="p0l" placeholder="Tên nút"><input id="p0a" inputmode="numeric" placeholder="Số tiền"><select id="p0c"></select></div>
       <div class="cap" style="margin-top:12px">Nút ghi nhanh 2</div>
       <div class="pre"><input id="p1l" placeholder="Tên nút"><input id="p1a" inputmode="numeric" placeholder="Số tiền"><select id="p1c"></select></div>
-      <p class="note">Ô "Nhập khoản khác" hiểu được: <b>45k ăn trưa</b>, <b>1tr2 tiền điện</b>, <b>200 đi chợ</b>, <b>+15tr lương</b>. Danh mục được tự đoán theo chữ.</p>
+      <p class="note">Nút "Ghi khoản khác" (hoặc chạm vào thông báo) mở bảng ghi nhanh. Chọn "Khác (danh mục mới)…" để gõ danh mục chưa có, danh mục đó được thêm luôn vào sổ.</p>
       <div class="actions"><button class="btn ghost" id="savePre" type="button">Lưu nút ghi nhanh</button></div>
     </div>
   </div>
@@ -495,6 +497,8 @@ let armRm=null;
 $('bkMembers').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
   if(armRm!==b.dataset.rm){armRm=b.dataset.rm;b.textContent='Chắc chắn?';setTimeout(()=>{armRm=null;drawSettings()},4000);return}
   armRm=null;try{await DB.removeMember(BOOK.id,b.dataset.rm);toast('Đã mời ra khỏi sổ')}catch(err){toast('Không mời ra được: '+(err.code||err.message))}};
+$('qaTry').onclick=()=>{try{A.openQuickAdd()}catch(e){toast('Chỉ có trên điện thoại Android')}};
+$('qaSet').onclick=()=>{try{A.openNotifSettings()}catch(e){}};
 $('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Kéo thanh thông báo xuống để thấy nút ghi nhanh.':'Đã tắt ghi nhanh')};
 ['p0a','p1a','bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
 $('savePre').onclick=()=>{const presets=[0,1].map(i=>({label:$('p'+i+'l').value.trim()||'Khoản chi',amount:digits($('p'+i+'a').value),cat:$('p'+i+'c').value})).filter(p=>p.amount>0);setCfg({presets});drawSettings();toast('Đã lưu nút ghi nhanh')};

@@ -1,0 +1,110 @@
+package vn.sochitieu;
+
+import android.content.Context;
+
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FieldValue;
+
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/** Ghi một khoản từ màn hình khoá (bảng ghi nhanh hoặc nút cố định) thẳng vào Firestore. */
+final class QuickAdd {
+    static final List<String> DEF_OUT = Arrays.asList("Ăn uống", "Nhà ở", "Điện nước", "Đi lại", "Mua sắm", "Giải trí", "Sức khỏe", "Gia đình", "Du lịch", "Hóa đơn", "Đầu tư", "Khác");
+    static final List<String> DEF_IN = Arrays.asList("Lương", "Thưởng", "Trading", "Kinh doanh", "Đầu tư", "Khác");
+
+    private QuickAdd() {}
+
+    static final class Result {
+        final boolean ok;
+        final String message;
+        Result(boolean ok, String message) { this.ok = ok; this.message = message; }
+    }
+
+    static long digits(String s) {
+        String d = s == null ? "" : s.replaceAll("[^0-9]", "");
+        if (d.isEmpty()) return 0;
+        if (d.length() > 13) d = d.substring(0, 13);
+        return Long.parseLong(d);
+    }
+
+    static String dots(long n) { return String.format(Locale.GERMANY, "%,d", n); }
+
+    /** Danh mục của sổ đang dùng (app gửi xuống khi mở sổ); chưa có thì dùng mặc định. */
+    static List<String> categories(Context c, boolean thu) {
+        List<String> l = Store.list(c, thu ? "catsIn" : "catsOut");
+        List<String> out = new ArrayList<>();
+        for (String s : (l.isEmpty() ? (thu ? DEF_IN : DEF_OUT) : l)) if (s != null && !s.trim().isEmpty() && !out.contains(s.trim())) out.add(s.trim());
+        return out;
+    }
+
+    static String trim(String s, int n) { return s == null ? "" : (s.length() > n ? s.substring(0, n) : s); }
+
+    static Result write(Context c, boolean thu, long amount, String cat, String note, boolean newCategory) throws Exception {
+        if (amount <= 0) return new Result(false, "Số tiền không hợp lệ");
+        FirebaseUser u = Fb.auth(c).getCurrentUser();
+        String bookId = Store.get(c, "bookId", "");
+        if (u == null || bookId.isEmpty()) return new Result(false, "Mở app và đăng nhập Google trước đã (chỉ cần 1 lần).");
+        cat = trim(cat == null || cat.trim().isEmpty() ? "Khác" : cat.trim(), 60);
+        String id = Store.newId();
+        String date = Store.today();
+        Map<String, Object> d = new HashMap<>();
+        d.put("type", thu ? "thu" : "chi");
+        d.put("amount", amount);
+        d.put("cat", cat);
+        d.put("note", trim(note == null ? "" : note, 300));
+        d.put("who", trim(Store.get(c, "name", ""), 60));
+        d.put("method", trim(Store.get(c, "method", "Tiền mặt"), 40));
+        d.put("date", date);
+        d.put("month", date.substring(0, 7));
+        d.put("by", u.getUid());
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+        iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+        String now = iso.format(new Date());
+        d.put("at", now);
+        d.put("updatedAt", now);
+        Task<Void> t = Fb.db(c).collection("books").document(bookId).collection("tx").document(id).set(d);
+
+        // Danh mục mới ("Khác…") → thêm vào danh sách của sổ để lần sau chọn được luôn
+        if (newCategory) {
+            List<String> cur = new ArrayList<>(Store.list(c, thu ? "catsIn" : "catsOut"));
+            if (!cur.contains(cat)) {
+                cur.add(cat);
+                Store.put(c, thu ? "catsIn" : "catsOut", new org.json.JSONArray(cur).toString());
+            }
+            Fb.db(c).collection("books").document(bookId).update(thu ? "catsIn" : "catsOut", FieldValue.arrayUnion(cat));
+        }
+
+        // Đồng bộ sang file Google Sheet có Apps Script (mục Nâng cao) nếu sổ đang bật
+        if (!Store.get(c, "url", "").isEmpty()) {
+            JSONObject sr = new JSONObject();
+            for (Map.Entry<String, Object> e : d.entrySet()) sr.put(e.getKey(), e.getValue());
+            sr.put("id", id);
+            Api.flush(c);
+            Api.addRow(c, sr);
+        }
+
+        String what = (thu ? "+" : "−") + Store.vnd(amount) + " · " + cat + (note == null || note.isEmpty() ? "" : " (" + note + ")");
+        try {
+            Tasks.await(t, 6, TimeUnit.SECONDS);
+            return new Result(true, "✓ " + Store.hhmm() + " đã ghi " + what);
+        } catch (TimeoutException te) {
+            return new Result(true, "✓ " + Store.hhmm() + " đã ghi " + what + ". Có mạng sẽ tự gửi lên.");
+        } catch (Exception ex) {
+            return new Result(false, "Không ghi được: " + ex.getMessage());
+        }
+    }
+}

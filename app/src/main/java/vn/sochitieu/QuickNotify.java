@@ -4,7 +4,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
@@ -14,31 +13,36 @@ import org.json.JSONObject;
 
 /** Thông báo ghim trên màn hình khoá, có nút ghi nhanh và ô nhập số tiền. */
 final class QuickNotify {
-    static final String CH = "quick_add";
+    static final String CH = "quick_add_lock";   // kênh mới: mức DEFAULT (không kêu) để hiện trên màn hình khoá
+    static final String OLD_CH = "quick_add";
     static final int ID = 7;
-    private static final int FLAG_MUTABLE = 0x02000000; // PendingIntent.FLAG_MUTABLE (Android 12+)
 
     private QuickNotify() {}
 
     static void show(Context c, String status) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        NotificationChannel ch = new NotificationChannel(CH, "Ghi nhanh trên màn hình khoá", NotificationManager.IMPORTANCE_LOW);
+        // Android 12+ ẩn thông báo "im lặng" (IMPORTANCE_LOW) trên màn hình khoá → dùng DEFAULT nhưng tắt âm thanh, rung
+        try { nm.deleteNotificationChannel(OLD_CH); } catch (Exception ignored) {}
+        NotificationChannel ch = new NotificationChannel(CH, "Ghi nhanh trên màn hình khoá", NotificationManager.IMPORTANCE_DEFAULT);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         ch.setShowBadge(false);
+        ch.setSound(null, null);
+        ch.enableVibration(false);
+        ch.enableLights(false);
         nm.createNotificationChannel(ch);
 
-        if (status == null) status = Store.get(c, "status", "Chạm nút bên dưới để ghi nhanh, không cần mở app");
+        if (status == null) status = Store.get(c, "status", "Chạm vào đây để ghi (không cần mở khoá), hoặc bấm nút ghi nhanh bên dưới");
         else Store.put(c, "status", status);
 
-        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent openPi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // Chạm vào thông báo → bảng ghi nhanh hiện đè lên màn hình khoá (không cần mở khoá)
+        PendingIntent openPi = PendingIntent.getActivity(c, 1, QuickAddActivity.intent(c), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Icon icon = Icon.createWithResource(c, R.drawable.ic_notif);
 
         Notification.Builder b = new Notification.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setColor(0xFF1240E0)
-                .setContentTitle("Sổ chi tiêu · ghi nhanh")
+                .setContentTitle("Sổ chi tiêu · chạm để ghi nhanh")
                 .setContentText(status)
                 .setStyle(new Notification.BigTextStyle().bigText(status))
                 .setOngoing(true)
@@ -58,12 +62,7 @@ final class QuickNotify {
             b.addAction(new Notification.Action.Builder(icon, label, pi).build());
         }
 
-        RemoteInput ri = new RemoteInput.Builder(QuickReceiver.KEY_TEXT)
-                .setLabel("VD: 45k ăn trưa · 1tr2 tiền điện · +15tr lương")
-                .build();
-        Intent rIt = new Intent(c, QuickReceiver.class).setAction(QuickReceiver.ACT_REPLY);
-        PendingIntent rPi = PendingIntent.getBroadcast(c, 20, rIt, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_MUTABLE);
-        b.addAction(new Notification.Action.Builder(icon, "Nhập khoản khác", rPi).addRemoteInput(ri).build());
+        b.addAction(new Notification.Action.Builder(icon, "Ghi khoản khác", openPi).build());
 
         try { nm.notify(ID, b.build()); } catch (SecurityException ignored) {}
     }

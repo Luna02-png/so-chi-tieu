@@ -26,4 +26,40 @@ adb exec-out screencap -p > smoke/03-bam-dang-nhap.png
 adb logcat -d > smoke/logcat2.txt
 if grep -E "FATAL EXCEPTION" smoke/logcat2.txt; then echo "CRASH_KHI_DANG_NHAP" | tee -a smoke/result.txt; exit 1; fi
 adb shell pidof $PKG >/dev/null && echo "DANG_NHAP_KHONG_CRASH" | tee -a smoke/result.txt
+# --- Bảng ghi nhanh trên MÀN HÌNH KHOÁ: khoá máy → mở bảng → máy vẫn khoá, bảng hiện đè lên ---
+adb shell locksettings set-disabled false >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+adb shell dumpsys activity activities | grep -iE "KeyguardController|mKeyguardShowing|keyguardShowing" | head -5 | tee smoke/keyguard-truoc.txt
+adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez quick true
+sleep 5
+adb exec-out screencap -p > smoke/04-ghi-nhanh-man-hinh-khoa.png
+adb shell dumpsys activity activities | grep -iE "KeyguardController|mKeyguardShowing|keyguardShowing|occluded" | head -8 | tee smoke/keyguard-sau.txt
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -3 | tee smoke/top.txt
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+if grep -q "QuickAddActivity" smoke/top.txt && grep -q "Số tiền" smoke/qa.xml && grep -q "Khoản thu" smoke/qa.xml; then echo "BANG_GHI_NHANH_HIEN" | tee -a smoke/result.txt; else echo "BANG_GHI_NHANH_KHONG_HIEN" | tee -a smoke/result.txt; exit 1; fi
+if grep -qiE "mKeyguardShowing=true|keyguardShowing=true" smoke/keyguard-sau.txt; then echo "MAY_VAN_KHOA" | tee -a smoke/result.txt; else echo "KHONG_XAC_NHAN_DUOC_DANG_KHOA" | tee -a smoke/result.txt; fi
+# Nhập số tiền, chọn Khoản thu, bấm Lưu (máy ảo chưa đăng nhập → phải báo cần đăng nhập, không crash)
+tapText() { python3 - "$1" <<'PY'
+import re,sys,subprocess
+x=open('smoke/qa.xml',encoding='utf-8').read()
+m=re.search(r'text="'+re.escape(sys.argv[1])+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+if m:
+  a,b,c,d=map(int,m.groups());subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+  print('tap',sys.argv[1])
+else: print('khong thay',sys.argv[1])
+PY
+}
+adb shell input text 45000; sleep 1
+tapText "+ Khoản thu"; sleep 1
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+grep -o 'text="45.000"' smoke/qa.xml && echo "SO_TIEN_TU_CHAM_45.000" | tee -a smoke/result.txt
+grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee -a smoke/result.txt
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+tapText "Lưu"; sleep 3
+adb shell uiautomator dump /sdcard/qa2.xml >/dev/null 2>&1; adb pull /sdcard/qa2.xml smoke/qa2.xml >/dev/null 2>&1
+adb exec-out screencap -p > smoke/05-bam-luu-khi-chua-dang-nhap.png
+grep -q "đăng nhập Google trước" smoke/qa2.xml && echo "BAO_CAN_DANG_NHAP" | tee -a smoke/result.txt
+adb logcat -d > smoke/logcat3.txt
+if grep -E "FATAL EXCEPTION" smoke/logcat3.txt; then echo "CRASH_GHI_NHANH" | tee -a smoke/result.txt; exit 1; fi
 echo "SMOKE_OK" | tee -a smoke/result.txt
