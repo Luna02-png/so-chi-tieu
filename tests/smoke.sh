@@ -68,7 +68,7 @@ if grep -E "FATAL EXCEPTION" smoke/logcat3.txt; then echo "CRASH_GHI_NHANH" | te
 # --- Bảng tự hiện mỗi khi khoá máy (dịch vụ màn hình khoá) ---
 adb shell am force-stop $PKG; sleep 1
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
-adb shell wm size 1080x2400; adb shell wm density 440; sleep 2   # kích thước giống điện thoại Xiaomi
+adb shell wm size 1080x2400; adb shell wm density 420; sleep 2   # kích thước giống điện thoại Xiaomi
 adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez lockOn true; sleep 5
 adb shell dumpsys activity services $PKG | grep -E "LockService|isForeground" | head -4 | tee smoke/lockservice.txt
 adb shell input keyevent KEYCODE_HOME; sleep 1
@@ -78,7 +78,7 @@ adb exec-out screencap -p > smoke/06-tu-hien-khi-bat-man-hinh.png
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top2.txt
 adb shell dumpsys activity activities | grep -iE "KeyguardShowing=|Occluded=" | head -2 | tee smoke/keyguard2.txt
 adb shell uiautomator dump /sdcard/qa3.xml >/dev/null 2>&1; adb pull /sdcard/qa3.xml smoke/qa3.xml >/dev/null 2>&1
-grep -oE "text=\"[0-9]{2}:[0-9]{2}\"" smoke/qa3.xml | head -1 | tee -a smoke/result.txt
+grep -oE "text=\"[0-9]{2}:[0-9]{2}\"|text=\"(Thứ [^\"]*|Chủ Nhật[^\"]*)\"" smoke/qa3.xml | head -2 | tee -a smoke/result.txt
 if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
 # Mở khoá máy → bảng phải tự ẩn
 adb shell wm dismiss-keyguard; sleep 3

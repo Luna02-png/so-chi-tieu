@@ -56,6 +56,15 @@ public class QuickAddActivity extends Activity {
     private BroadcastReceiver rx;
     private final Handler h = new Handler(Looper.getMainLooper());
     static volatile boolean shown = false;
+    private TextView dateTv;
+    private static final String[] THU = {"Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"};
+
+    /** VD: "Thứ Sáu, 04/12/2026" — luôn tiếng Việt, không phụ thuộc ngôn ngữ máy. */
+    static String viDate() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return String.format(java.util.Locale.US, "%s, %02d/%02d/%04d", THU[c.get(java.util.Calendar.DAY_OF_WEEK) - 1],
+                c.get(java.util.Calendar.DAY_OF_MONTH), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.YEAR));
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -121,7 +130,7 @@ public class QuickAddActivity extends Activity {
         v.setText(t);
         v.setTextColor(MUTE);
         v.setTextSize(13);
-        v.setPadding(0, dp(14), 0, dp(4));
+        v.setPadding(0, dp(10), 0, dp(3));
         return v;
     }
 
@@ -133,7 +142,7 @@ public class QuickAddActivity extends Activity {
         e.setTextSize(size);
         e.setTextColor(INK);
         e.setBackground(box(Color.WHITE, LINE));
-        e.setPadding(dp(12), dp(10), dp(12), dp(10));
+        e.setPadding(dp(12), dp(7), dp(12), dp(7));
         return e;
     }
 
@@ -192,10 +201,10 @@ public class QuickAddActivity extends Activity {
         LinearLayout tt = new LinearLayout(this);
         bChi = button("− Khoản chi", RED, Color.WHITE, 0);
         bThu = button("+ Khoản thu", Color.WHITE, INK, LINE);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(46), 1);
         half.setMargins(0, 0, dp(6), 0);
         tt.addView(bChi, half);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, dp(48), 1);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, dp(46), 1);
         half2.setMargins(dp(6), 0, 0, 0);
         tt.addView(bThu, half2);
         col.addView(tt);
@@ -207,7 +216,7 @@ public class QuickAddActivity extends Activity {
         spCat = new Spinner(this);
         spCat.setBackground(box(Color.WHITE, LINE));
         spCat.setPadding(dp(6), dp(4), dp(6), dp(4));
-        col.addView(spCat, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        col.addView(spCat, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         etNew = input("Tên danh mục mới (VD: Học phí, Quà tặng)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
         etNew.setVisibility(View.GONE);
         LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -242,7 +251,7 @@ public class QuickAddActivity extends Activity {
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(this);
-        chips.setPadding(0, dp(8), 0, 0);
+        chips.setPadding(0, dp(6), 0, 0);
         long[] add = {10000, 20000, 50000, 100000, 200000, 500000};
         for (long v : add) chips.addView(chip("+" + Store.shortMoney(v), () -> setAmt(amt() + v)));
         chips.addView(chip("×1.000", () -> setAmt(amt() * 1000)));
@@ -262,7 +271,7 @@ public class QuickAddActivity extends Activity {
         col.addView(tvMsg);
 
         LinearLayout act = new LinearLayout(this);
-        act.setPadding(0, dp(12), 0, 0);
+        act.setPadding(0, dp(10), 0, 0);
         Button bCancel = button("Huỷ", Color.WHITE, INK, LINE);
         bSave = button("Lưu", BLUE, Color.WHITE, 0);
         act.addView(bCancel, new LinearLayout.LayoutParams(half));
@@ -281,14 +290,13 @@ public class QuickAddActivity extends Activity {
         time.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
         time.setPadding(0, dp(14), 0, 0);
         page.addView(time, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextClock date = new TextClock(this);
-        date.setFormat24Hour("EEEE, dd/MM/yyyy");
-        date.setFormat12Hour("EEEE, dd/MM/yyyy");
-        date.setTextColor(Color.WHITE);
-        date.setTextSize(16);
-        date.setGravity(Gravity.CENTER_HORIZONTAL);
-        date.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
-        page.addView(date, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dateTv = white(viDate(), 16, false);
+        page.addView(dateTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        time.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void afterTextChanged(Editable e) { if (dateTv != null) dateTv.setText(viDate()); }
+        });
 
         // Ô trống phía dưới (thấy hình nền), chiếm phần còn lại của màn hình
         View empty = new View(this);
@@ -316,10 +324,10 @@ public class QuickAddActivity extends Activity {
         Button c = button(t, Color.WHITE, INK, LINE);
         c.setTextSize(14);
         c.setTypeface(Typeface.DEFAULT);
-        c.setMinHeight(dp(40));
+        c.setMinHeight(dp(36));
         c.setMinimumWidth(0);
         c.setPadding(dp(12), 0, dp(12), 0);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
         lp.setMargins(0, 0, dp(8), 0);
         c.setLayoutParams(lp);
         c.setOnClickListener(v -> r.run());
