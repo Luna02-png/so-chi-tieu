@@ -88,13 +88,15 @@ public class QuickAddActivity extends Activity {
         // Mở khoá máy (vân tay, khuôn mặt, mã PIN) → đóng bảng để vào máy như bình thường
         rx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
-                if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { android.util.Log.i("SoChiTieuLock", "unlocked -> close"); finish(); }
+                if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { android.util.Log.i("SoChiTieuLock", "unlocked -> close"); runAfterUnlock(); finish(); }
+                else if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) afterUnlock = null;   // tắt màn hình → bỏ việc đang chờ mở khoá
                 else if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && lockMode)
-                    h.postDelayed(() -> { if (!locked(QuickAddActivity.this)) { android.util.Log.i("SoChiTieuLock", "not locked -> close"); finish(); } }, 600);
+                    h.postDelayed(() -> { if (!locked(QuickAddActivity.this)) { android.util.Log.i("SoChiTieuLock", "not locked -> close"); runAfterUnlock(); finish(); } }, 600);
             }
         };
         IntentFilter f = new IntentFilter(Intent.ACTION_USER_PRESENT);
         f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_SCREEN_OFF);
         registerReceiver(rx, f);
     }
 
@@ -420,7 +422,6 @@ public class QuickAddActivity extends Activity {
         row.setLayoutParams(lpr);
         final boolean clearable = sbn.isClearable();
         final String key = sbn.getKey();
-        final android.app.PendingIntent pi = sbn.getNotification().contentIntent;
         row.setOnTouchListener(new View.OnTouchListener() {
             float x0, y0; boolean horiz;
             @Override public boolean onTouch(View v, android.view.MotionEvent e) {
@@ -439,8 +440,10 @@ public class QuickAddActivity extends Activity {
                                 v.animate().translationX(Math.signum(dx) * v.getWidth()).alpha(0f).setDuration(150).withEndAction(() -> NotiListener.dismiss(key)).start();
                             } else v.animate().translationX(0).alpha(1f).setDuration(150).start();
                         } else if (Math.abs(dx) < dp(10) && Math.abs(dy) < dp(10)) {
-                            // chạm: mở khoá máy rồi mở thông báo như bình thường
-                            unlockThen(() -> { if (pi != null) try { pi.send(); } catch (Exception ignored) {} });
+                            // chạm: mở khoá máy rồi mở luôn app của thông báo (đúng cuộc trò chuyện/email nếu app có gửi kèm)
+                            android.util.Log.i("SoChiTieuLock", "tap notification " + sbn.getPackageName());
+                            final Context ctx = getApplicationContext();
+                            unlockThen(() -> openNotification(ctx, sbn));
                         }
                         return true;
                     }
@@ -501,12 +504,51 @@ public class QuickAddActivity extends Activity {
     /** Hiện màn hình nhập mã/vân tay của máy; mở khoá xong thì đóng bảng. */
     private void unlockPhone() { unlockThen(null); }
 
+    /** Việc chờ làm ngay khi mở khoá xong (mở app, mở thông báo). Chạy đúng 1 lần, dù tín hiệu "đã mở khoá"
+     *  đến từ hộp mở khoá (onDismissSucceeded) hay từ USER_PRESENT (có máy báo USER_PRESENT trước và đóng bảng). */
+    private Runnable afterUnlock;
+
+    private void runAfterUnlock() {
+        Runnable r = afterUnlock;
+        afterUnlock = null;
+        if (r != null) try { r.run(); } catch (Exception e) { android.util.Log.w("SoChiTieuLock", "after unlock: " + e); }
+    }
+
     private void unlockThen(Runnable after) {
+        afterUnlock = after;
         KeyguardManager km0 = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-        if (km0 == null || !km0.isKeyguardLocked()) { if (after != null) after.run(); finish(); return; }
+        if (km0 == null || !km0.isKeyguardLocked()) { runAfterUnlock(); finish(); return; }
         km0.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
-            @Override public void onDismissSucceeded() { if (after != null) after.run(); finish(); }
+            @Override public void onDismissSucceeded() { runAfterUnlock(); finish(); }
         });
+    }
+
+    /** Mở app của thông báo như khi chạm trong thanh thông báo của máy:
+     *  gửi contentIntent của thông báo (Android 14+ phải cho phép rõ ràng thì app kia mới được mở từ đây),
+     *  thông báo không có / hết hạn contentIntent → mở app đó từ biểu tượng; thông báo tự xoá khi chạm thì xoá. */
+    static void openNotification(Context app, android.service.notification.StatusBarNotification sbn) {
+        android.app.Notification n = sbn.getNotification();
+        boolean ok = false;
+        if (n.contentIntent != null) try {
+            Bundle opts = null;
+            if (Build.VERSION.SDK_INT >= 34) {
+                android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+                // 1 = MODE_BACKGROUND_ACTIVITY_START_ALLOWED (Android 14–15); 3 = ALLOW_ALWAYS (Android 16+)
+                o.setPendingIntentBackgroundActivityStartMode(Build.VERSION.SDK_INT >= 36 ? 3 : 1);
+                opts = o.toBundle();
+            }
+            n.contentIntent.send(app, 0, null, null, null, null, opts);
+            ok = true;
+        } catch (Exception e) { android.util.Log.w("SoChiTieuLock", "contentIntent: " + e); }
+        if (!ok) {
+            Intent li = app.getPackageManager().getLaunchIntentForPackage(sbn.getPackageName());
+            if (li != null) {
+                li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                try { app.startActivity(li); ok = true; } catch (Exception e) { android.util.Log.w("SoChiTieuLock", "launch app: " + e); }
+            }
+        }
+        if ((n.flags & android.app.Notification.FLAG_AUTO_CANCEL) != 0) NotiListener.dismiss(sbn.getKey());
+        android.util.Log.i("SoChiTieuLock", "open notification " + sbn.getPackageName() + " ok=" + ok + " intent=" + (n.contentIntent != null));
     }
 
 
