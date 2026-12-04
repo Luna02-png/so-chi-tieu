@@ -199,9 +199,21 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <label for="joinCode">Tham gia bằng mã mời</label>
     <div class="pre"><input id="joinCode" placeholder="VD: K7Q2ZP4M" autocapitalize="characters"><button class="btn ghost" id="joinBtn" type="button">Tham gia</button></div>
   </div>
-  <div class="sec" id="sheetSec">
-    <b>Đồng bộ Google Sheet (không bắt buộc)</b>
-    <p class="note">Mỗi khoản ghi trong sổ này sẽ tự cập nhật sang file Google Sheet (tab CHI_TIEU, DASHBOARD…). Dán link máy chủ Apps Script và mã của file đó.</p>
+  <div class="sec" id="exportSec">
+    <b>Google Sheet &amp; Excel</b>
+    <div id="gsBox">
+      <p class="note" id="gsInfo">App tự tạo một file Google Sheet trong Google Drive của bạn và tự cập nhật mỗi khi sổ có thay đổi. Không cần link hay mã gì cả.</p>
+      <div class="actions" id="gsActions"></div>
+      <p class="note" id="gsStatus"></p>
+    </div>
+    <label for="xlScope">Xuất file Excel</label>
+    <div class="pre"><select id="xlScope"><option value="month">Tháng đang xem</option><option value="year">Cả năm nay</option><option value="all">Toàn bộ sổ</option></select><button class="btn ghost" id="xlBtn" type="button">Xuất Excel</button></div>
+    <p class="note">File .xlsx gồm bảng chi tiết và bảng tổng hợp theo tháng, nhóm, người. Gửi qua Zalo, lưu Drive, mở bằng Google Sheets hoặc Excel đều được.</p>
+  </div>
+  <details class="sec" id="advSheet">
+  <summary>Nâng cao: đồng bộ vào file Google Sheet có sẵn (Apps Script)</summary>
+  <div id="sheetSec">
+    <p class="note">Chỉ dành cho người đã có file Google Sheet riêng và đã cài Apps Script (có link …/exec và mã). Người dùng bình thường không cần mục này, hãy dùng "Google Sheet &amp; Excel" ở trên.</p>
     <div class="actions"><button class="btn ghost" id="shPaste" type="button">Dán link + mã</button></div>
     <label for="shUrl">Link máy chủ (…/exec)</label><input id="shUrl" inputmode="url" autocapitalize="off" autocorrect="off">
     <label for="shKey">Mã của file Sheet</label><input id="shKey" autocapitalize="characters">
@@ -209,6 +221,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="actions"><button class="btn ghost" id="shImport" type="button">Nhập dữ liệu cũ từ Sheet vào sổ</button><button class="btn ghost" id="shPushAll" type="button">Đẩy toàn bộ sổ lên Sheet</button></div>
     <p class="note" id="shStatus"></p>
   </div>
+  </details>
   <div class="sec">
     <b>Tài khoản</b>
     <p class="note" id="acct"></p>
@@ -296,7 +309,7 @@ DB.onAuth(async u=>{
   try{const p=await DB.ensureProfile();await openBook(p.activeBookId);show('app')}
   catch(e){$('boot').innerHTML='<p class="warn">Không mở được sổ: '+esc(e.message)+'. Kiểm tra mạng rồi mở lại app.</p>'}
 });
-function stopAll(){unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
+function stopAll(){if(typeof stopGsWatch==='function')stopGsWatch();unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
 async function openBook(id){
   stopAll();BOOK={id};MEMBERS=[];S.rows=ls.get('m_'+id+'_'+S.month,[]);T.loaded=false;
   DB.setActiveBook(id).catch(()=>{});
@@ -322,7 +335,7 @@ function onBookChange(){
   CFG.name=myName();
   setCfg({bookId:BOOK.id,bookName:BOOK.name,name:myName(),url:sheetOn()?BOOK.sheet.url:'',key:sheetOn()?BOOK.sheet.key:''});
   $('bookName').textContent=BOOK.name;
-  render();drawSettings();trCats();
+  render();drawSettings();trCats();drawGs();if(gsMine())startGsWatch();else stopGsWatch();
   if(!T.loaded){T.loaded=true;loadTrend()}
   syncMembersToSheet();
 }
@@ -505,7 +518,90 @@ let armLeave=false;
 $('leaveBook').onclick=async()=>{if(!armLeave){armLeave=true;$('leaveBook').textContent='Bấm lần nữa để rời sổ';setTimeout(()=>{armLeave=false;$('leaveBook').textContent='Rời sổ này'},4000);return}
   armLeave=false;try{await DB.leaveBook(BOOK.id);toast('Đã rời sổ');switchToFirst()}catch(e){toast('Chưa rời được: '+(e.code||e.message))}};
 $('logout').onclick=async()=>{try{await bridge('signOut','')}catch(e){}await DB.logout()};
-/* Đồng bộ Google Sheet */
+/* ===== Excel ===== */
+const XLSX_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const slug=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'so';
+$('xlBtn').onclick=async()=>{
+  const sc=$('xlScope').value,y=today().slice(0,4);let rows,label,tag;
+  $('xlBtn').disabled=true;
+  try{
+    if(sc==='month'){rows=S.rows.map(r=>{const x={...r};delete x._wait;return x});label='Tháng '+Number(S.month.slice(5))+'/'+S.month.slice(0,4);tag=S.month}
+    else if(sc==='year'){rows=await DB.rangeTx(BOOK.id,y+'-01-01',y+'-12-31');label='Năm '+y;tag=y}
+    else{rows=await DB.allTx(BOOK.id);label='Toàn bộ sổ';tag='toan-bo'}
+    if(!rows.length){toast('Không có khoản nào để xuất');return}
+    const b64=EXP.buildXlsx(rows,{bookName:BOOK.name,scopeLabel:label,year:Number(sc==='month'?S.month.slice(0,4):y)});
+    const r=await bridge('shareFile',JSON.stringify({name:'So-chi-tieu_'+slug(BOOK.name)+'_'+tag+'.xlsx',b64,mime:XLSX_MIME,title:'Gửi file Excel'}));
+    if(!r.ok)toast('Chưa xuất được: '+(r.error||'lỗi'));else toast('Đã tạo file Excel '+rows.length+' khoản');
+  }catch(e){toast('Chưa xuất được: '+(e.code||e.message))}
+  finally{$('xlBtn').disabled=false}
+};
+/* ===== Google Sheet một chạm (app tự tạo file trong Drive của người dùng) ===== */
+let gsTok=null,gsExp=0,gsBusy=false,gsAgain=false,gsTimer=0,unsubAll=null,gsWatchId='';
+const setGs=t=>{$('gsStatus').textContent=t};
+const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const gsMine=()=>!!(BOOK&&BOOK.gsheet&&ME&&BOOK.gsheet.ownerUid===ME.uid);
+async function gsToken(interactive){
+  if(gsTok&&Date.now()<gsExp)return gsTok;
+  const r=await bridge('googleAuthorize',interactive?'ui':'silent');
+  if(!r.ok){if(r.needUi&&!interactive)return null;throw new Error(r.error||'Chưa được cấp quyền Google Drive')}
+  gsTok=r.accessToken;gsExp=Date.now()+50*60e3;return gsTok}
+function drawGs(){
+  const g=BOOK&&BOOK.gsheet,box=$('gsActions');
+  if(!g){$('gsInfo').textContent='App tự tạo một file Google Sheet trong Google Drive của bạn và tự cập nhật mỗi khi sổ có thay đổi. Không cần link hay mã gì cả.';
+    box.innerHTML='<button class="btn" id="gsCreate" type="button">Tạo Google Sheet cho sổ này</button>';return}
+  if(gsMine()){$('gsInfo').textContent='Sổ này đang tự cập nhật vào file "'+(g.title||'Sổ chi tiêu')+'" trong Google Drive của bạn. Thay đổi của mọi thành viên sẽ được cập nhật khi app trên máy này đang mở.';
+    box.innerHTML='<button class="btn" id="gsOpen" type="button">Mở Google Sheet</button><button class="btn ghost" id="gsNow" type="button">Cập nhật ngay</button><button class="btn ghost" id="gsStop" type="button">Ngừng tự cập nhật</button>';return}
+  $('gsInfo').textContent='Sổ này đang được cập nhật vào Google Sheet của '+(g.ownerName||'chủ file')+'. Muốn xem file, nhờ '+(g.ownerName||'người đó')+' chia sẻ file cho bạn trong Google Drive.';
+  box.innerHTML='<button class="btn ghost" id="gsOpen" type="button">Mở Google Sheet</button>';
+}
+$('gsActions').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='gsCreate')gsCreateFlow();
+  else if(b.id==='gsOpen'){try{A.openUrl(BOOK.gsheet.url)}catch(err){toast(BOOK.gsheet.url)}}
+  else if(b.id==='gsNow')gsSyncNow(true);
+  else if(b.id==='gsStop')gsStop()};
+async function gsCreateFlow(){
+  const btn=$('gsCreate');if(btn)btn.disabled=true;
+  try{
+    setGs('Đang xin quyền tạo file trong Google Drive…');
+    const tok=await gsToken(true);
+    setGs('Đang tạo file Google Sheet…');
+    const title='Sổ chi tiêu – '+BOOK.name;
+    const g=await EXP.gsCreate(tok,title);
+    const gs={...g,title,ownerUid:ME.uid,ownerName:myName()};
+    await DB.saveBook(BOOK.id,{gsheet:gs});BOOK.gsheet=gs;drawGs();
+    await gsSyncNow(true);startGsWatch();
+    toast('Đã tạo Google Sheet. Bấm "Mở Google Sheet" để xem.');
+  }catch(e){setGs('Chưa tạo được: '+(e.message||e));if(btn)btn.disabled=false}
+}
+async function gsSyncNow(interactive){
+  if(!gsMine())return;
+  if(gsBusy){gsAgain=true;return}
+  gsBusy=true;const id=BOOK.id;
+  try{
+    const tok=await gsToken(interactive);
+    if(!tok){setGs('Cần cấp lại quyền Google Drive: bấm "Cập nhật ngay".');return}
+    setGs('Đang cập nhật Google Sheet…');
+    const rows=await DB.allTx(id);
+    const r=await EXP.gsSync(tok,BOOK.gsheet,rows,{bookName:BOOK.name});
+    if(BOOK.id!==id)return;
+    if(!BOOK.gsheet.formatted&&r.gs.formatted){BOOK.gsheet=r.gs;DB.saveBook(id,{gsheet:r.gs}).catch(()=>{})}
+    setGs('Đã cập nhật '+r.count+' khoản lên Google Sheet lúc '+hhmm()+'.');
+  }catch(e){
+    if(e.status===401){gsTok=null;gsExp=0}
+    setGs(e.status===404?'Không thấy file Google Sheet (có thể đã bị xoá). Bấm "Ngừng tự cập nhật" rồi tạo lại.':'Chưa cập nhật được Google Sheet: '+(e.message||e));
+  }finally{gsBusy=false;if(gsAgain){gsAgain=false;gsSchedule()}}
+}
+function gsSchedule(){if(!gsMine())return;clearTimeout(gsTimer);gsTimer=setTimeout(()=>gsSyncNow(false),3000)}
+function startGsWatch(){
+  if(!gsMine()){stopGsWatch();return}
+  if(unsubAll&&gsWatchId===BOOK.id)return;
+  stopGsWatch();gsWatchId=BOOK.id;
+  unsubAll=DB.watchAll(BOOK.id,(n,meta)=>{if(!meta.hasPendingWrites)gsSchedule()},()=>{});
+}
+function stopGsWatch(){if(unsubAll){try{unsubAll()}catch(e){}}unsubAll=null;gsWatchId='';clearTimeout(gsTimer)}
+async function gsStop(){try{await DB.saveBook(BOOK.id,{gsheet:null});stopGsWatch();setGs('Đã ngừng tự cập nhật. File cũ vẫn còn trong Google Drive của bạn.')}catch(e){toast(e.code||e.message)}}
+
+/* Đồng bộ Google Sheet (nâng cao, Apps Script) */
 $('shPaste').onclick=()=>{let t='';try{t=A.readClipboard()}catch(e){}const r=parseSetup(t);if(r.url)$('shUrl').value=r.url;if(r.key)$('shKey').value=r.key;if(!r.url||!r.key)toast('Chưa thấy đủ link và mã trong bộ nhớ tạm')};
 const shVals=()=>({url:$('shUrl').value.trim(),key:$('shKey').value.trim().toUpperCase()});
 async function shPing(){const v=shVals();

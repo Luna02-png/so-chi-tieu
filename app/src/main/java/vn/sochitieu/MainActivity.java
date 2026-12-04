@@ -2,6 +2,8 @@ package vn.sochitieu;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.net.Uri;
+import android.util.Base64;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -25,7 +27,17 @@ import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
 import androidx.credentials.exceptions.NoCredentialException;
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
+
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.Scope;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Collections;
 
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
@@ -42,7 +54,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+    private static final int REQ_AUTH = 42;
+    private static final String DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
     private WebView web;
+    private String pendingAuthCb;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -210,6 +225,66 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Gửi một file (VD: Excel) qua bảng chia sẻ của Android: Zalo, Drive, Gmail… */
+        @JavascriptInterface
+        public void shareFile(String json, String cb) {
+            try {
+                JSONObject o = new JSONObject(json);
+                String name = o.optString("name", "file").replaceAll("[^A-Za-z0-9._-]", "_");
+                byte[] data = Base64.decode(o.getString("b64"), Base64.DEFAULT);
+                File dir = new File(getCacheDir(), "exports");
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("Không tạo được thư mục tạm");
+                File f = new File(dir, name);
+                try (FileOutputStream out = new FileOutputStream(f)) { out.write(data); }
+                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                Intent it = new Intent(Intent.ACTION_SEND).setType(o.optString("mime", "application/octet-stream"))
+                        .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, name)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                it.setClipData(ClipData.newRawUri(name, uri));
+                runOnUiThread(() -> startActivity(Intent.createChooser(it, o.optString("title", "Gửi file"))));
+                reply(cb, "{\"ok\":true}");
+            } catch (Exception e) {
+                reply(cb, err(e));
+            }
+        }
+
+        /** Mở link (VD: file Google Sheet) bằng app Google Sheets hoặc trình duyệt. */
+        @JavascriptInterface
+        public void openUrl(String url) {
+            if (url == null || !url.startsWith("https://")) return;
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+            });
+        }
+
+        /** Xin quyền drive.file (chỉ các file do app tạo). mode = "silent": không hiện hộp thoại, báo needUi nếu cần. */
+        @JavascriptInterface
+        public void googleAuthorize(String mode, String cb) {
+            runOnUiThread(() -> {
+                AuthorizationRequest req = AuthorizationRequest.builder()
+                        .setRequestedScopes(Collections.singletonList(new Scope(DRIVE_FILE))).build();
+                Identity.getAuthorizationClient(MainActivity.this).authorize(req)
+                        .addOnSuccessListener(res -> {
+                            if (res.hasResolution()) {
+                                if ("silent".equals(mode) || res.getPendingIntent() == null) {
+                                    reply(cb, "{\"ok\":false,\"needUi\":true}");
+                                    return;
+                                }
+                                try {
+                                    pendingAuthCb = cb;
+                                    startIntentSenderForResult(res.getPendingIntent().getIntentSender(), REQ_AUTH, null, 0, 0, 0);
+                                } catch (Exception e) {
+                                    pendingAuthCb = null;
+                                    reply(cb, err(e));
+                                }
+                            } else {
+                                replyToken(cb, res);
+                            }
+                        })
+                        .addOnFailureListener(e -> reply(cb, err(new Exception("Chưa xin được quyền Google Drive: " + e.getMessage()))));
+            });
+        }
+
         /** Đọc chữ trong bộ nhớ tạm (tin nhắn cài đặt sao chép từ Zalo). */
         @JavascriptInterface
         public String readClipboard() {
@@ -255,6 +330,33 @@ public class MainActivity extends Activity {
                 int left = Api.flush(getApplicationContext());
                 reply(cb, "{\"ok\":true,\"left\":" + left + "}");
             }).start();
+        }
+    }
+
+    private void replyToken(String cb, AuthorizationResult res) {
+        try {
+            String tok = res.getAccessToken();
+            if (tok == null || tok.isEmpty()) { reply(cb, err(new Exception("Google không trả quyền truy cập"))); return; }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("accessToken", tok);
+            reply(cb, o.toString());
+        } catch (Exception e) {
+            reply(cb, err(e));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_AUTH || pendingAuthCb == null) return;
+        String cb = pendingAuthCb;
+        pendingAuthCb = null;
+        if (resultCode != RESULT_OK) { reply(cb, err(new Exception("Bạn chưa cho phép app tạo file trong Google Drive"))); return; }
+        try {
+            replyToken(cb, Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));
+        } catch (Exception e) {
+            reply(cb, err(new Exception("Chưa xin được quyền Google Drive: " + e.getMessage())));
         }
     }
 

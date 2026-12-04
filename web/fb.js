@@ -178,7 +178,7 @@ export function watchMembers(bookId, cb, err) {
   return onSnapshot(collection(fs, 'books', bookId, 'members'), s => cb(s.docs.map(d => ({ uid: d.id, ...d.data() }))), err);
 }
 export async function saveBook(bookId, patch) {
-  const allow = ['name', 'catsOut', 'catsIn', 'methods', 'budgets', 'extraPeople', 'sheet'];
+  const allow = ['name', 'catsOut', 'catsIn', 'methods', 'budgets', 'extraPeople', 'sheet', 'gsheet'];
   const p = {};
   for (const k of allow) if (k in patch) p[k] = patch[k];
   await updateDoc(bookRef(bookId), p);
@@ -206,6 +206,10 @@ export function delTx(bookId, id) { return deleteDoc(doc(txCol(bookId), id)); }
 export function watchMonth(bookId, month, cb, err) {
   return onSnapshot(query(txCol(bookId), where('month', '==', month)), { includeMetadataChanges: true },
     s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), _wait: d.metadata.hasPendingWrites })), s.metadata), err);
+}
+/** Theo dõi mọi khoản của sổ (dùng khi máy này phụ trách cập nhật Google Sheet). */
+export function watchAll(bookId, cb, err) {
+  return onSnapshot(txCol(bookId), s => cb(s.size, s.metadata), err);
 }
 export async function rangeTx(bookId, from, to) {
   const s = await getDocs(query(txCol(bookId), where('date', '>=', from), where('date', '<=', to)));
