@@ -40,7 +40,7 @@ async function fakeSheets(route) {
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
   const reply = (status, obj) => route.fulfill({ status, headers: CORS, body: JSON.stringify(obj) });
   if (req.headers()['authorization'] !== 'Bearer TOKEN-ok') return reply(401, { error: { message: 'Invalid Credentials' } });
-  const body = req.postData() ? JSON.parse(req.postData()) : {};
+  let body = {}; try { body = req.postData() ? JSON.parse(req.postData()) : {}; } catch (e) { body = {}; }
   gsLog.push(req.method() + ' ' + path);
   // Drive: thư mục, chuyển file, tải file lên
   if (path === '/drive/v3/files' && req.method() === 'GET') {
