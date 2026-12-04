@@ -86,6 +86,8 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | te
 adb shell dumpsys activity activities | grep -iE "KeyguardShowing=|Occluded=" | head -2 | tee smoke/keyguard2.txt
 adb shell uiautomator dump /sdcard/qa3.xml >/dev/null 2>&1; adb pull /sdcard/qa3.xml smoke/qa3.xml >/dev/null 2>&1
 adb logcat -d | grep -E "SoChiTieuLock|Background activity|BAL|Abort background" | tail -40 > smoke/lock-log.txt
+adb logcat -d | grep -E "sochitieu|SoChiTieu|Killing|has died|ActivityManager: Start proc" | tail -60 > smoke/proc-log.txt
+adb shell dumpsys activity services vn.sochitieu.giadinh | head -20 > smoke/services-after.txt
 if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "Khoản thu" smoke/qa3.xml && ! grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml && ! grep -q "Mở khoá máy" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
 # Vuốt lên (ở vùng trống dưới khung) → máy hiện ô mở khoá; máy ảo không đặt mật khẩu nên mở luôn → bảng tự ẩn
 # Khung thu chi nằm ở nửa trên; thông báo hiện ở nửa dưới
