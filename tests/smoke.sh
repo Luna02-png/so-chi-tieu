@@ -133,6 +133,9 @@ grep -q 'content-desc="Phương thức"' smoke/qa3.xml && grep -q 'text="Tiền 
 grep -q 'content-desc="Mở app Sổ chi tiêu"' smoke/qa3.xml && echo "CO_ICON_MO_APP" | tee -a smoke/result.txt || { echo "THIEU_ICON_MO_APP" | tee -a smoke/result.txt; exit 1; }
 read W H < <(adb shell wm size | head -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
 echo "man hinh $W x $H" | tee -a smoke/result.txt
+# lệnh input và uiautomator dùng kích thước đang hiển thị (Override 1080x…); W/H ở trên là kích thước thật
+read LW LH < <(adb shell wm size | grep -i override | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
+[ -z "$LH" ] && { LW=$W; LH=$H; }
 adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*30/100)) 250; sleep 3
 adb logcat -d | grep -E "SoChiTieuLock" | tail -5 >> smoke/lock-log.txt
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top3.txt
@@ -148,13 +151,10 @@ m=re.search(r'text="MeOiToiNayAnGi"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"',x)
 print((int(m.group(1))+int(m.group(2)))//2 if m else 0)
 PY
 )
-# toạ độ trong uiautomator theo kích thước giả lập (Override), lệnh input swipe theo kích thước thật (Physical) → quy đổi
-OH=$(adb shell wm size | grep -i override | grep -oE '[0-9]+x[0-9]+' | cut -dx -f2); [ -z "$OH" ] && OH=$H
-NY=$((NY * H / OH))
-echo "dong thong bao y=$NY (man hinh that cao $H, gia lap $OH)" | tee -a smoke/result.txt
+echo "dong thong bao y=$NY (man hinh $LW x $LH)" | tee -a smoke/result.txt
 if [ "$NY" -gt 0 ] && panelTop; then
-  adb shell input swipe $((W/2)) $NY $((W/2)) $((NY - H*45/100)) 250; sleep 3
-  if panelTop; then echo "VUOT_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "VUOT_TREN_THONG_BAO_MO_KHOA" | tee -a smoke/result.txt; fi
+  adb shell input swipe $((LW/2)) $NY $((LW/2)) $((NY - LH*45/100)) 250; sleep 3
+  if panelTop; then echo "VUOT_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; adb logcat -d | grep SoChiTieuLock | tail -6 | tee -a smoke/result.txt; exit 1; else echo "VUOT_TREN_THONG_BAO_MO_KHOA" | tee -a smoke/result.txt; fi
 else echo "KHONG_THAY_THONG_BAO_DE_VUOT" | tee -a smoke/result.txt; exit 1; fi
 # Nhiều thông báo (phải cuộn): kéo ngắn trên thông báo = cuộn xem; vuốt dài và nhanh = mở khoá
 for i in $(seq 4 18); do adb shell cmd notification post -t ThongBao$i smoke$i NoiDungThu$i >/dev/null 2>&1; done; sleep 2
@@ -164,12 +164,12 @@ notiY() { adb shell uiautomator dump /sdcard/qa8.xml >/dev/null 2>&1; adb pull /
   python3 -c "import re;x=open('smoke/qa8.xml',encoding='utf-8').read();m=re.search(r'text=\"NoiDungThu18\"[^>]*bounds=\"\\[\\d+,(\\d+)\\]',x);print(m.group(1) if m else -1)"; }
 if panelTop; then
   Y1=$(notiY)
-  adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*65/100)) 500; sleep 2   # kéo ngắn ~180 dp
+  adb shell input swipe $((LW/2)) $((LH*85/100)) $((LW/2)) $((LH*65/100)) 300; sleep 2   # kéo ngắn ~150 dp (chỗ khác là mở khoá, trên thông báo nhiều thì là cuộn)
   Y2=$(notiY)
   echo "thong bao moi nhat y: $Y1 -> $Y2" | tee -a smoke/result.txt
-  if panelTop && [ "$Y1" != "$Y2" ]; then echo "NHIEU_THONG_BAO_KEO_NGAN_LA_CUON" | tee -a smoke/result.txt; else echo "KEO_NGAN_KHONG_CUON_HOAC_MO_KHOA" | tee -a smoke/result.txt; exit 1; fi
-  adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*30/100)) 250; sleep 3        # vuốt dài, nhanh
-  if panelTop; then echo "VUOT_DAI_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "NHIEU_THONG_BAO_VUOT_DAI_MO_KHOA" | tee -a smoke/result.txt; fi
+  if panelTop && [ "$Y1" != "$Y2" ]; then echo "NHIEU_THONG_BAO_KEO_NGAN_LA_CUON" | tee -a smoke/result.txt; else echo "KEO_NGAN_KHONG_CUON_HOAC_MO_KHOA" | tee -a smoke/result.txt; adb logcat -d | grep SoChiTieuLock | tail -6 | tee -a smoke/result.txt; exit 1; fi
+  adb shell input swipe $((LW/2)) $((LH*85/100)) $((LW/2)) $((LH*30/100)) 250; sleep 3      # vuốt dài, nhanh
+  if panelTop; then echo "VUOT_DAI_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; adb logcat -d | grep SoChiTieuLock | tail -6 | tee -a smoke/result.txt; exit 1; else echo "NHIEU_THONG_BAO_VUOT_DAI_MO_KHOA" | tee -a smoke/result.txt; fi
 else echo "BANG_KHONG_HIEN_KHI_NHIEU_THONG_BAO" | tee -a smoke/result.txt; exit 1; fi
 adb logcat -d | grep -E "SoChiTieuLock" | tail -12 >> smoke/lock-log.txt
 adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
