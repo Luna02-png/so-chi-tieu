@@ -48,7 +48,20 @@ final class QuickAdd {
         List<String> l = Store.list(c, thu ? "catsIn" : "catsOut");
         List<String> out = new ArrayList<>();
         for (String s : (l.isEmpty() ? (thu ? DEF_IN : DEF_OUT) : l)) if (s != null && !s.trim().isEmpty() && !out.contains(s.trim())) out.add(s.trim());
+        // "Khác" luôn có và luôn ở cuối (chọn "Khác" là gõ được danh mục mới)
+        out.remove("Khác");
+        out.add("Khác");
         return out;
+    }
+
+    /** Chuẩn hoá tên danh mục người dùng gõ: bỏ khoảng trắng thừa, tối đa 40 ký tự, viết hoa chữ đầu. */
+    static String normCat(String s) {
+        if (s == null) return "";
+        s = s.trim().replaceAll("\\s+", " ");
+        if (s.length() > 40) s = s.substring(0, 40).trim();
+        if (s.isEmpty()) return s;
+        int k = s.offsetByCodePoints(0, 1);
+        return s.substring(0, k).toUpperCase(new Locale("vi")) + s.substring(k);
     }
 
     static String trim(String s, int n) { return s == null ? "" : (s.length() > n ? s.substring(0, n) : s); }

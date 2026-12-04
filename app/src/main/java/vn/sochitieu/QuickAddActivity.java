@@ -43,7 +43,8 @@ import java.util.List;
  * Chỉ cho THÊM khoản, không hiện số liệu của sổ. Mở từ thông báo ghim "Sổ chi tiêu · ghi nhanh".
  */
 public class QuickAddActivity extends Activity {
-    static final String OTHER = "Khác (danh mục mới)…";
+    /** Chọn danh mục "Khác" → hiện ô gõ tên danh mục mới (để trống thì ghi vào "Khác"). */
+    static final String OTHER = "Khác";
     private static final int BLUE = 0xFF1240E0, RED = 0xFFC8321F, GREEN = 0xFF127A45, INK = 0xFF0B0D12, MUTE = 0xFF5B6270, LINE = 0xFFD6DCEC;
 
     private boolean thu = false;
@@ -238,7 +239,7 @@ public class QuickAddActivity extends Activity {
         spMeth.setAdapter(darkAdapter(ms));
         int mi = ms.indexOf(Store.get(this, "method", "Tiền mặt"));
         if (mi >= 0) spMeth.setSelection(mi);
-        etNew = input("Tên danh mục mới (VD: Học phí, Quà tặng)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
+        etNew = input("Tên danh mục mới (VD: Tiết kiệm)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
         etNew.setVisibility(View.GONE);
         LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpNew.setMargins(0, dp(8), 0, 0);
@@ -469,23 +470,26 @@ public class QuickAddActivity extends Activity {
         int a = e.getActionMasked();
         if (a == android.view.MotionEvent.ACTION_DOWN) {
             downX = e.getRawX(); downY = e.getRawY(); downT = e.getEventTime(); swiped = false;
+            // Vuốt lên ở vùng thông báo cũng mở khoá. Danh sách thông báo còn cuộn được (nhiều thông báo) thì phân biệt:
+            // kéo ngắn/chậm = cuộn xem thông báo; vuốt dài và nhanh (≥ 250 dp, ≥ 0,8 dp/ms) = mở khoá.
             inNoti = false;
-            if (notiScroll != null && notiList != null && notiList.getChildCount() > 0) {
+            if (notiScroll != null && notiList != null && notiList.getChildCount() > 0 && notiScroll.canScrollVertically(1)) {
                 int[] p = new int[2]; notiScroll.getLocationOnScreen(p);
-                int bottom = p[1] + Math.min(notiScroll.getHeight(), notiList.getHeight());
-                inNoti = downY >= p[1] && downY <= bottom;
+                inNoti = downY >= p[1] && downY <= p[1] + notiScroll.getHeight();
             }
-        } else if ((a == android.view.MotionEvent.ACTION_MOVE || a == android.view.MotionEvent.ACTION_UP) && !swiped && !inNoti && !imeVisible()) {
+            android.util.Log.i("SoChiTieuLock", "down scrollableNoti=" + inNoti);
+        } else if ((a == android.view.MotionEvent.ACTION_MOVE || a == android.view.MotionEvent.ACTION_UP) && !swiped && !imeVisible()) {
             float dy = downY - e.getRawY(), dx = Math.abs(e.getRawX() - downX);
             long dt = Math.max(1, e.getEventTime() - downT);
             // vuốt nhanh lên (≥ 0,4 dp/ms, đủ 120 dp) mới tính là mở khoá; kéo chậm vẫn là cuộn bình thường
-            if (dy > dp(120) && dx < dy * 0.6f && dy / dt >= dp(100) / 250f && dt < 1500) {
+            float minDy = inNoti ? dp(250) : dp(120), minV = inNoti ? dp(200) / 250f : dp(100) / 250f;
+            if (dy > minDy && dx < dy * 0.6f && dy / dt >= minV && dt < 1500) {
                 swiped = true;
                 android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
                 c.setAction(android.view.MotionEvent.ACTION_CANCEL);
                 super.dispatchTouchEvent(c);
                 c.recycle();
-                android.util.Log.i("SoChiTieuLock", "swipe up -> unlock");
+                android.util.Log.i("SoChiTieuLock", "swipe up -> unlock (noti=" + inNoti + ")");
                 unlockPhone();
                 return true;
             }
@@ -551,9 +555,7 @@ public class QuickAddActivity extends Activity {
 
     private void refreshCats() {
         List<String> cats = QuickAdd.categories(this, thu);
-        List<String> items = new ArrayList<>(cats);
-        items.add(OTHER);
-        spCat.setAdapter(darkAdapter(items));
+        spCat.setAdapter(darkAdapter(new ArrayList<>(cats)));
         etNew.setVisibility(View.GONE);
     }
 
@@ -569,11 +571,17 @@ public class QuickAddActivity extends Activity {
         long amount = amt();
         if (amount <= 0) { tvMsg.setText("Nhập số tiền trước nhé."); etAmt.requestFocus(); return; }
         String cat = String.valueOf(spCat.getSelectedItem());
-        boolean isNew = OTHER.equals(cat);
-        if (isNew) {
-            cat = etNew.getText().toString().trim();
-            if (cat.isEmpty()) { tvMsg.setText("Gõ tên danh mục mới."); etNew.requestFocus(); return; }
+        boolean isNew0 = false;
+        if (OTHER.equals(cat)) {
+            // Gõ tên mới → thêm danh mục vào sổ; trùng tên danh mục có sẵn (không phân biệt hoa thường) → dùng cái có sẵn
+            String nm = QuickAdd.normCat(etNew.getText().toString());
+            if (!nm.isEmpty() && !nm.equalsIgnoreCase(OTHER)) {
+                String hit = null;
+                for (String x : QuickAdd.categories(this, thu)) if (x.equalsIgnoreCase(nm)) { hit = x; break; }
+                if (hit != null) cat = hit; else { cat = nm; isNew0 = true; }
+            }
         }
+        final boolean isNew = isNew0;
         bSave.setEnabled(false);
         tvMsg.setTextColor(MUTE);
         tvMsg.setText("Đang ghi…");
@@ -603,6 +611,7 @@ public class QuickAddActivity extends Activity {
                         // Ở màn hình khoá: giữ bảng để ghi tiếp, xoá ô đã nhập
                         setAmt(0);
                         etNote.setText("");
+                        etNew.setText("");
                         if (isNew) refreshCats();
                         msg(GREEN, fMsg);
                         bSave.setEnabled(true);

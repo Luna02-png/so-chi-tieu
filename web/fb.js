@@ -177,6 +177,10 @@ export function watchBook(bookId, cb, err) { return onSnapshot(bookRef(bookId), 
 export function watchMembers(bookId, cb, err) {
   return onSnapshot(collection(fs, 'books', bookId, 'members'), s => cb(s.docs.map(d => ({ uid: d.id, ...d.data() }))), err);
 }
+/** Thêm một danh mục mới vào sổ (chọn "Khác" rồi gõ tên). arrayUnion: hai người cùng thêm cũng không mất của nhau. */
+export function addCategory(bookId, type, name) {
+  return updateDoc(bookRef(bookId), { [type === 'thu' ? 'catsIn' : 'catsOut']: arrayUnion(String(name).slice(0, 60)) });
+}
 export async function saveBook(bookId, patch) {
   const allow = ['name', 'catsOut', 'catsIn', 'methods', 'budgets', 'extraPeople', 'sheet', 'gsheet'];
   const p = {};
@@ -258,7 +262,8 @@ export function buckets(unit, n, end) {
       a = Date.UTC(y, mo - i, 1); b = Date.UTC(y, mo - i + 1, 0);
       const da = new Date(a); label = 'T' + (da.getUTCMonth() + 1) + '/' + String(da.getUTCFullYear()).slice(2);
     }
-    out.push({ label, from: ymd(a), to: ymd(b), thu: 0, chi: 0, count: 0 });
+    // byCat: số tiền từng danh mục trong kỳ, tách theo chi/thu (dùng cho xu hướng theo nhóm và theo danh mục)
+    out.push({ label, from: ymd(a), to: ymd(b), thu: 0, chi: 0, count: 0, byCat: { chi: {}, thu: {} } });
   }
   return out;
 }
@@ -266,7 +271,8 @@ export function bucketize(rows, unit, n, end, cat) {
   const bs = buckets(unit, n, end);
   for (const r of rows) {
     if (cat && r.cat !== cat) continue;
-    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[r.type] += Number(r.amount) || 0; b.count++; break; }
+    const ty = r.type === 'thu' ? 'thu' : 'chi', v = Number(r.amount) || 0, c = String(r.cat || 'Khác');
+    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[ty] += v; b.count++; b.byCat[ty][c] = (b.byCat[ty][c] || 0) + v; break; }
   }
   return bs;
 }

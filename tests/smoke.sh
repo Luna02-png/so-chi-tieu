@@ -57,6 +57,17 @@ adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.x
 grep -o 'text="45.000"' smoke/qa.xml && echo "SO_TIEN_TU_CHAM_45.000" | tee -a smoke/result.txt
 grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee -a smoke/result.txt
 adb shell input keyevent KEYCODE_BACK; sleep 1
+# Chọn danh mục "Khác" → hiện ô gõ danh mục mới (không còn mục riêng "Khác (danh mục mới)…")
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+grep -q 'Tên danh mục mới' smoke/qa.xml && { echo "O_DANH_MUC_MOI_HIEN_SAN" | tee -a smoke/result.txt; exit 1; }
+tapText "Lương"; sleep 2
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+grep -q 'Khác (danh mục mới)' smoke/qa.xml && { echo "CON_MUC_KHAC_RIENG" | tee -a smoke/result.txt; exit 1; }
+tapText "Khác"; sleep 2
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+adb exec-out screencap -p > smoke/04b-chon-khac.png
+if grep -q 'Tên danh mục mới' smoke/qa.xml; then echo "CHON_KHAC_HIEN_O_DANH_MUC_MOI" | tee -a smoke/result.txt; else echo "CHON_KHAC_KHONG_HIEN_O_DANH_MUC_MOI" | tee -a smoke/result.txt; exit 1; fi
+adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 adb shell input swipe 160 520 160 120 3000; sleep 1   # kéo chậm = cuộn, không phải vuốt mở khoá
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 tapText "Lưu"; sleep 3
@@ -124,6 +135,38 @@ adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*30/100)) 250; sleep 3
 adb logcat -d | grep -E "SoChiTieuLock" | tail -5 >> smoke/lock-log.txt
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top3.txt
 if grep -q "QuickAddActivity" smoke/top3.txt; then echo "BANG_KHONG_AN_SAU_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "MO_KHOA_THI_BANG_AN" | tee -a smoke/result.txt; fi
+# Vuốt lên ngay trên vùng thông báo (ít thông báo, không phải cuộn) → cũng mở khoá
+panelTop() { adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | grep -q "QuickAddActivity"; }
+adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+adb shell uiautomator dump /sdcard/qa7.xml >/dev/null 2>&1; adb pull /sdcard/qa7.xml smoke/qa7.xml >/dev/null 2>&1
+NY=$(python3 - <<'PY'
+import re
+x=open('smoke/qa7.xml',encoding='utf-8').read()
+m=re.search(r'text="MeOiToiNayAnGi"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"',x)
+print((int(m.group(1))+int(m.group(2)))//2 if m else 0)
+PY
+)
+echo "dong thong bao y=$NY" | tee -a smoke/result.txt
+if [ "$NY" -gt 0 ] && panelTop; then
+  adb shell input swipe $((W/2)) $NY $((W/2)) $((NY - H*45/100)) 250; sleep 3
+  if panelTop; then echo "VUOT_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "VUOT_TREN_THONG_BAO_MO_KHOA" | tee -a smoke/result.txt; fi
+else echo "KHONG_THAY_THONG_BAO_DE_VUOT" | tee -a smoke/result.txt; exit 1; fi
+# Nhiều thông báo (phải cuộn): kéo ngắn trên thông báo = cuộn xem; vuốt dài và nhanh = mở khoá
+for i in $(seq 4 18); do adb shell cmd notification post -t ThongBao$i smoke$i NoiDungThu$i >/dev/null 2>&1; done; sleep 2
+adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+adb exec-out screencap -p > smoke/08-nhieu-thong-bao.png
+notiY() { adb shell uiautomator dump /sdcard/qa8.xml >/dev/null 2>&1; adb pull /sdcard/qa8.xml smoke/qa8.xml >/dev/null 2>&1
+  python3 -c "import re;x=open('smoke/qa8.xml',encoding='utf-8').read();m=re.search(r'text=\"NoiDungThu18\"[^>]*bounds=\"\\[\\d+,(\\d+)\\]',x);print(m.group(1) if m else -1)"; }
+if panelTop; then
+  Y1=$(notiY)
+  adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*65/100)) 500; sleep 2   # kéo ngắn ~180 dp
+  Y2=$(notiY)
+  echo "thong bao moi nhat y: $Y1 -> $Y2" | tee -a smoke/result.txt
+  if panelTop && [ "$Y1" != "$Y2" ]; then echo "NHIEU_THONG_BAO_KEO_NGAN_LA_CUON" | tee -a smoke/result.txt; else echo "KEO_NGAN_KHONG_CUON_HOAC_MO_KHOA" | tee -a smoke/result.txt; exit 1; fi
+  adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*30/100)) 250; sleep 3        # vuốt dài, nhanh
+  if panelTop; then echo "VUOT_DAI_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "NHIEU_THONG_BAO_VUOT_DAI_MO_KHOA" | tee -a smoke/result.txt; fi
+else echo "BANG_KHONG_HIEN_KHI_NHIEU_THONG_BAO" | tee -a smoke/result.txt; exit 1; fi
+adb logcat -d | grep -E "SoChiTieuLock" | tail -12 >> smoke/lock-log.txt
 adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
 adb shell uiautomator dump /sdcard/qa5.xml >/dev/null 2>&1; adb pull /sdcard/qa5.xml smoke/qa5.xml >/dev/null 2>&1
 python3 - <<'PY'
