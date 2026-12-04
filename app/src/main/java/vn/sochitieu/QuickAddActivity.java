@@ -200,6 +200,18 @@ public class QuickAddActivity extends Activity {
         LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, dp(46), 1);
         half2.setMargins(dp(6), 0, 0, 0);
         tt.addView(bThu, half2);
+        // Biểu tượng app: chạm → nhập mật khẩu/vân tay → mở thẳng app Sổ chi tiêu
+        android.widget.ImageButton openApp = new android.widget.ImageButton(this);
+        openApp.setImageResource(R.mipmap.ic_launcher);
+        openApp.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        openApp.setPadding(dp(4), dp(4), dp(4), dp(4));
+        openApp.setBackground(box(Color.WHITE, LINE));
+        openApp.setContentDescription("Mở app Sổ chi tiêu");
+        LinearLayout.LayoutParams lpo = new LinearLayout.LayoutParams(dp(46), dp(46));
+        lpo.setMargins(dp(10), 0, 0, 0);
+        tt.addView(openApp, lpo);
+        openApp.setOnClickListener(v -> unlockThen(() -> startActivity(new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP))));
         col.addView(tt);
         bChi.setOnClickListener(v -> setType(false));
         bThu.setOnClickListener(v -> setType(true));

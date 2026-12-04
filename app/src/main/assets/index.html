@@ -460,7 +460,7 @@ const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 /* Ấn giữ ~1,2 giây vào một khoản → hiện nút thùng rác (tránh lỡ tay xoá). Chạm nhanh = sửa. */
 let lp={t:0,x:0,y:0,id:'',fired:false};
 function disarm(){if(S.armed){S.armed=null;clearTimeout(S.at);drawList()}}
-$('list').addEventListener('pointerdown',e=>{const t=e.target.closest('.tx');if(!t||e.target.closest('[data-del]'))return;
+$('list').addEventListener('pointerdown',e=>{lp.fired=false;const t=e.target.closest('.tx');if(!t||e.target.closest('[data-del]'))return;
   clearTimeout(lp.t);lp={x:e.clientX,y:e.clientY,id:t.dataset.id,fired:false,t:setTimeout(()=>{
     lp.fired=true;t.classList.remove('hold');S.armed=lp.id;try{navigator.vibrate&&navigator.vibrate(30)}catch(err){}drawList();
     clearTimeout(S.at);S.at=setTimeout(()=>{S.armed=null;drawList()},6000)},1200)};

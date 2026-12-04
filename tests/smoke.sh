@@ -102,12 +102,26 @@ T2=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa4.xml | head -1); NOW=$(adb she
 echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW)" | tee -a smoke/result.txt
 grep -oE 'text="(Thứ|Chủ Nhật)[^"]*"' smoke/qa4.xml | head -1 | tee -a smoke/result.txt
 if [ -n "$T1" ] && [ "$T1" != "$T2" ] && [ "$T2" = "text=\"$NOW\"" ]; then echo "DONG_HO_CHAY_THAT" | tee -a smoke/result.txt; else echo "DONG_HO_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; fi
+grep -q 'content-desc="Mở app Sổ chi tiêu"' smoke/qa3.xml && echo "CO_ICON_MO_APP" | tee -a smoke/result.txt || { echo "THIEU_ICON_MO_APP" | tee -a smoke/result.txt; exit 1; }
 read W H < <(adb shell wm size | head -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
 echo "man hinh $W x $H" | tee -a smoke/result.txt
 adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*30/100)) 250; sleep 3
 adb logcat -d | grep -E "SoChiTieuLock" | tail -5 >> smoke/lock-log.txt
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top3.txt
 if grep -q "QuickAddActivity" smoke/top3.txt; then echo "BANG_KHONG_AN_SAU_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "MO_KHOA_THI_BANG_AN" | tee -a smoke/result.txt; fi
+adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+adb shell uiautomator dump /sdcard/qa5.xml >/dev/null 2>&1; adb pull /sdcard/qa5.xml smoke/qa5.xml >/dev/null 2>&1
+python3 - <<'PY'
+import re,subprocess
+x=open('smoke/qa5.xml',encoding='utf-8').read()
+m=re.search(r'content-desc="Mở app Sổ chi tiêu"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+if m:
+  a,b,c,d=map(int,m.groups()); subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)]); print('tap icon')
+else: print('khong thay icon')
+PY
+sleep 4
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top4.txt
+if grep -q "MainActivity" smoke/top4.txt; then echo "ICON_MO_KHOA_ROI_MO_APP" | tee -a smoke/result.txt; else echo "ICON_KHONG_MO_APP" | tee -a smoke/result.txt; exit 1; fi
 adb logcat -d > smoke/logcat4.txt
 if grep -A2 "FATAL EXCEPTION" smoke/logcat4.txt | grep -q "Process: vn.sochitieu"; then echo "CRASH_DICH_VU_KHOA" | tee -a smoke/result.txt; exit 1; fi
 echo "SMOKE_OK" | tee -a smoke/result.txt
