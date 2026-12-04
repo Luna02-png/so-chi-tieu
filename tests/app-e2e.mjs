@@ -216,6 +216,14 @@ try {
   const tong = GS[ssid].tabs.TONG_HOP;
   ok(tong[2][0] === 'Tháng' && tong.some(r => r[5] === 'Đi lại' && r[6] === 200000), 'TONG_HOP tính đúng: nhóm Đi lại = 200.000');
 
+  await addTx(A, '15000', 'Ăn uống', 'trà đá', 'Mẹ Na');
+  let mine = false; for (let i = 0; i < 30 && !mine; i++) { await A.waitForTimeout(500); mine = GS[ssid].tabs.CHI_TIET.some(r => r[4] === 15000); }
+  ok(mine, 'khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet');
+  await A.locator('#list .tx', { hasText: 'trà đá' }).locator('.del').click();
+  await A.locator('#list .tx', { hasText: 'trà đá' }).locator('.del').click();
+  let gone = false; for (let i = 0; i < 30 && !gone; i++) { await A.waitForTimeout(500); gone = !GS[ssid].tabs.CHI_TIET.some(r => r[4] === 15000); }
+  ok(gone, 'xoá khoản trong app → Google Sheet cũng bỏ khoản đó');
+
   console.log('F3. Xuất Excel');
   await A.selectOption('#xlScope', 'all');
   await A.click('#xlBtn');

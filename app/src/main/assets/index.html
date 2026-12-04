@@ -596,7 +596,8 @@ function startGsWatch(){
   if(!gsMine()){stopGsWatch();return}
   if(unsubAll&&gsWatchId===BOOK.id)return;
   stopGsWatch();gsWatchId=BOOK.id;
-  unsubAll=DB.watchAll(BOOK.id,(n,meta)=>{if(!meta.hasPendingWrites)gsSchedule()},()=>{});
+  // Mọi thay đổi (của mình hoặc người khác) đều lên lịch cập nhật; gom lại 3 giây/lần
+  unsubAll=DB.watchAll(BOOK.id,()=>gsSchedule(),()=>{});
 }
 function stopGsWatch(){if(unsubAll){try{unsubAll()}catch(e){}}unsubAll=null;gsWatchId='';clearTimeout(gsTimer)}
 async function gsStop(){try{await DB.saveBook(BOOK.id,{gsheet:null});stopGsWatch();setGs('Đã ngừng tự cập nhật. File cũ vẫn còn trong Google Drive của bạn.')}catch(e){toast(e.code||e.message)}}
