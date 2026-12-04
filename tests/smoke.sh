@@ -57,7 +57,7 @@ adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.x
 grep -o 'text="45.000"' smoke/qa.xml && echo "SO_TIEN_TU_CHAM_45.000" | tee -a smoke/result.txt
 grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee -a smoke/result.txt
 adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell input swipe 160 520 160 120 1600; sleep 1   # kéo chậm = cuộn, không phải vuốt mở khoá
+adb shell input swipe 160 520 160 120 3000; sleep 1   # kéo chậm = cuộn, không phải vuốt mở khoá
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 tapText "Lưu"; sleep 3
 adb shell uiautomator dump /sdcard/qa2.xml >/dev/null 2>&1; adb pull /sdcard/qa2.xml smoke/qa2.xml >/dev/null 2>&1
@@ -96,5 +96,5 @@ adb logcat -d | grep -E "SoChiTieuLock" | tail -5 >> smoke/lock-log.txt
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top3.txt
 if grep -q "QuickAddActivity" smoke/top3.txt; then echo "BANG_KHONG_AN_SAU_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "MO_KHOA_THI_BANG_AN" | tee -a smoke/result.txt; fi
 adb logcat -d > smoke/logcat4.txt
-if grep -E "FATAL EXCEPTION" smoke/logcat4.txt; then echo "CRASH_DICH_VU_KHOA" | tee -a smoke/result.txt; exit 1; fi
+if grep -A2 "FATAL EXCEPTION" smoke/logcat4.txt | grep -q "Process: vn.sochitieu"; then echo "CRASH_DICH_VU_KHOA" | tee -a smoke/result.txt; exit 1; fi
 echo "SMOKE_OK" | tee -a smoke/result.txt

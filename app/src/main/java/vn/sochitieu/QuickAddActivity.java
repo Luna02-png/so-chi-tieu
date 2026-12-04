@@ -326,7 +326,9 @@ public class QuickAddActivity extends Activity {
             downX = e.getRawX(); downY = e.getRawY(); downT = e.getEventTime(); swiped = false;
         } else if ((a == android.view.MotionEvent.ACTION_MOVE || a == android.view.MotionEvent.ACTION_UP) && !swiped && !imeVisible()) {
             float dy = downY - e.getRawY(), dx = Math.abs(e.getRawX() - downX);
-            if (dy > dp(120) && dx < dy * 0.6f && e.getEventTime() - downT < 1200) {
+            long dt = Math.max(1, e.getEventTime() - downT);
+            // vuốt nhanh lên (≥ 0,4 dp/ms, đủ 120 dp) mới tính là mở khoá; kéo chậm vẫn là cuộn bình thường
+            if (dy > dp(120) && dx < dy * 0.6f && dy / dt >= dp(100) / 250f && dt < 1500) {
                 swiped = true;
                 android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
                 c.setAction(android.view.MotionEvent.ACTION_CANCEL);
