@@ -47,6 +47,7 @@ final class Perms {
             o.put("lockShow", miuiOp(c, MIUI_SHOW_WHEN_LOCKED));
             o.put("bgStart", miuiOp(c, MIUI_BG_START_ACTIVITY));
             o.put("running", LockService.running);
+            o.put("noti", NotiListener.enabled(c));
             o.put("brand", Build.BRAND);
         } catch (Exception ignored) {}
         return o;
@@ -70,6 +71,15 @@ final class Perms {
                 if (tryStart(a, new Intent("miui.intent.action.APP_PERM_EDITOR")
                         .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity")
                         .putExtra("extra_pkgname", pkg))) break;
+                tryStart(a, details);
+                break;
+            case "noti": // Truy cập thông báo (để hiện thông báo ở nửa dưới bảng ghi nhanh)
+                if (Build.VERSION.SDK_INT >= 30 && tryStart(a, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new android.content.ComponentName(a, NotiListener.class).flattenToString()))) break;
+                if (tryStart(a, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))) break;
+                tryStart(a, details);
+                break;
+            case "details":
                 tryStart(a, details);
                 break;
             case "autostart":

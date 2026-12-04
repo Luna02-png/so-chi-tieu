@@ -104,8 +104,8 @@ public class QuickAddActivity extends Activity {
         if (i != null && i.getBooleanExtra("lock", false)) lockMode = true;
     }
 
-    @Override protected void onResume() { super.onResume(); shown = true; android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
-    @Override protected void onPause() { super.onPause(); shown = false; }
+    @Override protected void onResume() { super.onResume(); shown = true; NotiListener.onChange = this::refreshNoti; refreshNoti(); android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
+    @Override protected void onPause() { super.onPause(); shown = false; if (NotiListener.onChange != null) NotiListener.onChange = null; }
 
     @Override
     protected void onDestroy() {
@@ -169,34 +169,27 @@ public class QuickAddActivity extends Activity {
         return v;
     }
 
+    private LinearLayout notiList;
+    private ScrollView notiScroll;
+    private TextView notiEmpty;
+
     private View build() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(0x8C000000); // lớp tối trên hình nền
-        sv.setFillViewport(true);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.setPadding(dp(16), dp(28), dp(16), dp(12));
-        sv.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        page.setBackgroundColor(0x8C000000); // lớp tối trên hình nền
+        page.setPadding(dp(12), dp(10), dp(12), dp(8));
 
-        // Tiêu đề
-        page.addView(white("GHI NHANH CHI TIÊU", 22, true));
-        String book = Store.get(this, "bookName", "");
-        TextView sub = white(book.isEmpty() ? "không cần mở khoá máy" : "Sổ: " + book, 13, false);
-        sub.setAlpha(0.85f);
-        sub.setPadding(0, dp(2), 0, dp(12));
-        page.addView(sub);
-
-        // Thẻ trắng chứa bảng nhập
+        // Khung thu chi (nửa trên màn hình)
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(14), dp(14), dp(14), dp(14));
+        col.setPadding(dp(12), dp(12), dp(12), dp(12));
         GradientDrawable card = new GradientDrawable();
         card.setCornerRadius(dp(18));
         card.setColor(0xFFF4F6FC);
         col.setBackground(card);
         col.setElevation(dp(6));
         page.addView(col, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        cardView = col;
 
         LinearLayout tt = new LinearLayout(this);
         bChi = button("− Khoản chi", RED, Color.WHITE, 0);
@@ -212,11 +205,12 @@ public class QuickAddActivity extends Activity {
         bThu.setOnClickListener(v -> setType(true));
 
         // Ô 1: Danh mục
-        col.addView(label("Danh mục"));
         spCat = new Spinner(this);
         spCat.setBackground(box(Color.WHITE, LINE));
         spCat.setPadding(dp(6), dp(4), dp(6), dp(4));
-        col.addView(spCat, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        LinearLayout.LayoutParams lpCat = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        lpCat.setMargins(0, dp(8), 0, 0);
+        col.addView(spCat, lpCat);
         etNew = input("Tên danh mục mới (VD: Học phí, Quà tặng)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
         etNew.setVisibility(View.GONE);
         LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -232,10 +226,11 @@ public class QuickAddActivity extends Activity {
         });
 
         // Ô 2: Số tiền
-        col.addView(label("Số tiền (đồng)"));
-        etAmt = input("0", InputType.TYPE_CLASS_NUMBER, 28);
+        etAmt = input("Số tiền (đồng)", InputType.TYPE_CLASS_NUMBER, 24);
         etAmt.setTypeface(Typeface.DEFAULT_BOLD);
-        col.addView(etAmt);
+        LinearLayout.LayoutParams lpAmt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpAmt.setMargins(0, dp(8), 0, 0);
+        col.addView(etAmt, lpAmt);
         etAmt.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
             @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }
@@ -259,9 +254,10 @@ public class QuickAddActivity extends Activity {
         hs.addView(chips);
         col.addView(hs);
 
-        col.addView(label("Ghi chú (không bắt buộc)"));
-        etNote = input("VD: cơm trưa, đổ xăng…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 16);
-        col.addView(etNote);
+        etNote = input("Ghi chú (không bắt buộc)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 16);
+        LinearLayout.LayoutParams lpNote = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpNote.setMargins(0, dp(8), 0, 0);
+        col.addView(etNote, lpNote);
 
         tvMsg = new TextView(this);
         tvMsg.setTextSize(14);
@@ -271,7 +267,7 @@ public class QuickAddActivity extends Activity {
         col.addView(tvMsg);
 
         LinearLayout act = new LinearLayout(this);
-        act.setPadding(0, dp(10), 0, 0);
+        act.setPadding(0, dp(8), 0, 0);
         Button bCancel = button("Huỷ", Color.WHITE, INK, LINE);
         bSave = button("Lưu", BLUE, Color.WHITE, 0);
         act.addView(bCancel, new LinearLayout.LayoutParams(half));
@@ -280,17 +276,17 @@ public class QuickAddActivity extends Activity {
         bCancel.setOnClickListener(v -> finish());
         bSave.setOnClickListener(v -> save());
 
-        // Ngày giờ: nằm giữa, ngay dưới bảng
+        // Ngày giờ: ngay dưới khung (giữa màn hình), chạy theo thời gian thực
         TextClock time = new TextClock(this);
         time.setFormat24Hour("HH:mm");
         time.setFormat12Hour("HH:mm");
         time.setTextColor(Color.WHITE);
-        time.setTextSize(48);
+        time.setTextSize(40);
         time.setGravity(Gravity.CENTER_HORIZONTAL);
         time.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
-        time.setPadding(0, dp(14), 0, 0);
+        time.setPadding(0, dp(6), 0, 0);
         page.addView(time, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        dateTv = white(viDate(), 16, false);
+        dateTv = white(viDate(), 15, false);
         page.addView(dateTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         time.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
@@ -298,18 +294,129 @@ public class QuickAddActivity extends Activity {
             @Override public void afterTextChanged(Editable e) { if (dateTv != null) dateTv.setText(viDate()); }
         });
 
-        // Ô trống phía dưới (thấy hình nền), chiếm phần còn lại của màn hình
-        View empty = new View(this);
-        empty.setMinimumHeight(dp(120));
-        page.addView(empty, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        // Nửa dưới: thông báo của máy (lướt để xem, vuốt ngang để bỏ, chạm để mở)
+        notiScroll = new ScrollView(this);
+        notiScroll.setVerticalScrollBarEnabled(false);
+        notiList = new LinearLayout(this);
+        notiList.setOrientation(LinearLayout.VERTICAL);
+        notiList.setPadding(0, dp(8), 0, dp(8));
+        notiScroll.addView(notiList);
+        LinearLayout.LayoutParams lpN = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        page.addView(notiScroll, lpN);
+        notiEmpty = white("", 13, false);
+        notiEmpty.setAlpha(0.75f);
+        return page;
+    }
 
-        return sv;
+    private View cardView;
+
+    private void refreshNoti() {
+        if (notiList == null) return;
+        notiList.removeAllViews();
+        if (!NotiListener.enabled(this)) return;   // chưa cấp quyền: để trống như màn hình khoá
+        int mode = NotiListener.lockMode(this);
+        if (mode == 0) return;
+        android.content.pm.PackageManager pm = getPackageManager();
+        for (android.service.notification.StatusBarNotification sbn : NotiListener.list(this)) {
+            android.app.Notification n = sbn.getNotification();
+            boolean hide = mode == 1 && n.visibility != android.app.Notification.VISIBILITY_PUBLIC;
+            android.app.Notification shown = hide && n.publicVersion != null ? n.publicVersion : n;
+            CharSequence title = shown.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
+            CharSequence text = shown.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT);
+            if (text == null) text = shown.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
+            String app = sbn.getPackageName();
+            android.graphics.drawable.Drawable icon = null;
+            try {
+                android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(app, 0);
+                app = String.valueOf(pm.getApplicationLabel(ai));
+                icon = pm.getApplicationIcon(ai);
+            } catch (Exception ignored) {}
+            if (hide && n.publicVersion == null) { title = app; text = "Nội dung bị ẩn"; }
+            notiList.addView(notiRow(sbn, icon, app, title, text));
+        }
+    }
+
+    private View notiRow(android.service.notification.StatusBarNotification sbn, android.graphics.drawable.Drawable icon, String app, CharSequence title, CharSequence text) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(16));
+        bg.setColor(0xE6FFFFFF);
+        row.setBackground(bg);
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        if (icon != null) iv.setImageDrawable(icon);
+        LinearLayout.LayoutParams lpi = new LinearLayout.LayoutParams(dp(30), dp(30));
+        lpi.setMargins(0, dp(2), dp(10), 0);
+        row.addView(iv, lpi);
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        TextView head = new TextView(this);
+        head.setText(app + " · " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(sbn.getPostTime())));
+        head.setTextColor(MUTE);
+        head.setTextSize(12);
+        tx.addView(head);
+        if (title != null && title.length() > 0) {
+            TextView tv = new TextView(this);
+            tv.setText(title);
+            tv.setTextColor(INK);
+            tv.setTextSize(15);
+            tv.setTypeface(Typeface.DEFAULT_BOLD);
+            tv.setMaxLines(1);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tx.addView(tv);
+        }
+        if (text != null && text.length() > 0) {
+            TextView tv = new TextView(this);
+            tv.setText(text);
+            tv.setTextColor(INK);
+            tv.setTextSize(14);
+            tv.setMaxLines(3);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tx.addView(tv);
+        }
+        row.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams lpr = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpr.setMargins(0, 0, 0, dp(8));
+        row.setLayoutParams(lpr);
+        final boolean clearable = sbn.isClearable();
+        final String key = sbn.getKey();
+        final android.app.PendingIntent pi = sbn.getNotification().contentIntent;
+        row.setOnTouchListener(new View.OnTouchListener() {
+            float x0, y0; boolean horiz;
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN: x0 = e.getRawX(); y0 = e.getRawY(); horiz = false; return true;
+                    case android.view.MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                        if (!horiz && Math.abs(dx) > dp(16) && Math.abs(dx) > Math.abs(dy) * 1.5f) { horiz = true; v.getParent().requestDisallowInterceptTouchEvent(true); }
+                        if (horiz && clearable) { v.setTranslationX(dx); v.setAlpha(1f - Math.min(0.8f, Math.abs(dx) / v.getWidth())); }
+                        return true;
+                    }
+                    case android.view.MotionEvent.ACTION_UP: {
+                        float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                        if (horiz) {
+                            if (clearable && Math.abs(dx) > v.getWidth() * 0.35f) {
+                                v.animate().translationX(Math.signum(dx) * v.getWidth()).alpha(0f).setDuration(150).withEndAction(() -> NotiListener.dismiss(key)).start();
+                            } else v.animate().translationX(0).alpha(1f).setDuration(150).start();
+                        } else if (Math.abs(dx) < dp(10) && Math.abs(dy) < dp(10)) {
+                            // chạm: mở khoá máy rồi mở thông báo như bình thường
+                            unlockThen(() -> { if (pi != null) try { pi.send(); } catch (Exception ignored) {} });
+                        }
+                        return true;
+                    }
+                    case android.view.MotionEvent.ACTION_CANCEL: v.animate().translationX(0).alpha(1f).setDuration(150).start(); return true;
+                }
+                return false;
+            }
+        });
+        return row;
     }
 
     // Vuốt lên ở bất kỳ đâu → hiện ô mật khẩu / vân tay của máy (dễ thao tác khi đang đi đường)
     private float downX, downY;
     private long downT;
-    private boolean swiped;
+    private boolean swiped, inNoti;
 
     private boolean imeVisible() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -324,7 +431,13 @@ public class QuickAddActivity extends Activity {
         int a = e.getActionMasked();
         if (a == android.view.MotionEvent.ACTION_DOWN) {
             downX = e.getRawX(); downY = e.getRawY(); downT = e.getEventTime(); swiped = false;
-        } else if ((a == android.view.MotionEvent.ACTION_MOVE || a == android.view.MotionEvent.ACTION_UP) && !swiped && !imeVisible()) {
+            inNoti = false;
+            if (notiScroll != null && notiList != null && notiList.getChildCount() > 0) {
+                int[] p = new int[2]; notiScroll.getLocationOnScreen(p);
+                int bottom = p[1] + Math.min(notiScroll.getHeight(), notiList.getHeight());
+                inNoti = downY >= p[1] && downY <= bottom;
+            }
+        } else if ((a == android.view.MotionEvent.ACTION_MOVE || a == android.view.MotionEvent.ACTION_UP) && !swiped && !inNoti && !imeVisible()) {
             float dy = downY - e.getRawY(), dx = Math.abs(e.getRawX() - downX);
             long dt = Math.max(1, e.getEventTime() - downT);
             // vuốt nhanh lên (≥ 0,4 dp/ms, đủ 120 dp) mới tính là mở khoá; kéo chậm vẫn là cuộn bình thường
@@ -344,13 +457,16 @@ public class QuickAddActivity extends Activity {
     }
 
     /** Hiện màn hình nhập mã/vân tay của máy; mở khoá xong thì đóng bảng. */
-    private void unlockPhone() {
-        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-        if (km == null || !km.isKeyguardLocked()) { finish(); return; }
-        km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
-            @Override public void onDismissSucceeded() { finish(); }
+    private void unlockPhone() { unlockThen(null); }
+
+    private void unlockThen(Runnable after) {
+        KeyguardManager km0 = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (km0 == null || !km0.isKeyguardLocked()) { if (after != null) after.run(); finish(); return; }
+        km0.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+            @Override public void onDismissSucceeded() { if (after != null) after.run(); finish(); }
         });
     }
+
 
     private Button chip(String t, Runnable r) {
         Button c = button(t, Color.WHITE, INK, LINE);

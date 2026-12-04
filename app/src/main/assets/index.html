@@ -166,7 +166,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 <section class="band">
   <h2>Cài đặt</h2>
   <div class="panel">
-    <div class="sw"><div><b>Bảng ghi nhanh trên màn hình khoá</b><div class="cap">Khoá máy rồi bật màn hình là thấy ngay "GHI NHANH CHI TIÊU": Chi/Thu, Danh mục, Số tiền, không cần mở khoá. Mở khoá bằng vân tay/khuôn mặt/mã thì bảng tự ẩn.</div></div><input type="checkbox" id="lkOn"></div>
+    <div class="sw"><div><b>Bảng ghi nhanh trên màn hình khoá</b><div class="cap">Khoá máy rồi bật màn hình là thấy ngay khung Chi/Thu, Danh mục, Số tiền ở nửa trên; giờ ở giữa; thông báo ở nửa dưới. Vuốt nhanh lên để mở khoá; mở khoá xong bảng tự ẩn.</div></div><input type="checkbox" id="lkOn"></div>
     <div id="lkBox"></div>
     <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim có 2 nút ghi một chạm; chạm vào thông báo cũng mở bảng ghi nhanh.</div></div><input type="checkbox" id="nOn"></div>
     <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt thông báo</button></div>
@@ -457,13 +457,13 @@ function drawList(){
     +'<p class="lphint">Chạm vào khoản để sửa · Ấn giữ để hiện nút xoá</p>';
 }
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
-/* Ấn giữ ~0,55 giây vào một khoản → hiện nút thùng rác (tránh lỡ tay xoá). Chạm nhanh = sửa. */
+/* Ấn giữ ~1,2 giây vào một khoản → hiện nút thùng rác (tránh lỡ tay xoá). Chạm nhanh = sửa. */
 let lp={t:0,x:0,y:0,id:'',fired:false};
 function disarm(){if(S.armed){S.armed=null;clearTimeout(S.at);drawList()}}
 $('list').addEventListener('pointerdown',e=>{const t=e.target.closest('.tx');if(!t||e.target.closest('[data-del]'))return;
   clearTimeout(lp.t);lp={x:e.clientX,y:e.clientY,id:t.dataset.id,fired:false,t:setTimeout(()=>{
     lp.fired=true;t.classList.remove('hold');S.armed=lp.id;try{navigator.vibrate&&navigator.vibrate(30)}catch(err){}drawList();
-    clearTimeout(S.at);S.at=setTimeout(()=>{S.armed=null;drawList()},6000)},550)};
+    clearTimeout(S.at);S.at=setTimeout(()=>{S.armed=null;drawList()},6000)},1200)};
   t.classList.add('hold')});
 const lpCancel=()=>{clearTimeout(lp.t);document.querySelectorAll('.tx.hold').forEach(x=>x.classList.remove('hold'))};
 $('list').addEventListener('pointermove',e=>{if(Math.abs(e.clientX-lp.x)>10||Math.abs(e.clientY-lp.y)>10)lpCancel()});
@@ -530,6 +530,7 @@ function drawLock(){const st=lockSt();if(!st){$('lkOn').checked=false;$('lkBox')
   const row=(ok,txt,btn,which)=>{ok=ok===true?1:ok===false?0:ok;return `<div class="perm"><span class="${ok===1?'ok':ok===0?'no':'cap'}">${ok===1?'✓':ok===0?'!':'•'}</span><div>${txt}</div>${ok===1?'':`<button class="btn ghost" type="button" data-perm="${which}">${btn}</button>`}</div>`};
   let h='';
   h+=row(st.overlay,'<b>Hiển thị trên ứng dụng khác</b>','Bật','overlay');
+  h+=row(st.noti,'<b>Truy cập thông báo</b> – để thông báo của máy hiện ở nửa dưới bảng (lướt xem, vuốt ngang để bỏ, chạm để mở). Nếu công tắc bị mờ: Thông tin ứng dụng → ⋮ → <b>Cho phép cài đặt hạn chế</b> rồi bật lại.','Bật','noti');
   if(st.xiaomi){
     const ls=st.lockShow===1,bg=st.bgStart===1;
     h+=row(ls&&bg?1:(st.lockShow<0?2:0),'<b>Xiaomi:</b> bật <b>"Hiển thị trên màn hình khoá"</b> và <b>"Mở cửa sổ mới khi đang chạy nền"</b> (trong Quyền khác)','Mở','miui');

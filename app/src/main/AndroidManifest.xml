@@ -6,6 +6,10 @@
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <!-- Đọc tên + biểu tượng app của thông báo (chỉ các app có màn hình chính) -->
+  <queries>
+    <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+  </queries>
   <application
       android:label="Sổ chi tiêu"
       android:icon="@mipmap/ic_launcher"
@@ -29,6 +33,11 @@
     <service android:name=".LockService" android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
           android:value="Hiện bảng ghi nhanh thu chi trên màn hình khoá mỗi khi người dùng bật màn hình" />
+    </service>
+    <service android:name=".NotiListener" android:exported="true"
+        android:label="Sổ chi tiêu: hiện thông báo trên bảng ghi nhanh"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
     </service>
     <receiver android:name=".QuickReceiver" android:exported="false" />
     <provider android:name="androidx.core.content.FileProvider"

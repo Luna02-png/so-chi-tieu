@@ -38,7 +38,7 @@ adb exec-out screencap -p > smoke/04-ghi-nhanh-man-hinh-khoa.png
 adb shell dumpsys activity activities | grep -iE "KeyguardController|mKeyguardShowing|keyguardShowing|occluded" | head -8 | tee smoke/keyguard-sau.txt
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -3 | tee smoke/top.txt
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
-if grep -q "QuickAddActivity" smoke/top.txt && grep -q "Số tiền" smoke/qa.xml && grep -q "Khoản thu" smoke/qa.xml; then echo "BANG_GHI_NHANH_HIEN" | tee -a smoke/result.txt; else echo "BANG_GHI_NHANH_KHONG_HIEN" | tee -a smoke/result.txt; exit 1; fi
+if grep -q "QuickAddActivity" smoke/top.txt && grep -q "Khoản chi" smoke/qa.xml && grep -q "Khoản thu" smoke/qa.xml; then echo "BANG_GHI_NHANH_HIEN" | tee -a smoke/result.txt; else echo "BANG_GHI_NHANH_KHONG_HIEN" | tee -a smoke/result.txt; exit 1; fi
 if grep -qiE "mKeyguardShowing=true|keyguardShowing=true" smoke/keyguard-sau.txt; then echo "MAY_VAN_KHOA" | tee -a smoke/result.txt; else echo "KHONG_XAC_NHAN_DUOC_DANG_KHOA" | tee -a smoke/result.txt; fi
 # Nhập số tiền, chọn Khoản thu, bấm Lưu (máy ảo chưa đăng nhập → phải báo cần đăng nhập, không crash)
 tapText() { python3 - "$1" <<'PY'
@@ -71,6 +71,8 @@ adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell wm size 1080x2400; adb shell wm density 420; sleep 2   # kích thước giống điện thoại Xiaomi
 adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez lockOn true; sleep 5
 adb shell dumpsys activity services $PKG | grep -E "LockService|isForeground" | head -4 | tee smoke/lockservice.txt
+adb shell cmd notification allow_listener $PKG/vn.sochitieu.NotiListener; sleep 2
+adb shell cmd notification post -S bigtext -t "Tin nhắn thử" smoke1 "Mẹ ơi tối nay ăn gì?" >/dev/null 2>&1; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell input keyevent KEYCODE_SLEEP; sleep 4
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
@@ -79,8 +81,19 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | te
 adb shell dumpsys activity activities | grep -iE "KeyguardShowing=|Occluded=" | head -2 | tee smoke/keyguard2.txt
 adb shell uiautomator dump /sdcard/qa3.xml >/dev/null 2>&1; adb pull /sdcard/qa3.xml smoke/qa3.xml >/dev/null 2>&1
 adb logcat -d | grep -E "SoChiTieuLock|Background activity|BAL|Abort background" | tail -40 > smoke/lock-log.txt
-if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml && ! grep -q "Mở khoá máy" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
+if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "Khoản thu" smoke/qa3.xml && ! grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml && ! grep -q "Mở khoá máy" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
 # Vuốt lên (ở vùng trống dưới khung) → máy hiện ô mở khoá; máy ảo không đặt mật khẩu nên mở luôn → bảng tự ẩn
+# Khung thu chi nằm ở nửa trên; thông báo hiện ở nửa dưới
+python3 - <<'PY' | tee -a smoke/result.txt
+import re
+x=open('smoke/qa3.xml',encoding='utf-8').read()
+m=re.search(r'text="Lưu"[^>]*bounds="\[\d+,\d+\]\[\d+,(\d+)\]"',x)
+h=max(int(b) for b in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"',x))
+print("KHUNG_NUA_TREN" if m and int(m.group(1)) <= h*0.55 else "KHUNG_KHONG_NAM_NUA_TREN %s/%s" % (m and m.group(1), h))
+n=re.search(r'text="Mẹ ơi tối nay ăn gì\?"[^>]*bounds="\[\d+,(\d+)\]',x)
+print("THONG_BAO_O_NUA_DUOI" if n and int(n.group(1)) >= h*0.5 else "THONG_BAO_KHONG_HIEN")
+PY
+grep -q "KHUNG_NUA_TREN" smoke/result.txt && grep -q "THONG_BAO_O_NUA_DUOI" smoke/result.txt || exit 1
 # Đồng hồ trên bảng phải chạy theo thời gian thực
 T1=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa3.xml | head -1)
 sleep 61
