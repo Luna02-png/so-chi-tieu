@@ -68,6 +68,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Kiểm tra tự động: bật bảng màn hình khoá (chỉ có tác dụng khi app đã được cấp quyền hiển thị)
+        if (getIntent() != null && getIntent().hasExtra("lockOn")) {
+            Store.put(this, "lockOn", getIntent().getBooleanExtra("lockOn", true) ? "1" : "0");
+            LockService.sync(this);
+        }
         // Mở thẳng bảng ghi nhanh (dùng khi kiểm tra tự động: am start ... --ez quick true)
         if (getIntent() != null && getIntent().getBooleanExtra("quick", false)) {
             startActivity(QuickAddActivity.intent(this));
@@ -103,6 +108,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (Store.notifyOn(this)) QuickNotify.show(getApplicationContext(), null);
+        LockService.sync(this);
         if (web != null) web.evaluateJavascript("window.onResumeApp&&window.onResumeApp()", null);
     }
 
@@ -277,6 +283,22 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** Trạng thái bảng ghi nhanh màn hình khoá + các quyền (JSON). */
+        @JavascriptInterface
+        public String lockStatus() { return Perms.status(MainActivity.this).toString(); }
+
+        /** Bật/tắt bảng ghi nhanh mỗi khi khoá máy. */
+        @JavascriptInterface
+        public String setLock(boolean on) {
+            Store.put(MainActivity.this, "lockOn", on ? "1" : "0");
+            LockService.sync(MainActivity.this);
+            return Perms.status(MainActivity.this).toString();
+        }
+
+        /** Mở trang cấp quyền: overlay | miui | autostart | battery. */
+        @JavascriptInterface
+        public void openPerm(String which) { runOnUiThread(() -> Perms.open(MainActivity.this, which == null ? "" : which)); }
 
         /** Thử mở bảng ghi nhanh ngay trong app. */
         @JavascriptInterface

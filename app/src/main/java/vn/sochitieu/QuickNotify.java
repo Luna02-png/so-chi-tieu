@@ -22,6 +22,11 @@ final class QuickNotify {
     static void show(Context c, String status) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
+        try { nm.notify(ID, build(c, status)); } catch (SecurityException ignored) {}
+    }
+
+    static Notification build(Context c, String status) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
         // Android 12+ ẩn thông báo "im lặng" (IMPORTANCE_LOW) trên màn hình khoá → dùng DEFAULT nhưng tắt âm thanh, rung
         try { nm.deleteNotificationChannel(OLD_CH); } catch (Exception ignored) {}
         NotificationChannel ch = new NotificationChannel(CH, "Ghi nhanh trên màn hình khoá", NotificationManager.IMPORTANCE_DEFAULT);
@@ -64,10 +69,11 @@ final class QuickNotify {
 
         b.addAction(new Notification.Action.Builder(icon, "Ghi khoản khác", openPi).build());
 
-        try { nm.notify(ID, b.build()); } catch (SecurityException ignored) {}
+        return b.build();
     }
 
     static void cancel(Context c) {
+        if (LockService.running) return; // thông báo của dịch vụ màn hình khoá, không gỡ được
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(ID);
     }

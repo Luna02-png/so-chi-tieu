@@ -57,6 +57,7 @@ adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.x
 grep -o 'text="45.000"' smoke/qa.xml && echo "SO_TIEN_TU_CHAM_45.000" | tee -a smoke/result.txt
 grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee -a smoke/result.txt
 adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input swipe 160 520 160 120 400; sleep 1
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 tapText "Lưu"; sleep 3
 adb shell uiautomator dump /sdcard/qa2.xml >/dev/null 2>&1; adb pull /sdcard/qa2.xml smoke/qa2.xml >/dev/null 2>&1
@@ -64,4 +65,23 @@ adb exec-out screencap -p > smoke/05-bam-luu-khi-chua-dang-nhap.png
 grep -q "đăng nhập Google trước" smoke/qa2.xml && echo "BAO_CAN_DANG_NHAP" | tee -a smoke/result.txt
 adb logcat -d > smoke/logcat3.txt
 if grep -E "FATAL EXCEPTION" smoke/logcat3.txt; then echo "CRASH_GHI_NHANH" | tee -a smoke/result.txt; exit 1; fi
+# --- Bảng tự hiện mỗi khi khoá máy (dịch vụ màn hình khoá) ---
+adb shell am force-stop $PKG; sleep 1
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez lockOn true; sleep 5
+adb shell dumpsys activity services $PKG | grep -E "LockService|isForeground" | head -4 | tee smoke/lockservice.txt
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell input keyevent KEYCODE_SLEEP; sleep 4
+adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+adb exec-out screencap -p > smoke/06-tu-hien-khi-bat-man-hinh.png
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top2.txt
+adb shell dumpsys activity activities | grep -iE "KeyguardShowing=|Occluded=" | head -2 | tee smoke/keyguard2.txt
+adb shell uiautomator dump /sdcard/qa3.xml >/dev/null 2>&1; adb pull /sdcard/qa3.xml smoke/qa3.xml >/dev/null 2>&1
+if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
+# Mở khoá máy → bảng phải tự ẩn
+adb shell wm dismiss-keyguard; sleep 3
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top3.txt
+if grep -q "QuickAddActivity" smoke/top3.txt; then echo "BANG_KHONG_AN_SAU_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "MO_KHOA_THI_BANG_AN" | tee -a smoke/result.txt; fi
+adb logcat -d > smoke/logcat4.txt
+if grep -E "FATAL EXCEPTION" smoke/logcat4.txt; then echo "CRASH_DICH_VU_KHOA" | tee -a smoke/result.txt; exit 1; fi
 echo "SMOKE_OK" | tee -a smoke/result.txt

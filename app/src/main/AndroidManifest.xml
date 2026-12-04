@@ -3,6 +3,9 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <application
       android:label="Sổ chi tiêu"
       android:icon="@mipmap/ic_launcher"
@@ -18,11 +21,15 @@
       </intent-filter>
     </activity>
     <activity android:name=".QuickAddActivity" android:exported="false"
-        android:showWhenLocked="true" android:turnScreenOn="true"
+        android:showWhenLocked="true"
         android:taskAffinity="vn.sochitieu.quickadd" android:excludeFromRecents="true"
         android:launchMode="singleTask" android:label="Ghi nhanh"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:windowSoftInputMode="stateVisible|adjustResize" />
+        android:windowSoftInputMode="stateHidden|adjustResize" />
+    <service android:name=".LockService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Hiện bảng ghi nhanh thu chi trên màn hình khoá mỗi khi người dùng bật màn hình" />
+    </service>
     <receiver android:name=".QuickReceiver" android:exported="false" />
     <provider android:name="androidx.core.content.FileProvider"
         android:authorities="vn.sochitieu.giadinh.files"

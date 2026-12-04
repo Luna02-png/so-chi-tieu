@@ -1,0 +1,83 @@
+package vn.sochitieu;
+
+import android.app.Activity;
+import android.app.AppOpsManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Process;
+import android.provider.Settings;
+
+import org.json.JSONObject;
+
+/** Các quyền cần cho bảng ghi nhanh trên màn hình khoá (có xử lý riêng cho Xiaomi/Redmi/POCO). */
+final class Perms {
+    private Perms() {}
+    // Quyền riêng của MIUI/HyperOS (AppOps nội bộ của Xiaomi)
+    static final int MIUI_SHOW_WHEN_LOCKED = 10020;
+    static final int MIUI_BG_START_ACTIVITY = 10021;
+
+    static boolean overlay(Context c) { return Settings.canDrawOverlays(c); }
+
+    static boolean xiaomi() {
+        String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase();
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    /** 1 = đã cho phép, 0 = chưa, -1 = không đọc được. */
+    static int miuiOp(Context c, int op) {
+        if (!xiaomi()) return -1;
+        try {
+            AppOpsManager ao = (AppOpsManager) c.getSystemService(Context.APP_OPS_SERVICE);
+            Object r = AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class)
+                    .invoke(ao, op, Process.myUid(), c.getPackageName());
+            return ((Integer) r) == AppOpsManager.MODE_ALLOWED ? 1 : 0;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    static JSONObject status(Context c) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("on", Store.lockOn(c));
+            o.put("overlay", overlay(c));
+            o.put("xiaomi", xiaomi());
+            o.put("lockShow", miuiOp(c, MIUI_SHOW_WHEN_LOCKED));
+            o.put("bgStart", miuiOp(c, MIUI_BG_START_ACTIVITY));
+            o.put("running", LockService.running);
+            o.put("brand", Build.BRAND);
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    private static boolean tryStart(Activity a, Intent it) {
+        try { a.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { return false; }
+    }
+
+    static void open(Activity a, String which) {
+        String pkg = a.getPackageName();
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        switch (which) {
+            case "overlay":
+                if (!tryStart(a, new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg)))) tryStart(a, details);
+                break;
+            case "miui": // "Hiển thị trên màn hình khoá" + "Mở cửa sổ mới khi chạy nền"
+                if (tryStart(a, new Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                        .putExtra("extra_pkgname", pkg))) break;
+                if (tryStart(a, new Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity")
+                        .putExtra("extra_pkgname", pkg))) break;
+                tryStart(a, details);
+                break;
+            case "autostart":
+                if (tryStart(a, new Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))) break;
+                tryStart(a, details);
+                break;
+            default: // pin, thông tin app
+                tryStart(a, details);
+        }
+    }
+}

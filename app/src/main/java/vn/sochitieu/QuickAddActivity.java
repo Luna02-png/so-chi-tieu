@@ -2,7 +2,13 @@ package vn.sochitieu;
 
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.IntentFilter;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.TextClock;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -46,21 +52,58 @@ public class QuickAddActivity extends Activity {
     private EditText etNew, etAmt, etNote;
     private TextView tvMsg;
     private boolean formatting = false;
+    private boolean lockMode = false;
+    private BroadcastReceiver rx;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    static volatile boolean shown = false;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (Build.VERSION.SDK_INT >= 27) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
-        } else {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        }
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        getWindow().setStatusBarColor(BLUE);
+        lockMode = getIntent() != null && getIntent().getBooleanExtra("lock", false);
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        // Nền là hình nền máy + lớp tối, giống màn hình khoá
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(0xFF111318);
+        // Khoá máy: không tự bật bàn phím (chạm vào ô số tiền mới hiện). Mở từ thông báo: bật bàn phím luôn.
+        getWindow().setSoftInputMode((lockMode ? WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN : WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(build());
         refreshCats();
-        etAmt.requestFocus();
+        if (!lockMode) etAmt.requestFocus();
+
+        // Mở khoá máy (vân tay, khuôn mặt, mã PIN) → đóng bảng để vào máy như bình thường
+        rx = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) finish();
+                else if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && lockMode)
+                    h.postDelayed(() -> { if (!locked(QuickAddActivity.this)) finish(); }, 600);
+            }
+        };
+        IntentFilter f = new IntentFilter(Intent.ACTION_USER_PRESENT);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(rx, f);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i != null && i.getBooleanExtra("lock", false)) lockMode = true;
+    }
+
+    @Override protected void onResume() { super.onResume(); shown = true; }
+    @Override protected void onPause() { super.onPause(); shown = false; }
+
+    @Override
+    protected void onDestroy() {
+        shown = false;
+        if (rx != null) try { unregisterReceiver(rx); } catch (Exception ignored) {}
+        h.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
@@ -85,6 +128,7 @@ public class QuickAddActivity extends Activity {
     private EditText input(String hint, int type, float size) {
         EditText e = new EditText(this);
         e.setHint(hint);
+        e.setHintTextColor(0xFF9AA1AE);
         e.setInputType(type);
         e.setTextSize(size);
         e.setTextColor(INK);
@@ -105,29 +149,47 @@ public class QuickAddActivity extends Activity {
         return btn;
     }
 
+    private TextView white(String t, float size, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextColor(Color.WHITE);
+        v.setTextSize(size);
+        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setGravity(Gravity.CENTER_HORIZONTAL);
+        v.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
+        return v;
+    }
+
     private View build() {
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(0xFFF4F6FC);
+        sv.setBackgroundColor(0x8C000000); // lớp tối trên hình nền
+        sv.setFillViewport(true);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER_HORIZONTAL);
+        page.setPadding(dp(16), dp(32), dp(16), dp(24));
+        sv.addView(page);
+
+        // Tiêu đề
+        page.addView(white("GHI NHANH CHI TIÊU", 22, true));
+        String book = Store.get(this, "bookName", "");
+        TextView sub = white(book.isEmpty() ? "không cần mở khoá máy" : "Sổ: " + book, 13, false);
+        sub.setAlpha(0.85f);
+        sub.setPadding(0, dp(2), 0, dp(12));
+        page.addView(sub);
+
+        // Thẻ trắng chứa bảng nhập
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(18), dp(18), dp(18), dp(24));
-        sv.addView(col);
-
-        TextView title = new TextView(this);
-        title.setText("Ghi nhanh");
-        title.setTextSize(24);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(INK);
-        col.addView(title);
-        TextView sub = new TextView(this);
-        String book = Store.get(this, "bookName", "");
-        sub.setText((book.isEmpty() ? "" : "Sổ: " + book + " · ") + "không cần mở khoá máy");
-        sub.setTextColor(MUTE);
-        sub.setTextSize(14);
-        col.addView(sub);
+        col.setPadding(dp(14), dp(14), dp(14), dp(14));
+        GradientDrawable card = new GradientDrawable();
+        card.setCornerRadius(dp(18));
+        card.setColor(0xFFF4F6FC);
+        col.setBackground(card);
+        col.setElevation(dp(6));
+        page.addView(col, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout tt = new LinearLayout(this);
-        tt.setPadding(0, dp(14), 0, 0);
         bChi = button("− Khoản chi", RED, Color.WHITE, 0);
         bThu = button("+ Khoản thu", Color.WHITE, INK, LINE);
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1);
@@ -144,9 +206,8 @@ public class QuickAddActivity extends Activity {
         col.addView(label("Danh mục"));
         spCat = new Spinner(this);
         spCat.setBackground(box(Color.WHITE, LINE));
-        spCat.setPadding(dp(6), dp(6), dp(6), dp(6));
-        spCat.setMinimumHeight(dp(52));
-        col.addView(spCat, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+        spCat.setPadding(dp(6), dp(4), dp(6), dp(4));
+        col.addView(spCat, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         etNew = input("Tên danh mục mới (VD: Học phí, Quà tặng)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
         etNew.setVisibility(View.GONE);
         LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -163,7 +224,7 @@ public class QuickAddActivity extends Activity {
 
         // Ô 2: Số tiền
         col.addView(label("Số tiền (đồng)"));
-        etAmt = input("0", InputType.TYPE_CLASS_NUMBER, 30);
+        etAmt = input("0", InputType.TYPE_CLASS_NUMBER, 28);
         etAmt.setTypeface(Typeface.DEFAULT_BOLD);
         col.addView(etAmt);
         etAmt.addTextChangedListener(new TextWatcher() {
@@ -179,6 +240,7 @@ public class QuickAddActivity extends Activity {
             }
         });
         HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(this);
         chips.setPadding(0, dp(8), 0, 0);
         long[] add = {10000, 20000, 50000, 100000, 200000, 500000};
@@ -194,27 +256,54 @@ public class QuickAddActivity extends Activity {
 
         tvMsg = new TextView(this);
         tvMsg.setTextSize(14);
-        tvMsg.setPadding(0, dp(10), 0, 0);
+        tvMsg.setPadding(0, dp(8), 0, 0);
         tvMsg.setTextColor(RED);
+        tvMsg.setVisibility(View.GONE);
         col.addView(tvMsg);
 
         LinearLayout act = new LinearLayout(this);
         act.setPadding(0, dp(12), 0, 0);
         Button bCancel = button("Huỷ", Color.WHITE, INK, LINE);
         bSave = button("Lưu", BLUE, Color.WHITE, 0);
-        act.addView(bCancel, half);
-        act.addView(bSave, half2);
+        act.addView(bCancel, new LinearLayout.LayoutParams(half));
+        act.addView(bSave, new LinearLayout.LayoutParams(half2));
         col.addView(act);
         bCancel.setOnClickListener(v -> finish());
         bSave.setOnClickListener(v -> save());
 
-        TextView note = new TextView(this);
-        note.setText("Bảng này chỉ dùng để thêm khoản, không hiện số liệu của sổ. Sửa danh sách danh mục trong app: Cài đặt → Sổ đang dùng → Danh mục.");
-        note.setTextColor(MUTE);
-        note.setTextSize(12);
-        note.setPadding(0, dp(14), 0, 0);
-        col.addView(note);
+        // Ngày giờ (dưới bảng, như màn hình khoá)
+        TextClock time = new TextClock(this);
+        time.setFormat24Hour("HH:mm");
+        time.setFormat12Hour("HH:mm");
+        time.setTextColor(Color.WHITE);
+        time.setTextSize(56);
+        time.setGravity(Gravity.CENTER_HORIZONTAL);
+        time.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
+        time.setPadding(0, dp(18), 0, 0);
+        page.addView(time);
+        TextClock date = new TextClock(this);
+        date.setFormat24Hour("EEEE, dd/MM/yyyy");
+        date.setFormat12Hour("EEEE, dd/MM/yyyy");
+        date.setTextColor(Color.WHITE);
+        date.setTextSize(16);
+        date.setGravity(Gravity.CENTER_HORIZONTAL);
+        date.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
+        page.addView(date);
+
+        TextView unlock = white("Mở khoá máy  ›", 15, true);
+        unlock.setPadding(dp(16), dp(18), dp(16), dp(10));
+        unlock.setOnClickListener(v -> unlockPhone());
+        page.addView(unlock);
         return sv;
+    }
+
+    /** Hiện màn hình nhập mã/vân tay của máy; mở khoá xong thì đóng bảng. */
+    private void unlockPhone() {
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (km == null || !km.isKeyguardLocked()) { finish(); return; }
+        km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+            @Override public void onDismissSucceeded() { finish(); }
+        });
     }
 
     private Button chip(String t, Runnable r) {
@@ -252,14 +341,27 @@ public class QuickAddActivity extends Activity {
         List<String> cats = QuickAdd.categories(this, thu);
         List<String> items = new ArrayList<>(cats);
         items.add(OTHER);
-        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
+        ArrayAdapter<String> ad = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
+            @Override public View getView(int pos, View cv, ViewGroup parent) {
+                View v = super.getView(pos, cv, parent);
+                if (v instanceof TextView) { ((TextView) v).setTextColor(INK); ((TextView) v).setTextSize(17); }
+                return v;
+            }
+        };
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spCat.setAdapter(ad);
         etNew.setVisibility(View.GONE);
     }
 
+    private void msg(int color, String t) {
+        tvMsg.setVisibility(View.VISIBLE);
+        tvMsg.setTextColor(color);
+        tvMsg.setText(t);
+    }
+
     private void save() {
         tvMsg.setTextColor(RED);
+        tvMsg.setVisibility(View.VISIBLE);
         long amount = amt();
         if (amount <= 0) { tvMsg.setText("Nhập số tiền trước nhé."); etAmt.requestFocus(); return; }
         String cat = String.valueOf(spCat.getSelectedItem());
@@ -292,7 +394,14 @@ public class QuickAddActivity extends Activity {
                 if (fOk) {
                     InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                     if (im != null && getCurrentFocus() != null) im.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0);
-                    finish();
+                    if (lockMode) {
+                        // Ở màn hình khoá: giữ bảng để ghi tiếp, xoá ô đã nhập
+                        setAmt(0);
+                        etNote.setText("");
+                        if (isNew) refreshCats();
+                        msg(GREEN, fMsg);
+                        bSave.setEnabled(true);
+                    } else finish();
                 } else {
                     tvMsg.setTextColor(RED);
                     tvMsg.setText(fMsg);
@@ -306,6 +415,11 @@ public class QuickAddActivity extends Activity {
     static boolean locked(Context c) {
         KeyguardManager km = (KeyguardManager) c.getSystemService(KEYGUARD_SERVICE);
         return km != null && km.isKeyguardLocked();
+    }
+
+    static Intent lockIntent(Context c) {
+        return new Intent(c, QuickAddActivity.class).putExtra("lock", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
     static Intent intent(Context c) {

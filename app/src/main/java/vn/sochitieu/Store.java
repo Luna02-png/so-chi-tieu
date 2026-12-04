@@ -27,7 +27,9 @@ final class Store {
 
     static void put(Context c, String k, String v) { sp(c).edit().putString(k, v).commit(); }
 
-    static boolean notifyOn(Context c) { return "1".equals(get(c, "notify", "0")); }
+    /** Bảng ghi nhanh tự hiện mỗi khi khoá máy (mặc định bật, chỉ chạy khi đã có quyền). */
+    static boolean lockOn(Context c) { return "1".equals(get(c, "lockOn", "1")); }
+        static boolean notifyOn(Context c) { return "1".equals(get(c, "notify", "0")); }
 
     static JSONArray presets(Context c) {
         try { return new JSONArray(get(c, "presets", DEFAULT_PRESETS)); }

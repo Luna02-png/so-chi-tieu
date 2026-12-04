@@ -60,6 +60,7 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .del.arm{color:#fff;background:var(--red);padding:0 10px;font-size:13px;font-weight:600}
 .empty{padding:24px;text-align:center;color:var(--mute);background:var(--zone);border-radius:12px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.perm{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line,#D6DCEC)}.perm .ok{color:var(--grn);font-weight:700;min-width:22px}.perm .no{color:var(--red);font-weight:700;min-width:22px}.perm div{flex:1;font-size:14px}.perm button{min-height:40px;padding:0 14px;flex:none;font-size:14px}
 .warn{background:#fff3cd;color:#5c4400;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
 .sw input{width:52px;height:30px;min-height:0;accent-color:var(--cob)}
@@ -161,9 +162,10 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 <section class="band">
   <h2>Cài đặt</h2>
   <div class="panel">
-    <div class="sw"><div><b>Ghi nhanh trên màn hình khoá</b><div class="cap">Thông báo ghim trên màn hình khoá: chạm vào là hiện bảng ghi nhanh (Chi/Thu, Danh mục, Số tiền), không cần mở khoá. Có thêm 2 nút ghi một chạm.</div></div><input type="checkbox" id="nOn"></div>
-    <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt hiện trên màn hình khoá</button></div>
-    <p class="note">Không thấy thông báo trên màn hình khoá? Bấm "Cài đặt hiện trên màn hình khoá" và bật cho phép hiện trên màn hình khoá. Máy OPPO/Realme/Xiaomi có thể cần bật thêm "Màn hình khoá" trong cài đặt thông báo của app.</p>
+    <div class="sw"><div><b>Bảng ghi nhanh trên màn hình khoá</b><div class="cap">Khoá máy rồi bật màn hình là thấy ngay "GHI NHANH CHI TIÊU": Chi/Thu, Danh mục, Số tiền, không cần mở khoá. Mở khoá bằng vân tay/khuôn mặt/mã thì bảng tự ẩn.</div></div><input type="checkbox" id="lkOn"></div>
+    <div id="lkBox"></div>
+    <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim có 2 nút ghi một chạm; chạm vào thông báo cũng mở bảng ghi nhanh.</div></div><input type="checkbox" id="nOn"></div>
+    <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt thông báo</button></div>
     <div id="preBox">
       <div class="cap" style="margin-top:8px">Nút ghi nhanh 1</div>
       <div class="pre"><input id="p0l" placeholder="Tên nút"><input id="p0a" inputmode="numeric" placeholder="Số tiền"><select id="p0c"></select></div>
@@ -471,6 +473,7 @@ const splitList=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
 function drawSettings(){
   CFG=Object.assign(getCfg(),{name:myName()});
   $('nOn').checked=!!CFG.notify;
+  drawLock();
   const ps=CFG.presets||[];
   [0,1].forEach(i=>{const p=ps[i]||{};$('p'+i+'l').value=p.label||'';$('p'+i+'a').value=p.amount?fmt(p.amount):'';
     $('p'+i+'c').innerHTML=OUT.map(c=>`<option ${c[0]===p.cat?'selected':''}>${esc(c[0])}</option>`).join('')});
@@ -499,6 +502,27 @@ $('bkMembers').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)ret
   armRm=null;try{await DB.removeMember(BOOK.id,b.dataset.rm);toast('Đã mời ra khỏi sổ')}catch(err){toast('Không mời ra được: '+(err.code||err.message))}};
 $('qaTry').onclick=()=>{try{A.openQuickAdd()}catch(e){toast('Chỉ có trên điện thoại Android')}};
 $('qaSet').onclick=()=>{try{A.openNotifSettings()}catch(e){}};
+/* Bảng ghi nhanh trên màn hình khoá: bật + danh sách quyền cần cấp (Xiaomi có thêm quyền riêng) */
+function lockSt(){try{return JSON.parse(A.lockStatus())}catch(e){return null}}
+function drawLock(){const st=lockSt();if(!st){$('lkOn').checked=false;$('lkBox').innerHTML='';return}
+  $('lkOn').checked=!!st.on;if(!st.on){$('lkBox').innerHTML='';return}
+  // ok: 1 = đã bật (✓), 0 = chưa bật (!), 2 = app không tự kiểm tra được, bạn tự xem (•)
+  const row=(ok,txt,btn,which)=>{ok=ok===true?1:ok===false?0:ok;return `<div class="perm"><span class="${ok===1?'ok':ok===0?'no':'cap'}">${ok===1?'✓':ok===0?'!':'•'}</span><div>${txt}</div>${ok===1?'':`<button class="btn ghost" type="button" data-perm="${which}">${btn}</button>`}</div>`};
+  let h='';
+  h+=row(st.overlay,'<b>Hiển thị trên ứng dụng khác</b>','Bật','overlay');
+  if(st.xiaomi){
+    const ls=st.lockShow===1,bg=st.bgStart===1;
+    h+=row(ls&&bg?1:(st.lockShow<0?2:0),'<b>Xiaomi:</b> bật <b>"Hiển thị trên màn hình khoá"</b> và <b>"Mở cửa sổ mới khi đang chạy nền"</b> (trong Quyền khác)','Mở','miui');
+    h+=row(2,'<b>Xiaomi:</b> bật <b>Tự khởi động</b> cho Sổ chi tiêu','Mở','autostart');
+    h+=row(2,'<b>Xiaomi:</b> Tiết kiệm pin → chọn <b>Không hạn chế</b>','Mở','battery');
+  }
+  h+=`<p class="note">${st.overlay&&st.running?'Đang chạy. Khoá máy rồi bật màn hình để xem.':st.overlay?'Đang khởi động…':'Cấp quyền ở trên xong quay lại app là chạy.'}</p>`;
+  $('lkBox').innerHTML=h;
+  $('lkBox').querySelectorAll('[data-perm]').forEach(b=>b.onclick=()=>{try{A.openPerm(b.dataset.perm)}catch(e){}});
+}
+$('lkOn').onchange=()=>{let st=null;try{st=JSON.parse(A.setLock($('lkOn').checked))}catch(e){toast('Chỉ có trên điện thoại Android');$('lkOn').checked=false;return}
+  drawLock();if($('lkOn').checked&&st&&!st.overlay){toast('Cho phép "Hiển thị trên ứng dụng khác" rồi quay lại app');try{A.openPerm('overlay')}catch(e){}}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(drawLock,400)});
 $('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Kéo thanh thông báo xuống để thấy nút ghi nhanh.':'Đã tắt ghi nhanh')};
 ['p0a','p1a','bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
 $('savePre').onclick=()=>{const presets=[0,1].map(i=>({label:$('p'+i+'l').value.trim()||'Khoản chi',amount:digits($('p'+i+'a').value),cat:$('p'+i+'c').value})).filter(p=>p.amount>0);setCfg({presets});drawSettings();toast('Đã lưu nút ghi nhanh')};
