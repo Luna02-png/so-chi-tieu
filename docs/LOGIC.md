@@ -2,6 +2,7 @@
 
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
+> Mỗi lần sửa app: cập nhật file này **và** lưu tóm tắt logic vào bộ nhớ (memory) của Project.
 > Phiên bản hiện tại: **2.8** (versionCode 22) — cập nhật 04/12/2026.
 
 ## 1. Tổng quan
