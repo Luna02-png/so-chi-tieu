@@ -122,9 +122,11 @@ adb shell settings put system screen_off_timeout 1800000
 T1=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa3.xml | head -1)
 sleep 61
 adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+NOW0=$(adb shell date +%H:%M | tr -d '\r')   # đọc giờ máy trước và sau khi chụp (phút có thể vừa đổi giữa chừng)
 adb shell uiautomator dump /sdcard/qa4.xml >/dev/null 2>&1; adb pull /sdcard/qa4.xml smoke/qa4.xml >/dev/null 2>&1
 T2=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa4.xml | head -1); NOW=$(adb shell date +%H:%M | tr -d '\r')
-echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW)" | tee -a smoke/result.txt
+[ "$T2" = "text=\"$NOW0\"" ] && NOW=$NOW0
+echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW0..$NOW)" | tee -a smoke/result.txt
 grep -oE 'text="(Thứ|Chủ Nhật)[^"]*"' smoke/qa4.xml | head -1 | tee -a smoke/result.txt
 if [ -n "$T1" ] && [ "$T1" != "$T2" ] && [ "$T2" = "text=\"$NOW\"" ]; then echo "DONG_HO_CHAY_THAT" | tee -a smoke/result.txt; else echo "DONG_HO_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; fi
 grep -q 'content-desc="Phương thức"' smoke/qa3.xml && grep -q 'text="Tiền mặt"' smoke/qa3.xml && echo "CO_O_PHUONG_THUC" | tee -a smoke/result.txt || { echo "THIEU_O_PHUONG_THUC" | tee -a smoke/result.txt; exit 1; }
