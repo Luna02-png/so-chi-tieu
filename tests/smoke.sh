@@ -90,7 +90,7 @@ x=open('smoke/qa3.xml',encoding='utf-8').read()
 m=re.search(r'text="Lưu"[^>]*bounds="\[\d+,\d+\]\[\d+,(\d+)\]"',x)
 h=max(int(b) for b in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"',x))
 print("KHUNG_NUA_TREN" if m and int(m.group(1)) <= h*0.55 else "KHUNG_KHONG_NAM_NUA_TREN %s/%s" % (m and m.group(1), h))
-n=re.search(r'text="Mẹ ơi tối nay ăn gì\?"[^>]*bounds="\[\d+,(\d+)\]',x)
+n=re.search(r'text="MeOiToiNayAnGi"[^>]*bounds="\[\d+,(\d+)\]',x)
 print("THONG_BAO_O_NUA_DUOI" if n and int(n.group(1)) >= h*0.5 else "THONG_BAO_KHONG_HIEN")
 PY
 grep -q "KHUNG_NUA_TREN" smoke/result.txt && grep -q "THONG_BAO_O_NUA_DUOI" smoke/result.txt || exit 1
