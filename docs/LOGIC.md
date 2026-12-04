@@ -2,7 +2,7 @@
 
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
-> Phiên bản hiện tại: **2.7** (versionCode 21) — cập nhật 04/12/2026.
+> Phiên bản hiện tại: **2.8** (versionCode 22) — cập nhật 04/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -59,7 +59,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 ## 5b. Giao diện chia trang (từ 2.6)
 - Thanh công cụ lớn cố định trên cùng (dưới thanh tên sổ/tháng): **Ghi chép · Sổ ghi · Thống kê · Cài đặt**; mỗi mục là một trang (`data-pg`), không còn cuộn dài.
   - Ghi chép = ô nhập + "Còn lại tháng này". Sổ ghi = danh sách khoản (mỗi khoản có **cây bút** để sửa; chạm vào khoản cũng sửa → tự về trang Ghi chép; ấn giữ 1,2 giây để hiện nút xoá).
-  - **Thống kê** có nhánh con: Xu hướng · Theo danh mục · Theo người. **Cài đặt** có nhánh con: Ghi nhanh · Sổ đang dùng · Các sổ · Google Sheet & Excel (gồm mục Nâng cao) · Tài khoản. Bấm tiêu đề nhánh → chỉ hiện nhánh đó (`data-sub`).
+  - **Thống kê** có nhánh con: Xu hướng (Ngày (30 ngày) · Tuần · Tháng · Quý · Năm) · Theo danh mục · Theo người. **Cài đặt** có nhánh con: Ghi nhanh · Sổ đang dùng · Các sổ · Google Sheet & Excel (gồm mục Nâng cao) · Tài khoản. Bấm tiêu đề nhánh → chỉ hiện nhánh đó (`data-sub`).
   - Nhớ trang/nhánh đang xem (localStorage `nav`). Nút tên sổ ở đầu → Cài đặt › Các sổ. Mở sổ / tham gia sổ xong → về Ghi chép. `window.showFor(sel)` mở đúng trang chứa một phần tử (test dùng để bấm như người dùng).
   - Biểu đồ xu hướng vẽ lại khi mở nhánh Xu hướng (lúc ẩn không đo được kích thước).
 
@@ -113,12 +113,23 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Sửa Code.gs: dán vào Apps Script → Triển khai → Quản lý bản triển khai → Phiên bản mới (link giữ nguyên).
 - Sửa luật: sửa `firestore.rules` → test đạt → dán vào Firebase Console → Firestore → Rules → Publish.
 
+## 8b. Tự cập nhật (từ 2.8) — không cần tải lại APK cho phần lớn thay đổi
+- **Giao diện + chức năng** (`index.html`, `fb.js` = mọi màn hình, thống kê, Google Sheet/Excel, đồng bộ…) được phát qua nhánh `apk` của kho code (công khai): `web/manifest.json` + 2 file. CI **chỉ phát khi mọi bài kiểm tra đạt**. `web.version` = số lần build (`github.run_number`), `minNative` = versionCode APK tối thiểu (file `web/MIN_NATIVE`; tăng khi giao diện cần chức năng Android mới).
+- App (`Ota.java`): mỗi lần mở (sau 2,5–3 giây) tải manifest; có bản mới hơn bản đang dùng → tải từng file, **kiểm tra SHA-256**, lưu vào bộ nhớ riêng của app (`files/web`), rồi:
+  - đang ở màn hình đăng nhập → tự mở lại dùng bản mới; đã vào app → thanh vàng "Đã tải xong bản cập nhật mới… [Dùng ngay]" (không thì lần mở sau tự dùng).
+  - WebView vẫn ở địa chỉ `https://appassets.androidplatform.net/assets/…` (giữ nguyên dữ liệu ngoại tuyến, đăng nhập); `/assets/` lấy file từ `files/web` nếu có, không thì từ APK.
+  - **An toàn**: giao diện gọi `webOk()` khi mở được; bản tải về mở lỗi 2 lần liền → tự xoá, quay về bản trong APK và đánh dấu bản lỗi để không tải lại. Bản trong APK mới hơn bản đã tải (sau khi cài APK mới) → xoá bản đã tải.
+- **Phần Android** (màn hình khoá, thông báo, quyền, dịch vụ nền) vẫn cần APK mới: manifest có `apk.versionCode` lớn hơn bản đang cài → thanh vàng "Có bản cài đặt mới… [Cập nhật]" → app tải `SoChiTieu.apk` (kiểm tra SHA-256) và mở trình cài của Android (lần đầu phải bật "Cho phép cài từ nguồn này"; Android tự kiểm tra cùng chữ ký). Ghi chú bản cài lấy từ `web/APK_NOTES`. Cài đặt › Tài khoản: phiên bản app/giao diện + nút "Kiểm tra cập nhật".
+- Nếu sau này bán trên Google Play: phải tắt phần tự tải APK (Play tự cập nhật; chính sách Play cấm app tự cài APK).
+- Kiểm tra trên máy ảo: CI đóng thêm `SoChiTieu-old.apk` (đánh dấu giao diện bản 1) → cài, mở → phải thấy log `downloaded web=<bản mới nhất>` và `active=true current=<bản đó>` (chỉ chạy khi nhánh `apk` đã có manifest).
+
 ## 9. Giới hạn / việc sau
 - Chưa tự kiểm tra được: đăng nhập Google và quyền Drive trên **điện thoại thật** (máy ảo không có tài khoản Google); bảng ghi nhanh trên màn hình khoá của từng hãng máy (đã chạy đúng trên máy ảo Android 13).
 - Đăng nhập bằng số điện thoại: cần gói Blaze (gắn thẻ, SMS tính phí) — chưa bật.
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.8** (04/12/2026): tự cập nhật giao diện/chức năng không cần cài lại APK; báo + cài APK mới trong app; thống kê xu hướng theo Ngày (30 ngày).
 - **2.7** (04/12/2026): DASHBOARD thêm biểu đồ thu–chi theo tuần; bảng màn hình khoá thêm ô chọn Phương thức; lịch sử ghi nhận có nút cây bút để sửa.
 - **2.6** (04/12/2026): giao diện chia trang (thanh công cụ lớn: Ghi chép · Sổ ghi · Thống kê · Cài đặt, có nhánh con); file Google Sheet và Excel lưu vào thư mục A_QUẢN LÝ CHI TIÊU trên Drive; nút Gửi file riêng.
 - **2.5** (04/12/2026): màn hình khoá: bỏ tiêu đề, khung thu chi ở nửa trên, giờ ở giữa, thông báo của máy ở nửa dưới (quyền Truy cập thông báo); ấn giữ 1,2 giây mới hiện nút xoá (sửa lỗi: lần chạm đầu vào nút thùng rác sau khi ấn giữ bị nuốt); thêm biểu tượng app trên bảng khoá để mở khoá rồi vào app.

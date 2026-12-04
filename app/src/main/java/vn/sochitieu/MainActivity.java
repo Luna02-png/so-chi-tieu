@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private static final String DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
     private WebView web;
     private String pendingAuthCb;
+    private volatile org.json.JSONObject pendingApk;
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -90,8 +91,20 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setTextZoom(100);
         // Phục vụ giao diện qua https://appassets.androidplatform.net để Firebase (đăng nhập, lưu ngoại tuyến) chạy đúng
+        // Giao diện: bản đã tải về (tự cập nhật) nếu mới hơn bản trong APK, không thì bản trong APK
+        Ota.prepare(this);
+        android.util.Log.i("SoChiTieuOta", "start bundled=" + Ota.bundled(this) + " active=" + Ota.active(this) + " current=" + Ota.current(this));
+        final WebViewAssetLoader.PathHandler inApk = new WebViewAssetLoader.AssetsPathHandler(this);
+        final java.io.File otaDir = Ota.dir(this);
+        final WebViewAssetLoader.PathHandler fromOta = Ota.active(this) ? new WebViewAssetLoader.InternalStoragePathHandler(this, otaDir) : null;
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+                .addPathHandler("/assets/", path -> {
+                    if (fromOta != null && new java.io.File(otaDir, path).isFile()) {
+                        WebResourceResponse r = fromOta.handle(path);
+                        if (r != null) return r;
+                    }
+                    return inApk.handle(path);
+                }).build();
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
@@ -300,6 +313,71 @@ public class MainActivity extends Activity {
         /** Mở trang cấp quyền: overlay | miui | autostart | battery. */
         @JavascriptInterface
         public void openPerm(String which) { runOnUiThread(() -> Perms.open(MainActivity.this, which == null ? "" : which)); }
+
+        /** Phiên bản app (Android) và giao diện. */
+        @JavascriptInterface
+        public String otaInfo() {
+            try {
+                return new org.json.JSONObject().put("native", Ota.nativeCode(MainActivity.this)).put("nativeName", Ota.nativeName(MainActivity.this))
+                        .put("web", Ota.current(MainActivity.this)).put("ota", Ota.active(MainActivity.this)).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        /** Giao diện đã mở được bình thường (để tự quay về bản cũ nếu bản mới lỗi). */
+        @JavascriptInterface
+        public void webOk() { Ota.markOk(MainActivity.this); }
+
+        /** Kiểm tra + tải bản cập nhật giao diện; báo có APK mới. */
+        @JavascriptInterface
+        public void otaCheck(String arg, String cb) {
+            new Thread(() -> {
+                String res;
+                try {
+                    org.json.JSONObject r = Ota.check(MainActivity.this);
+                    r.put("ok", true);
+                    if (r.has("apk")) pendingApk = r.getJSONObject("apk");
+                    res = r.toString();
+                } catch (Exception e) {
+                    res = "{\"ok\":false,\"error\":" + org.json.JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+                }
+                reply(cb, res);
+            }).start();
+        }
+
+        /** Mở lại giao diện để dùng bản vừa tải. */
+        @JavascriptInterface
+        public void reloadApp() { runOnUiThread(MainActivity.this::recreate); }
+
+        /** Tải APK mới rồi mở trình cài đặt của Android. */
+        @JavascriptInterface
+        public void installApk(String arg, String cb) {
+            new Thread(() -> {
+                String res;
+                try {
+                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                        runOnUiThread(() -> {
+                            try {
+                                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Exception ignored) {}
+                        });
+                        reply(cb, "{\"ok\":false,\"needPermission\":true}");
+                        return;
+                    }
+                    org.json.JSONObject a = pendingApk != null ? pendingApk : Ota.manifest().optJSONObject("apk");
+                    if (a == null || a.optLong("versionCode") <= Ota.nativeCode(MainActivity.this)) { reply(cb, "{\"ok\":false,\"error\":\"Đang dùng bản mới nhất\"}"); return; }
+                    java.io.File f = Ota.downloadApk(MainActivity.this, a);
+                    android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, "vn.sochitieu.giadinh.files", f);
+                    Intent it = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    runOnUiThread(() -> startActivity(it));
+                    res = "{\"ok\":true}";
+                } catch (Exception e) {
+                    res = "{\"ok\":false,\"error\":" + org.json.JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+                }
+                reply(cb, res);
+            }).start();
+        }
 
         /** Thử mở bảng ghi nhanh ngay trong app. */
         @JavascriptInterface

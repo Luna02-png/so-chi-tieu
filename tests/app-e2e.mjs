@@ -350,6 +350,9 @@ try {
   ok(sheetRows.some(r => r.amount === 200000 && r.who === 'Bố Tuấn'), 'khoản 200.000 của Bố cũng có trên Sheet');
 
   console.log('G. Biểu đồ xu hướng');
+  await A.click('.seg2 [data-u=day]');
+  await waitText(A, '#trSum', /30 ngày gần nhất/, 15000).catch(() => {});
+  ok(/30 ngày gần nhất/.test(await text(A, '#trSum')), 'Thống kê có xem theo Ngày (30 ngày gần nhất): ' + (await text(A, '#trSum')).slice(0, 90));
   await A.click('.seg2 [data-u=month]');
   await waitText(A, '#trSum', /tổng chi 437\.000/, 15000).catch(() => {});
   const sum = await text(A, '#trSum');

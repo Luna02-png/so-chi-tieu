@@ -29,9 +29,18 @@ jobs:
         with: { gradle-version: '8.9' }
       - name: Kiểm tra bộ đọc số tiền (unit test)
         run: gradle :app:testReleaseUnitTest --no-daemon
+      - name: Ghi số bản giao diện vào APK
+        run: |
+          echo '{"web":${{ github.run_number }}}' > app/src/main/assets/web-version.json
       - name: Đóng gói APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
       - run: cp app/build/outputs/apk/release/app-release.apk SoChiTieu.apk
+      - name: Đóng gói thêm 1 APK "giao diện cũ" để thử tự cập nhật trên máy ảo
+        run: |
+          cp app/src/main/assets/web-version.json /tmp/wv.json
+          echo '{"web":1}' > app/src/main/assets/web-version.json
+          gradle :app:assembleRelease --no-daemon -q && cp app/build/outputs/apk/release/app-release.apk SoChiTieu-old.apk
+          cp /tmp/wv.json app/src/main/assets/web-version.json
       - name: Bật KVM cho máy ảo Android
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -57,6 +66,21 @@ jobs:
         run: |
           mkdir -p /tmp/apk && cp SoChiTieu.apk /tmp/apk/ 2>/dev/null || true
           cp -r smoke /tmp/apk/ 2>/dev/null || true
+          # Tự cập nhật: chỉ phát bản đã qua hết kiểm tra
+          if [ "${{ job.status }}" = "success" ]; then
+            mkdir -p /tmp/apk/web && cp app/src/main/assets/index.html app/src/main/assets/fb.js /tmp/apk/web/
+            python3 - <<'PY'
+          import hashlib, json, re
+          g = open('app/build.gradle').read()
+          code = int(re.search(r'versionCode\s+(\d+)', g).group(1)); name = re.search(r"versionName\s+'([^']+)'", g).group(1)
+          files = {f: hashlib.sha256(open('/tmp/apk/web/' + f, 'rb').read()).hexdigest() for f in ['index.html', 'fb.js']}
+          notes = open('web/APK_NOTES').read().strip() if __import__('os').path.exists('web/APK_NOTES') else ''
+          m = {'web': {'version': ${{ github.run_number }}, 'minNative': int(open('web/MIN_NATIVE').read().strip()), 'files': files},
+               'apk': {'versionCode': code, 'versionName': name, 'notes': notes, 'sha256': hashlib.sha256(open('/tmp/apk/SoChiTieu.apk', 'rb').read()).hexdigest()}}
+          json.dump(m, open('/tmp/apk/web/manifest.json', 'w'), ensure_ascii=False, indent=1)
+          print(json.dumps(m, ensure_ascii=False))
+          PY
+          fi
           cd /tmp/apk && git init -q -b apk && git add -A
           git -c user.name=ci -c user.email=ci@local commit -q --allow-empty -m "build ${{ github.run_number }} (${{ job.status }})"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

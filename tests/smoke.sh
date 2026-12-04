@@ -125,4 +125,19 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | te
 if grep -q "MainActivity" smoke/top4.txt; then echo "ICON_MO_KHOA_ROI_MO_APP" | tee -a smoke/result.txt; else echo "ICON_KHONG_MO_APP" | tee -a smoke/result.txt; exit 1; fi
 adb logcat -d > smoke/logcat4.txt
 if grep -A2 "FATAL EXCEPTION" smoke/logcat4.txt | grep -q "Process: vn.sochitieu"; then echo "CRASH_DICH_VU_KHOA" | tee -a smoke/result.txt; exit 1; fi
+# --- Tự cập nhật giao diện: cài APK "giao diện cũ" → mở app → phải tự tải bản giao diện mới nhất (đã kiểm tra mã) và dùng luôn ---
+MAN=$(curl -sf "https://raw.githubusercontent.com/Luna02-png/so-chi-tieu/apk/web/manifest.json?t=$(date +%s)" || true)
+WV=$(echo "$MAN" | python3 -c "import sys,json;print(json.load(sys.stdin)['web']['version'])" 2>/dev/null || echo "")
+if [ -n "$WV" ] && [ -f SoChiTieu-old.apk ]; then
+  adb install -r SoChiTieu-old.apk >/dev/null
+  adb logcat -c
+  adb shell am force-stop $PKG; sleep 1
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 1
+  adb shell am start -n $PKG/vn.sochitieu.MainActivity; sleep 30
+  adb logcat -d | grep -E "SoChiTieuOta" | tee smoke/ota.txt
+  if grep -q "downloaded web=$WV" smoke/ota.txt && grep -q "active=true current=$WV" smoke/ota.txt; then echo "TU_CAP_NHAT_GIAO_DIEN_OK (ban $WV)" | tee -a smoke/result.txt; else echo "TU_CAP_NHAT_GIAO_DIEN_LOI" | tee -a smoke/result.txt; exit 1; fi
+  adb exec-out screencap -p > smoke/07-sau-tu-cap-nhat.png
+else
+  echo "BO_QUA_THU_TU_CAP_NHAT (chua co ban phat hanh)" | tee -a smoke/result.txt
+fi
 echo "SMOKE_OK" | tee -a smoke/result.txt

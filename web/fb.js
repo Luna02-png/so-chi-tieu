@@ -242,7 +242,10 @@ export function buckets(unit, n, end) {
   const t = utc(end), d = new Date(t), y = d.getUTCFullYear(), mo = d.getUTCMonth(), out = [];
   for (let i = n - 1; i >= 0; i--) {
     let a, b, label;
-    if (unit === 'week') {
+    if (unit === 'day') {
+      a = t - i * 864e5; b = a;
+      const da = new Date(a); label = pad(da.getUTCDate()) + '/' + pad(da.getUTCMonth() + 1);
+    } else if (unit === 'week') {
       const dow = (d.getUTCDay() + 6) % 7;
       a = t - (dow + 7 * i) * 864e5; b = a + 6 * 864e5;
       const da = new Date(a); label = pad(da.getUTCDate()) + '/' + pad(da.getUTCMonth() + 1);
@@ -268,8 +271,8 @@ export function bucketize(rows, unit, n, end, cat) {
   return bs;
 }
 export async function series(bookId, unit, n, end, cat) {
-  if (!['week', 'month', 'quarter', 'year'].includes(unit)) unit = 'month';
-  n = Math.max(2, Math.min(n || ({ week: 12, month: 12, quarter: 8, year: 5 })[unit], 60));
+  if (!['day', 'week', 'month', 'quarter', 'year'].includes(unit)) unit = 'month';
+  n = Math.max(2, Math.min(n || ({ day: 30, week: 12, month: 12, quarter: 8, year: 5 })[unit], 60));
   const bs = buckets(unit, n, end);
   const rows = await rangeTx(bookId, bs[0].from, bs[bs.length - 1].to);
   return bucketize(rows, unit, n, end, cat);
