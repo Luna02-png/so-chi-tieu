@@ -95,8 +95,10 @@ print("THONG_BAO_O_NUA_DUOI" if n and int(n.group(1)) >= h*0.5 else "THONG_BAO_K
 PY
 grep -q "KHUNG_NUA_TREN" smoke/result.txt && grep -q "THONG_BAO_O_NUA_DUOI" smoke/result.txt || exit 1
 # Đồng hồ trên bảng phải chạy theo thời gian thực
+adb shell settings put system screen_off_timeout 1800000
 T1=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa3.xml | head -1)
 sleep 61
+adb shell input keyevent KEYCODE_WAKEUP; sleep 2
 adb shell uiautomator dump /sdcard/qa4.xml >/dev/null 2>&1; adb pull /sdcard/qa4.xml smoke/qa4.xml >/dev/null 2>&1
 T2=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa4.xml | head -1); NOW=$(adb shell date +%H:%M | tr -d '\r')
 echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW)" | tee -a smoke/result.txt
