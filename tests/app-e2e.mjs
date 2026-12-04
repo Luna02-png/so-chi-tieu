@@ -249,8 +249,16 @@ try {
   await addTx(A, '15000', 'Ăn uống', 'trà đá', 'Mẹ Na');
   let mine = false; for (let i = 0; i < 30 && !mine; i++) { await A.waitForTimeout(500); mine = CT().some(r => r[4] === 15000); }
   ok(mine, 'khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet');
-  await A.locator('#list .tx', { hasText: 'trà đá' }).locator('.del').click();
-  await A.locator('#list .tx', { hasText: 'trà đá' }).locator('.del').click();
+  const tra = () => A.locator('#list .tx', { hasText: 'trà đá' });
+  ok(await A.locator('#list .del').count() === 0, 'danh sách không còn nút X (tránh lỡ tay xoá)');
+  await tra().click();
+  ok(await A.locator('#list .del').count() === 0 && (await A.locator('#save').textContent()) === 'Cập nhật', 'chạm nhanh vào khoản = mở để sửa, không hiện nút xoá');
+  await A.click('#cancel');
+  const bx = await tra().boundingBox();
+  await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(800); await A.mouse.up();
+  ok(await tra().locator('[data-del]').count() === 1, 'ấn giữ vào khoản → hiện nút thùng rác "Xoá" ngay trên khoản đó');
+  ok((await A.locator('#save').textContent()) !== 'Cập nhật', 'nhả tay sau khi ấn giữ không mở chế độ sửa');
+  await tra().locator('[data-del]').click();
   let gone = false; for (let i = 0; i < 30 && !gone; i++) { await A.waitForTimeout(500); gone = !CT().some(r => r[4] === 15000); }
   ok(gone, 'xoá khoản trong app → Google Sheet cũng bỏ khoản đó');
 

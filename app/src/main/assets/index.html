@@ -56,8 +56,12 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .tx i{width:10px;height:10px;border-radius:50%}.tx .t small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .a{font-weight:700;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.tx .a.in{color:var(--grn)}
 .tx.wait{opacity:.6}
-.del{background:none;border:0;color:var(--mute);min-width:40px;height:40px;border-radius:8px;font-size:17px}
-.del.arm{color:#fff;background:var(--red);padding:0 10px;font-size:13px;font-weight:600}
+.tx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .15s}
+.tx.hold{background:#eef2ff}
+.tx.armed{background:#fdecea}
+.del{display:flex;align-items:center;gap:6px;border:0;color:#fff;background:var(--red);min-height:44px;padding:0 14px;border-radius:10px;font:600 15px Roboto,sans-serif}
+.del svg{width:20px;height:20px}
+.lphint{font-size:12px;color:var(--mute);text-align:center;margin:10px 0 0}
 .empty{padding:24px;text-align:center;color:var(--mute);background:var(--zone);border-radius:12px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .perm{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line,#D6DCEC)}.perm .ok{color:var(--grn);font-weight:700;min-width:22px}.perm .no{color:var(--red);font-weight:700;min-width:22px}.perm div{flex:1;font-size:14px}.perm button{min-height:40px;padding:0 14px;flex:none;font-size:14px}
@@ -449,17 +453,33 @@ function drawList(){
   const days={};rows.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   $('list').innerHTML=Object.entries(days).map(([d,rs])=>{const sum=rs.reduce((a,r)=>a+(r.type==='chi'?-1:1)*(+r.amount||0),0);const dt=new Date(d+'T00:00');
     return `<div class="day"><h3><span>${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]||''}, ${dt.getDate()}/${dt.getMonth()+1}</span><span>${sum<0?'−':'+'}${vnd(Math.abs(sum))}</span></h3>`+rs.map(r=>
-      `<div class="tx ${r._wait?'wait':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div><button class="del ${S.armed===r.id?'arm':''}" data-del="${esc(r.id)}" aria-label="Xoá">${S.armed===r.id?'Xoá?':'✕'}</button></div>`).join('')+'</div>'}).join('');
+      `<div class="tx ${r._wait?'wait':''} ${S.armed===r.id?'armed':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div>${S.armed===r.id?`<button class="del" data-del="${esc(r.id)}" aria-label="Xoá khoản này">${TRASH}Xoá</button>`:'<span></span>'}</div>`).join('')+'</div>'}).join('')
+    +'<p class="lphint">Chạm vào khoản để sửa · Ấn giữ để hiện nút xoá</p>';
 }
+const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+/* Ấn giữ ~0,55 giây vào một khoản → hiện nút thùng rác (tránh lỡ tay xoá). Chạm nhanh = sửa. */
+let lp={t:0,x:0,y:0,id:'',fired:false};
+function disarm(){if(S.armed){S.armed=null;clearTimeout(S.at);drawList()}}
+$('list').addEventListener('pointerdown',e=>{const t=e.target.closest('.tx');if(!t||e.target.closest('[data-del]'))return;
+  clearTimeout(lp.t);lp={x:e.clientX,y:e.clientY,id:t.dataset.id,fired:false,t:setTimeout(()=>{
+    lp.fired=true;t.classList.remove('hold');S.armed=lp.id;try{navigator.vibrate&&navigator.vibrate(30)}catch(err){}drawList();
+    clearTimeout(S.at);S.at=setTimeout(()=>{S.armed=null;drawList()},6000)},550)};
+  t.classList.add('hold')});
+const lpCancel=()=>{clearTimeout(lp.t);document.querySelectorAll('.tx.hold').forEach(x=>x.classList.remove('hold'))};
+$('list').addEventListener('pointermove',e=>{if(Math.abs(e.clientX-lp.x)>10||Math.abs(e.clientY-lp.y)>10)lpCancel()});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('list').addEventListener(ev,lpCancel));
+$('list').addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('pointerdown',e=>{if(S.armed&&!e.target.closest('.tx.armed'))disarm()},true);
 $('list').onclick=async e=>{
+  if(lp.fired){lp.fired=false;return}   // nhả tay sau khi ấn giữ: không mở sửa
   const d=e.target.closest('[data-del]');
   if(d){const id=d.dataset.del;
-    if(S.armed!==id){S.armed=id;drawList();clearTimeout(S.at);S.at=setTimeout(()=>{S.armed=null;drawList()},4000);return}
-    S.armed=null;lastDel=S.rows.find(r=>r.id===id);S.rows=S.rows.filter(r=>r.id!==id);render();
+    if(S.armed!==id)return;
+    S.armed=null;clearTimeout(S.at);lastDel=S.rows.find(r=>r.id===id);S.rows=S.rows.filter(r=>r.id!==id);render();
     DB.delTx(BOOK.id,id).catch(e=>toast('Chưa xoá được: '+(e.code||e.message)));sheetDel(id);
     toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true);
     return}
-  const t=e.target.closest('.tx');if(!t)return;const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
+  const t=e.target.closest('.tx');if(!t)return;if(S.armed){disarm();return}const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
   S.editId=r.id;S.type=r.type;S.cat=r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   window.scrollTo({top:0,behavior:'smooth'});
 };
