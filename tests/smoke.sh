@@ -57,7 +57,7 @@ adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.x
 grep -o 'text="45.000"' smoke/qa.xml && echo "SO_TIEN_TU_CHAM_45.000" | tee -a smoke/result.txt
 grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee -a smoke/result.txt
 adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell input swipe 160 520 160 120 400; sleep 1
+adb shell input swipe 160 520 160 120 1600; sleep 1   # kéo chậm = cuộn, không phải vuốt mở khoá
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 tapText "Lưu"; sleep 3
 adb shell uiautomator dump /sdcard/qa2.xml >/dev/null 2>&1; adb pull /sdcard/qa2.xml smoke/qa2.xml >/dev/null 2>&1
@@ -79,9 +79,19 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | te
 adb shell dumpsys activity activities | grep -iE "KeyguardShowing=|Occluded=" | head -2 | tee smoke/keyguard2.txt
 adb shell uiautomator dump /sdcard/qa3.xml >/dev/null 2>&1; adb pull /sdcard/qa3.xml smoke/qa3.xml >/dev/null 2>&1
 adb logcat -d | grep -E "SoChiTieuLock|Background activity|BAL|Abort background" | tail -40 > smoke/lock-log.txt
-if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "Khoản thu" smoke/qa3.xml && ! grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
+if grep -q "QuickAddActivity" smoke/top2.txt && grep -q "GHI NHANH CHI TIÊU" smoke/qa3.xml && ! grep -q "Mở khoá máy" smoke/qa3.xml; then echo "TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; else echo "KHONG_TU_HIEN_KHI_KHOA_MAY" | tee -a smoke/result.txt; exit 1; fi
 # Vuốt lên (ở vùng trống dưới khung) → máy hiện ô mở khoá; máy ảo không đặt mật khẩu nên mở luôn → bảng tự ẩn
-adb shell input swipe 540 2000 540 900 250; sleep 3
+# Đồng hồ trên bảng phải chạy theo thời gian thực
+T1=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa3.xml | head -1)
+sleep 61
+adb shell uiautomator dump /sdcard/qa4.xml >/dev/null 2>&1; adb pull /sdcard/qa4.xml smoke/qa4.xml >/dev/null 2>&1
+T2=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa4.xml | head -1); NOW=$(adb shell date +%H:%M | tr -d '\r')
+echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW)" | tee -a smoke/result.txt
+grep -oE 'text="(Thứ|Chủ Nhật)[^"]*"' smoke/qa4.xml | head -1 | tee -a smoke/result.txt
+if [ -n "$T1" ] && [ "$T1" != "$T2" ] && [ "$T2" = "text=\"$NOW\"" ]; then echo "DONG_HO_CHAY_THAT" | tee -a smoke/result.txt; else echo "DONG_HO_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; fi
+read W H < <(adb shell wm size | head -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
+echo "man hinh $W x $H" | tee -a smoke/result.txt
+adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*30/100)) 250; sleep 3
 adb logcat -d | grep -E "SoChiTieuLock" | tail -5 >> smoke/lock-log.txt
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | tee smoke/top3.txt
 if grep -q "QuickAddActivity" smoke/top3.txt; then echo "BANG_KHONG_AN_SAU_MO_KHOA" | tee -a smoke/result.txt; exit 1; else echo "MO_KHOA_THI_BANG_AN" | tee -a smoke/result.txt; fi

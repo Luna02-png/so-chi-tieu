@@ -56,6 +56,7 @@ public class QuickAddActivity extends Activity {
     private BroadcastReceiver rx;
     private final Handler h = new Handler(Looper.getMainLooper());
     static volatile boolean shown = false;
+    private TextView dateTv;
     private static final String[] THU = {"Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"};
 
     /** VD: "Thứ Sáu, 04/12/2026" — luôn tiếng Việt, không phụ thuộc ngôn ngữ máy. */
@@ -174,9 +175,17 @@ public class QuickAddActivity extends Activity {
         sv.setFillViewport(true);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setGravity(Gravity.CENTER);
-        page.setPadding(dp(16), dp(24), dp(16), dp(24));
+        page.setGravity(Gravity.CENTER_HORIZONTAL);
+        page.setPadding(dp(16), dp(28), dp(16), dp(12));
         sv.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Tiêu đề
+        page.addView(white("GHI NHANH CHI TIÊU", 22, true));
+        String book = Store.get(this, "bookName", "");
+        TextView sub = white(book.isEmpty() ? "không cần mở khoá máy" : "Sổ: " + book, 13, false);
+        sub.setAlpha(0.85f);
+        sub.setPadding(0, dp(2), 0, dp(12));
+        page.addView(sub);
 
         // Thẻ trắng chứa bảng nhập
         LinearLayout col = new LinearLayout(this);
@@ -270,6 +279,29 @@ public class QuickAddActivity extends Activity {
         col.addView(act);
         bCancel.setOnClickListener(v -> finish());
         bSave.setOnClickListener(v -> save());
+
+        // Ngày giờ: nằm giữa, ngay dưới bảng
+        TextClock time = new TextClock(this);
+        time.setFormat24Hour("HH:mm");
+        time.setFormat12Hour("HH:mm");
+        time.setTextColor(Color.WHITE);
+        time.setTextSize(48);
+        time.setGravity(Gravity.CENTER_HORIZONTAL);
+        time.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
+        time.setPadding(0, dp(14), 0, 0);
+        page.addView(time, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dateTv = white(viDate(), 16, false);
+        page.addView(dateTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        time.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void afterTextChanged(Editable e) { if (dateTv != null) dateTv.setText(viDate()); }
+        });
+
+        // Ô trống phía dưới (thấy hình nền), chiếm phần còn lại của màn hình
+        View empty = new View(this);
+        empty.setMinimumHeight(dp(120));
+        page.addView(empty, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         return sv;
     }
