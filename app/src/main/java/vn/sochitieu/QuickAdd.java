@@ -53,7 +53,21 @@ final class QuickAdd {
 
     static String trim(String s, int n) { return s == null ? "" : (s.length() > n ? s.substring(0, n) : s); }
 
+    static final List<String> DEF_METHODS = Arrays.asList("Tiền mặt", "Ngân hàng", "Thẻ tín dụng", "Ví điện tử", "Khác");
+
+    /** Phương thức thanh toán của sổ (app gửi xuống); chưa có thì mặc định. */
+    static List<String> methods(Context c) {
+        List<String> l = Store.list(c, "methods");
+        List<String> out = new ArrayList<>();
+        for (String s : (l.isEmpty() ? DEF_METHODS : l)) if (s != null && !s.trim().isEmpty() && !out.contains(s.trim())) out.add(s.trim());
+        return out;
+    }
+
     static Result write(Context c, boolean thu, long amount, String cat, String note, boolean newCategory) throws Exception {
+        return write(c, thu, amount, cat, note, newCategory, null);
+    }
+
+    static Result write(Context c, boolean thu, long amount, String cat, String note, boolean newCategory, String method) throws Exception {
         if (amount <= 0) return new Result(false, "Số tiền không hợp lệ");
         FirebaseUser u = Fb.auth(c).getCurrentUser();
         String bookId = Store.get(c, "bookId", "");
@@ -67,7 +81,7 @@ final class QuickAdd {
         d.put("cat", cat);
         d.put("note", trim(note == null ? "" : note, 300));
         d.put("who", trim(Store.get(c, "name", ""), 60));
-        d.put("method", trim(Store.get(c, "method", "Tiền mặt"), 40));
+        d.put("method", trim(method != null && !method.trim().isEmpty() ? method.trim() : Store.get(c, "method", "Tiền mặt"), 40));
         d.put("date", date);
         d.put("month", date.substring(0, 7));
         d.put("by", u.getUid());

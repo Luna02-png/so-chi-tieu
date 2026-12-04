@@ -102,6 +102,7 @@ T2=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa4.xml | head -1); NOW=$(adb she
 echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW)" | tee -a smoke/result.txt
 grep -oE 'text="(Thứ|Chủ Nhật)[^"]*"' smoke/qa4.xml | head -1 | tee -a smoke/result.txt
 if [ -n "$T1" ] && [ "$T1" != "$T2" ] && [ "$T2" = "text=\"$NOW\"" ]; then echo "DONG_HO_CHAY_THAT" | tee -a smoke/result.txt; else echo "DONG_HO_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; fi
+grep -q 'content-desc="Phương thức"' smoke/qa3.xml && grep -q 'text="Tiền mặt"' smoke/qa3.xml && echo "CO_O_PHUONG_THUC" | tee -a smoke/result.txt || { echo "THIEU_O_PHUONG_THUC" | tee -a smoke/result.txt; exit 1; }
 grep -q 'content-desc="Mở app Sổ chi tiêu"' smoke/qa3.xml && echo "CO_ICON_MO_APP" | tee -a smoke/result.txt || { echo "THIEU_ICON_MO_APP" | tee -a smoke/result.txt; exit 1; }
 read W H < <(adb shell wm size | head -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
 echo "man hinh $W x $H" | tee -a smoke/result.txt

@@ -261,7 +261,7 @@ try {
   ok(!!gs && gs.title === 'Sổ chi tiêu – Sổ nhà mình' && gs.locale === 'vi_VN', 'tạo file "Sổ chi tiêu – Sổ nhà mình" (tiếng Việt, giờ VN) trong Drive của Mẹ (chủ sổ)');
   ok(['DASHBOARD', 'THEO_NGUOI', 'CHI_TIEU', 'DANH_MUC', 'CHECK'].every(t => t in gs.sheets), 'file có đủ 5 tab giống mẫu: DASHBOARD, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK');
   ok(gs.named.length === 5 && gs.formulas > 80 && gs.copies >= 10 && gs.valid === 3, 'dựng công thức (vùng có tên CT_*, ' + gs.formulas + ' ô công thức, chép xuống ' + gs.copies + ' bảng) + 3 ô chọn (Xem theo, Chọn ngày, Xem của)');
-  ok(gs.charts === 3, 'DASHBOARD có 3 biểu đồ như mẫu (theo nhóm, thu–chi theo ngày, theo tháng)');
+  ok(gs.charts === 4, 'DASHBOARD có 4 biểu đồ (theo nhóm, thu–chi theo ngày, theo tuần, theo tháng)');
   const fid = Object.keys(DRV).find(k => DRV[k].folder && DRV[k].name === 'A_QUẢN LÝ CHI TIÊU');
   ok(!!fid && GS[ssid].parents.join() === fid, 'file Google Sheet nằm trong thư mục "A_QUẢN LÝ CHI TIÊU" (app tự tạo thư mục)');
   ok(gs.protect.length === 5 && gs.protect.every(p => p.warningOnly === false && p.editors && p.editors.users[0] === 'mena@example.com'), 'sổ nhóm: cả 5 tab khoá, chỉ chủ sổ (Mẹ) sửa được');
@@ -278,7 +278,7 @@ try {
   await A.waitForFunction(() => /Đã cập nhật/.test(document.querySelector('#gsStatus').textContent), null, { timeout: 5000 }).catch(() => {});
   let seen = false; for (let i = 0; i < 40 && !seen; i++) { await A.waitForTimeout(500); seen = CT().some(r => r[4] === 77000); }
   ok(seen, 'Bố ghi 77.000 → máy Mẹ tự cập nhật vào Google Sheet (không phải bấm gì)');
-  ok(GS[ssid].charts === 3 && GS[ssid].setups === 1, 'cập nhật lần sau chỉ ghi dữ liệu, không dựng lại mẫu/biểu đồ');
+  ok(GS[ssid].charts === 4 && GS[ssid].setups === 1, 'cập nhật lần sau chỉ ghi dữ liệu, không dựng lại mẫu/biểu đồ');
   await A.click('#gsOpen');
   await A.waitForTimeout(200);
   ok((A._opened || '').includes('/spreadsheets/d/' + ssid), 'nút "Mở Google Sheet" mở đúng file');
@@ -289,8 +289,12 @@ try {
   await A.showFor('#list');
   const tra = () => A.locator('#list .tx', { hasText: 'trà đá' });
   ok(await A.locator('#list .del').count() === 0, 'danh sách không còn nút X (tránh lỡ tay xoá)');
+  ok(await tra().locator('[data-edit]').count() === 1, 'mỗi khoản trong lịch sử có biểu tượng cây bút để sửa');
+  await tra().locator('[data-edit]').click();
+  ok(await A.isVisible('#f') && (await A.locator('#save').textContent()) === 'Cập nhật' && (await A.inputValue('#note')) === 'trà đá', 'bấm cây bút → mở trang Ghi chép với đúng khoản đó để sửa');
+  await A.click('#cancel'); await A.showFor('#list');
   await tra().click();
-  ok(await A.locator('#list .del').count() === 0 && (await A.locator('#save').textContent()) === 'Cập nhật', 'chạm nhanh vào khoản = mở để sửa, không hiện nút xoá');
+  ok(await A.locator('#list .del').count() === 0 && (await A.locator('#save').textContent()) === 'Cập nhật', 'chạm nhanh vào khoản cũng mở để sửa, không hiện nút xoá');
   await A.click('#cancel'); await A.showFor('#list');
   await A.waitForTimeout(900); await tra().scrollIntoViewIfNeeded(); await A.waitForTimeout(300);
   const bx = await tra().boundingBox();

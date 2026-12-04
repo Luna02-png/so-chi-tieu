@@ -226,6 +226,9 @@ function chart(sheetId, title, type, r0, r1, seriesCols, anchorRow, w, legend) {
   } } };
 }
 
+/** Biểu đồ thu – chi theo tuần (bảng tuần B70:G76) — thêm ở 2.7, file cũ được bổ sung khi đồng bộ. */
+export function weeklyChart(D) { return chart(D, 'Thu – Chi theo tuần', 'COLUMN', 69, 76, [4, 5], 51, 680, 'RIGHT_LEGEND'); }
+
 /**
  * Toàn bộ yêu cầu dựng mẫu (1 lần, trên file đã có đủ 5 tab).
  * ids: {DASHBOARD: sheetId, ...}; opt: {title, today (số ngày kiểu Sheets), group (sổ nhóm), ownerEmail}
@@ -277,6 +280,7 @@ export function setupRequests(ids, { title, today, group = false, ownerEmail = '
   // biểu đồ (giống file mẫu)
   q.push(chart(D, 'Chi tiêu theo nhóm', 'BAR', 15, 31, [2], 14, 566, 'NO_LEGEND'));
   q.push(chart(D, 'Thu – Chi theo ngày', 'COLUMN', 34, 66, [2, 3], 33, 680, 'RIGHT_LEGEND'));
+  q.push(weeklyChart(D));
   q.push(chart(D, 'Thu nhập vs Chi tiêu theo tháng', 'COLUMN', 80, 93, [2, 3], 68, 680, 'RIGHT_LEGEND'));
 
   // CHI_TIEU

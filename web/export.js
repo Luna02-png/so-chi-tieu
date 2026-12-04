@@ -66,7 +66,7 @@ export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', 
 export const parseXlsx = b64 => XLSX.read(b64, { type: 'base64', cellDates: true });
 
 /* ---------------- Google Sheet một chạm ---------------- */
-import { TABS, setupRequests, dataRanges, serialOf } from './gstpl.js';
+import { TABS, setupRequests, dataRanges, serialOf, weeklyChart } from './gstpl.js';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 async function gapi(token, url, body, method = 'POST') {
   const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -94,7 +94,11 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 
 /** Dựng mẫu (công thức, định dạng, biểu đồ, khoá) nếu file chưa có. File bản cũ (CHI_TIET/TONG_HOP) được nâng cấp tại chỗ. */
 async function ensureTemplate(token, gs, opt) {
-  if (gs.v === 2) return gs;
+  if (gs.v === 3) return gs;
+  if (gs.v === 2 && gs.ids && gs.ids.DASHBOARD !== undefined) {   // file 2.4–2.6: bổ sung biểu đồ theo tuần
+    await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: [weeklyChart(gs.ids.DASHBOARD)] });
+    return { ...gs, v: 3 };
+  }
   const meta = await gapi(token, `${API}/${gs.id}?fields=sheets.properties(sheetId,title),namedRanges(name)`, null, 'GET');
   const have = {};
   for (const s of meta.sheets || []) have[s.properties.title] = s.properties.sheetId;
@@ -110,7 +114,7 @@ async function ensureTemplate(token, gs, opt) {
     const old = ['CHI_TIET', 'TONG_HOP'].filter(t => t in have).map(t => ({ deleteSheet: { sheetId: have[t] } }));
     await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: setupRequests(ids, opt).concat(old) });
   } else for (const t of TABS) ids[t] = have[t];
-  return { ...gs, ids, v: 2, formatted: true };
+  return { ...gs, ids, v: 3, formatted: true };
 }
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';

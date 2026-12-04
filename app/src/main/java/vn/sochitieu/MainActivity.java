@@ -154,6 +154,7 @@ public class MainActivity extends Activity {
                 if (o.has("bookName")) Store.put(MainActivity.this, "bookName", o.optString("bookName").trim());
                 if (o.optJSONArray("catsOut") != null) Store.put(MainActivity.this, "catsOut", o.optJSONArray("catsOut").toString());
                 if (o.optJSONArray("catsIn") != null) Store.put(MainActivity.this, "catsIn", o.optJSONArray("catsIn").toString());
+                if (o.optJSONArray("methods") != null) Store.put(MainActivity.this, "methods", o.optJSONArray("methods").toString());
                 if (o.has("presets")) {
                     JSONArray ps = o.optJSONArray("presets");
                     if (ps != null) Store.put(MainActivity.this, "presets", ps.toString());

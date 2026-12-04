@@ -48,7 +48,7 @@ public class QuickAddActivity extends Activity {
 
     private boolean thu = false;
     private Button bChi, bThu, bSave;
-    private Spinner spCat;
+    private Spinner spCat, spMeth;
     private EditText etNew, etAmt, etNote;
     private TextView tvMsg;
     private boolean formatting = false;
@@ -218,11 +218,26 @@ public class QuickAddActivity extends Activity {
 
         // Ô 1: Danh mục
         spCat = new Spinner(this);
+        spCat.setContentDescription("Danh mục");
         spCat.setBackground(box(Color.WHITE, LINE));
         spCat.setPadding(dp(6), dp(4), dp(6), dp(4));
-        LinearLayout.LayoutParams lpCat = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        lpCat.setMargins(0, dp(8), 0, 0);
-        col.addView(spCat, lpCat);
+        // Danh mục + Phương thức trên cùng một hàng (giữ khung gọn ở nửa trên)
+        LinearLayout rowCM = new LinearLayout(this);
+        LinearLayout.LayoutParams lpRow = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        lpRow.setMargins(0, dp(8), 0, 0);
+        col.addView(rowCM, lpRow);
+        rowCM.addView(spCat, new LinearLayout.LayoutParams(0, dp(48), 1.25f));
+        spMeth = new Spinner(this);
+        spMeth.setBackground(box(Color.WHITE, LINE));
+        spMeth.setPadding(dp(6), dp(4), dp(6), dp(4));
+        spMeth.setContentDescription("Phương thức");
+        LinearLayout.LayoutParams lpM = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        lpM.setMargins(dp(8), 0, 0, 0);
+        rowCM.addView(spMeth, lpM);
+        List<String> ms = QuickAdd.methods(this);
+        spMeth.setAdapter(darkAdapter(ms));
+        int mi = ms.indexOf(Store.get(this, "method", "Tiền mặt"));
+        if (mi >= 0) spMeth.setSelection(mi);
         etNew = input("Tên danh mục mới (VD: Học phí, Quà tặng)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
         etNew.setVisibility(View.GONE);
         LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -511,19 +526,23 @@ public class QuickAddActivity extends Activity {
         refreshCats();
     }
 
-    private void refreshCats() {
-        List<String> cats = QuickAdd.categories(this, thu);
-        List<String> items = new ArrayList<>(cats);
-        items.add(OTHER);
+    private ArrayAdapter<String> darkAdapter(List<String> items) {
         ArrayAdapter<String> ad = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
             @Override public View getView(int pos, View cv, ViewGroup parent) {
                 View v = super.getView(pos, cv, parent);
-                if (v instanceof TextView) { ((TextView) v).setTextColor(INK); ((TextView) v).setTextSize(17); }
+                if (v instanceof TextView) { ((TextView) v).setTextColor(INK); ((TextView) v).setTextSize(16); ((TextView) v).setSingleLine(true); ((TextView) v).setEllipsize(android.text.TextUtils.TruncateAt.END); }
                 return v;
             }
         };
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spCat.setAdapter(ad);
+        return ad;
+    }
+
+    private void refreshCats() {
+        List<String> cats = QuickAdd.categories(this, thu);
+        List<String> items = new ArrayList<>(cats);
+        items.add(OTHER);
+        spCat.setAdapter(darkAdapter(items));
         etNew.setVisibility(View.GONE);
     }
 
@@ -549,12 +568,13 @@ public class QuickAddActivity extends Activity {
         tvMsg.setText("Đang ghi…");
         final String fCat = cat;
         final String note = etNote.getText().toString().trim();
+        final String fMeth = spMeth != null && spMeth.getSelectedItem() != null ? String.valueOf(spMeth.getSelectedItem()) : null;
         final Context app = getApplicationContext();
         new Thread(() -> {
             String msg;
             boolean ok;
             try {
-                QuickAdd.Result r = QuickAdd.write(app, thu, amount, fCat, note, isNew);
+                QuickAdd.Result r = QuickAdd.write(app, thu, amount, fCat, note, isNew, fMeth);
                 ok = r.ok;
                 msg = r.message;
             } catch (Exception e) {
