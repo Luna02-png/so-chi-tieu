@@ -72,7 +72,7 @@ adb shell wm size 1080x2400; adb shell wm density 420; sleep 2   # kích thướ
 adb shell am start -n $PKG/vn.sochitieu.MainActivity --ez lockOn true; sleep 5
 adb shell dumpsys activity services $PKG | grep -E "LockService|isForeground" | head -4 | tee smoke/lockservice.txt
 adb shell cmd notification allow_listener $PKG/vn.sochitieu.NotiListener; sleep 2
-adb shell cmd notification post -S bigtext -t "Tin nhắn thử" smoke1 "Mẹ ơi tối nay ăn gì?" >/dev/null 2>&1; sleep 2
+adb shell cmd notification post -S bigtext -t TinNhanThu smoke1 MeOiToiNayAnGi >/dev/null 2>&1; sleep 2
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell input keyevent KEYCODE_SLEEP; sleep 4
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4
