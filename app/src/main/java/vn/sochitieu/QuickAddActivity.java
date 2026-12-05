@@ -51,6 +51,7 @@ public class QuickAddActivity extends Activity {
     private Button bChi, bThu, bSave;
     private Spinner spCat, spMeth;
     private EditText etNew, etAmt, etNote;
+    private TextView btnCatList;
     private TextView tvMsg;
     private boolean formatting = false;
     private boolean lockMode = false;
@@ -229,7 +230,33 @@ public class QuickAddActivity extends Activity {
         LinearLayout.LayoutParams lpRow = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         lpRow.setMargins(0, dp(8), 0, 0);
         col.addView(rowCM, lpRow);
-        rowCM.addView(spCat, new LinearLayout.LayoutParams(0, dp(48), 1.25f));
+        // Ô danh mục: bình thường là danh sách; chọn "Khác" thì CHÍNH ô này đổi thành ô gõ tên danh mục mới (bắt buộc gõ),
+        // nút ▾ bên cạnh để quay lại chọn trong danh sách
+        LinearLayout catBox = new LinearLayout(this);
+        catBox.setGravity(Gravity.CENTER_VERTICAL);
+        rowCM.addView(catBox, new LinearLayout.LayoutParams(0, dp(48), 1.25f));
+        catBox.addView(spCat, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        etNew = input("Gõ danh mục mới", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 16);
+        etNew.setSingleLine(true);
+        etNew.setContentDescription("Gõ tên danh mục mới");
+        etNew.setVisibility(View.GONE);
+        catBox.addView(etNew, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        btnCatList = new TextView(this);
+        btnCatList.setText("▾");
+        btnCatList.setTextSize(22);
+        btnCatList.setTextColor(INK);
+        btnCatList.setGravity(Gravity.CENTER);
+        btnCatList.setBackground(box(Color.WHITE, LINE));
+        btnCatList.setContentDescription("Chọn danh mục có sẵn");
+        btnCatList.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lpL = new LinearLayout.LayoutParams(dp(40), dp(48));
+        lpL.setMargins(dp(4), 0, 0, 0);
+        catBox.addView(btnCatList, lpL);
+        btnCatList.setOnClickListener(v -> {
+            showCatInput(false);
+            spCat.setSelection(0);
+            spCat.post(spCat::performClick);   // mở luôn danh sách để chọn
+        });
         spMeth = new Spinner(this);
         spMeth.setBackground(box(Color.WHITE, LINE));
         spMeth.setPadding(dp(6), dp(4), dp(6), dp(4));
@@ -241,16 +268,11 @@ public class QuickAddActivity extends Activity {
         spMeth.setAdapter(darkAdapter(ms));
         int mi = ms.indexOf(Store.get(this, "method", "Tiền mặt"));
         if (mi >= 0) spMeth.setSelection(mi);
-        etNew = input("Danh mục mới, VD: Tiết kiệm", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 17);
-        etNew.setVisibility(View.GONE);
-        LinearLayout.LayoutParams lpNew = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpNew.setMargins(0, dp(8), 0, 0);
-        col.addView(etNew, lpNew);
         spCat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
                 boolean other = OTHER.equals(p.getItemAtPosition(pos));
-                etNew.setVisibility(other ? View.VISIBLE : View.GONE);
-                if (other) etNew.requestFocus();
+                showCatInput(other);
+                if (other) focusCatInput();
             }
             @Override public void onNothingSelected(AdapterView<?> p) { }
         });
@@ -595,10 +617,28 @@ public class QuickAddActivity extends Activity {
         return ad;
     }
 
-    private void refreshCats() {
+    private void refreshCats() { refreshCats(null); }
+
+    /** Nạp lại danh sách danh mục; select = danh mục muốn chọn sẵn (VD: danh mục vừa thêm). */
+    private void refreshCats(String select) {
         List<String> cats = QuickAdd.categories(this, thu);
         spCat.setAdapter(darkAdapter(new ArrayList<>(cats)));
-        etNew.setVisibility(View.GONE);
+        int i = select == null ? -1 : cats.indexOf(select);
+        if (i >= 0) spCat.setSelection(i, false);
+        showCatInput(false);
+    }
+
+    /** true: ô danh mục thành ô gõ tên mới (ẩn danh sách, hiện nút ▾); false: trở lại danh sách. */
+    private void showCatInput(boolean on) {
+        spCat.setVisibility(on ? View.GONE : View.VISIBLE);
+        etNew.setVisibility(on ? View.VISIBLE : View.GONE);
+        btnCatList.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    private void focusCatInput() {
+        etNew.requestFocus();
+        InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) etNew.post(() -> im.showSoftInput(etNew, InputMethodManager.SHOW_IMPLICIT));
     }
 
     private void msg(int color, String t) {
@@ -615,13 +655,16 @@ public class QuickAddActivity extends Activity {
         String cat = String.valueOf(spCat.getSelectedItem());
         boolean isNew0 = false;
         if (OTHER.equals(cat)) {
-            // Gõ tên mới → thêm danh mục vào sổ; trùng tên danh mục có sẵn (không phân biệt hoa thường) → dùng cái có sẵn
+            // "Khác" phải gõ rõ là khác gì: gõ tên mới → thêm danh mục vào sổ; trùng tên có sẵn (không phân biệt hoa thường) → dùng cái có sẵn
             String nm = QuickAdd.normCat(etNew.getText().toString());
-            if (!nm.isEmpty() && !nm.equalsIgnoreCase(OTHER)) {
-                String hit = null;
-                for (String x : QuickAdd.categories(this, thu)) if (x.equalsIgnoreCase(nm)) { hit = x; break; }
-                if (hit != null) cat = hit; else { cat = nm; isNew0 = true; }
+            if (nm.isEmpty() || nm.equalsIgnoreCase(OTHER)) {
+                tvMsg.setText("Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.");
+                focusCatInput();
+                return;
             }
+            String hit = null;
+            for (String x : QuickAdd.categories(this, thu)) if (x.equalsIgnoreCase(nm)) { hit = x; break; }
+            if (hit != null) cat = hit; else { cat = nm; isNew0 = true; }
         }
         final boolean isNew = isNew0;
         bSave.setEnabled(false);
@@ -654,7 +697,7 @@ public class QuickAddActivity extends Activity {
                         setAmt(0);
                         etNote.setText("");
                         etNew.setText("");
-                        if (isNew) refreshCats();
+                        if (etNew.getVisibility() == View.VISIBLE) refreshCats(fCat);   // chọn sẵn danh mục vừa gõ
                         msg(GREEN, fMsg);
                         bSave.setEnabled(true);
                     } else finish();

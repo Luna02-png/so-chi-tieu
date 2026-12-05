@@ -3,7 +3,7 @@
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
 > Mỗi lần sửa app: cập nhật file này **và** lưu tóm tắt logic vào bộ nhớ (memory) của Project.
-> Phiên bản hiện tại: **2.9.1** (versionCode 26) — cập nhật 04/12/2026.
+> Phiên bản hiện tại: **2.9.2** (versionCode 27) — cập nhật 05/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -54,10 +54,10 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - **Lần đầu**: tạo `users/{uid}` + sổ cá nhân "Sổ của <tên>".
 - **Mở sổ**: theo dõi realtime sổ, thành viên, khoản trong tháng đang xem. Bị mời ra (không còn trong danh sách thành viên / bị chặn quyền) → báo, bỏ sổ khỏi danh sách, về sổ khác.
 - **Ghi khoản**: ghi ngay vào máy (Firestore offline) → tự gửi lên. **Chạm** vào khoản trong danh sách = sửa (ghi đè cùng id). **Ấn giữ ~1,2 giây** = hiện nút thùng rác "Xoá" ngay trên khoản đó (rung nhẹ, tự ẩn sau 6 giây hoặc khi chạm chỗ khác); bấm thùng rác mới xoá, có "Hoàn tác". Không còn nút X để tránh lỡ tay.
-- **Danh mục "Khác" = thêm danh mục mới (từ 2.9)**: "Khác" luôn có và luôn ở cuối danh sách (chi và thu). Chọn chip **Khác** → hiện ô **"Tên danh mục mới, VD: Tiết kiệm"**:
+- **Danh mục "Khác" = thêm danh mục mới (từ 2.9)**: "Khác" luôn có và luôn ở cuối danh sách (chi và thu). Chọn chip **Khác** → hiện ô **"Gõ danh mục cụ thể, VD: Tiết kiệm"** (con trỏ nhảy vào ô). **Từ 2.9.2 bắt buộc gõ** ("Khác là khác gì"): để trống mà bấm Lưu → không lưu, báo "Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu." và đưa con trỏ vào ô; riêng khi **sửa** một khoản cũ vốn ở "Khác" thì để trống vẫn giữ "Khác".
   - gõ tên mới → chuẩn hoá (bỏ khoảng trắng thừa, tối đa 40 ký tự, viết hoa chữ đầu: "tiết  kiệm" → "Tiết kiệm") → khoản ghi vào danh mục đó, danh mục được thêm vào sổ bằng `DB.addCategory` (`arrayUnion` vào `catsOut`/`catsIn`, nên 2 người cùng thêm không mất của nhau) → mọi máy trong sổ tự có chip mới; lần sau chip mới được chọn sẵn; báo "Đã lưu … · thêm danh mục "Tiết kiệm"".
   - gõ trùng tên danh mục có sẵn (không phân biệt hoa thường) → dùng luôn danh mục có sẵn, không tạo trùng.
-  - để trống → ghi vào "Khác".
+  - (2.9.0–2.9.1: để trống → ghi vào "Khác"; bỏ từ 2.9.2.)
   - Sửa một khoản có danh mục đã bị xoá khỏi danh sách → tự chọn "Khác" và điền sẵn tên cũ (giữ nguyên, không tự thêm lại vào danh sách).
   - Màu chấm danh mục: 8 màu cố định theo vị trí trong danh sách (`--s1..--s8`, có bản cho nền tối, đã kiểm tra người mù màu phân biệt được), "Khác" màu xám `--s0`.
 - **Xu hướng** (Thống kê › Xu hướng): kỳ Ngày (30) · Tuần (thứ 2→CN, 12) · Tháng (12) · Quý (8) · Năm (5); tính trong `fb.js` (`buckets`/`bucketize`) giống hệt Code.gs, **mỗi kỳ có thêm `byCat {chi:{danh mục: tiền}, thu:{…}}`** → tải 1 lần, đổi kiểu xem không tải lại (lưu máy `tr2_<sổ>_<kỳ>`). 3 kiểu xem (từ 2.9, nhớ lựa chọn):
@@ -88,13 +88,13 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - 2 nút ghi một chạm (mặc định "Ăn sáng 30k", "Đổ xăng 50k", mỗi máy tự sửa) ghi ngay qua `QuickReceiver`.
 - **Bảng ghi nhanh `QuickAddActivity`**: `showWhenLocked` + `turnScreenOn`, hiện đè lên màn hình khoá, máy vẫn khoá. Task riêng (`taskAffinity vn.sochitieu.quickadd`), không hiện trong Gần đây.
   - Chọn **− Khoản chi / + Khoản thu** (bạn tự chọn). Danh sách danh mục đổi theo loại.
-  - Ô **Danh mục**: danh mục của sổ đang dùng (`catsOut`/`catsIn` app lưu khi mở sổ; chưa có thì mặc định), **"Khác" luôn ở cuối**. Từ 2.9: chọn **"Khác"** là hiện ô **"Danh mục mới, VD: Tiết kiệm"** (bỏ mục riêng "Khác (danh mục mới)…"): gõ tên mới → `QuickAdd.normCat` chuẩn hoá → khoản ghi vào danh mục đó và danh mục được thêm vào sổ (`arrayUnion` lên `books/{bookId}`) và vào máy; trùng tên có sẵn → dùng cái có sẵn; để trống → ghi vào "Khác".
+  - Ô **Danh mục**: danh mục của sổ đang dùng (`catsOut`/`catsIn` app lưu khi mở sổ; chưa có thì mặc định), **"Khác" luôn ở cuối**. Chọn **"Khác"** → **chính ô danh mục đổi thành ô gõ "Gõ danh mục mới"** (từ 2.9.2: không còn để chữ "Khác"; bàn phím tự bật; nút **▾** bên cạnh để quay lại danh sách và mở luôn danh sách chọn). Gõ tên mới → `QuickAdd.normCat` chuẩn hoá → khoản ghi vào danh mục đó, danh mục được thêm vào sổ (`arrayUnion` lên `books/{bookId}`) và vào máy, lưu xong ô danh mục trở lại danh sách và **chọn sẵn danh mục vừa gõ**; trùng tên có sẵn → dùng cái có sẵn; **để trống → không lưu**, báo "Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.".
   - Ô **Số tiền**: bàn phím số, tự chấm hàng nghìn, nút +10k…+500k, ×1.000, Xoá. Ghi chú không bắt buộc.
   - Chỉ cho THÊM khoản, **không hiện số liệu sổ**.
 - `QuickAdd.write` (dùng chung cho bảng và 2 nút): ghi `books/{bookId}/tx/{id}` gồm type, amount, cat, note, who, method, date, month, by, at, updatedAt. Chờ tối đa 6 giây; quá thì báo "Có mạng sẽ tự gửi lên" (Firestore tự gửi sau). Bật đồng bộ Apps Script thì gửi thêm dòng. Chưa đăng nhập/chưa mở sổ thì báo "Mở app và đăng nhập Google trước đã".
 - Cài đặt → Ghi nhanh: nút **"Thử bảng ghi nhanh"** và **"Cài đặt hiện trên màn hình khoá"** (mở cài đặt kênh thông báo; máy OPPO/Realme/Xiaomi có thể phải bật "Màn hình khoá" cho app).
 - `Parse.java` (hiểu `45k`, `1tr2`, `+15tr lương`…) vẫn giữ cho bộ test, nhưng thông báo không còn ô gõ chữ (RemoteInput), vì nhiều hãng bắt mở khoá khi gõ ở đó.
-- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, chọn "Khác" thì hiện ô danh mục mới (không còn mục riêng), bấm Lưu khi chưa đăng nhập thì báo đúng và không crash. Vuốt lên ngay trên dòng thông báo → mở khoá; 18 thông báo: kéo ngắn → danh sách cuộn, bảng vẫn còn; vuốt dài nhanh → mở khoá. Chạm thông báo có lệnh mở (app phụ `testnoti` chỉ dùng khi test, đăng thông báo "BamDeMoAppThu") → mở khoá rồi màn hình của app đó hiện lên. Máy ảo Android 14 từ 2.9.1.
+- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, chọn "Khác" thì ô danh mục đổi thành ô gõ (danh sách ẩn, có nút ▾), bấm Lưu khi chưa gõ tên thì nhắc gõ và không lưu, gõ được tên, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash. Vuốt lên ngay trên dòng thông báo → mở khoá; 18 thông báo: kéo ngắn → danh sách cuộn, bảng vẫn còn; vuốt dài nhanh → mở khoá. Chạm thông báo có lệnh mở (app phụ `testnoti` chỉ dùng khi test, đăng thông báo "BamDeMoAppThu") → mở khoá rồi màn hình của app đó hiện lên. Máy ảo Android 14 từ 2.9.1.
 
 ## 7. Google Sheet & Excel (Cài đặt → "Google Sheet & Excel")
 ### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã) — giống mẫu QUAN_LY_CHI_TIEU (từ 2.4)
@@ -141,6 +141,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
 - **2.9.1** (04/12/2026): chạm vào thông báo trên bảng khoá → mở khoá xong mở luôn app của thông báo (sửa lỗi Android 14+ chặn mở); test máy ảo chuyển sang Android 14, thêm bài chạm thông báo mở đúng app.
 - **2.9.0** (04/12/2026): chọn "Khác" (trong app và bảng khoá) là hiện ô gõ danh mục mới (VD: Tiết kiệm), tự thêm vào sổ; Thống kê › Xu hướng thêm "Theo nhóm" (cột chồng theo danh mục của nhóm chi/thu, bảng chi tiết từng kỳ) và "Theo danh mục" (đường của 1 danh mục); màu danh mục mới (8 màu cố định); bảng khoá: vuốt lên trên vùng thông báo cũng mở ô mật khẩu.
 - **2.8.2** (04/12/2026): thông báo trên bảng khoá đọc được kiểu hội thoại (Messenger, Zalo) và hộp thư (Gmail); test máy ảo đăng 3 kiểu thông báo.

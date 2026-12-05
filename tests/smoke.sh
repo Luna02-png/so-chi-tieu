@@ -59,15 +59,28 @@ grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee 
 adb shell input keyevent KEYCODE_BACK; sleep 1
 # Chọn danh mục "Khác" → hiện ô gõ danh mục mới (không còn mục riêng "Khác (danh mục mới)…")
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
-grep -q 'Danh mục mới, VD' smoke/qa.xml && { echo "O_DANH_MUC_MOI_HIEN_SAN" | tee -a smoke/result.txt; exit 1; }
+grep -q 'Gõ danh mục mới' smoke/qa.xml && { echo "O_DANH_MUC_MOI_HIEN_SAN" | tee -a smoke/result.txt; exit 1; }
 tapText "Lương"; sleep 2
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 grep -q 'Khác (danh mục mới)' smoke/qa.xml && { echo "CON_MUC_KHAC_RIENG" | tee -a smoke/result.txt; exit 1; }
 tapText "Khác"; sleep 2
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 adb exec-out screencap -p > smoke/04b-chon-khac.png
-if grep -q 'Danh mục mới, VD' smoke/qa.xml; then echo "CHON_KHAC_HIEN_O_DANH_MUC_MOI" | tee -a smoke/result.txt; else echo "CHON_KHAC_KHONG_HIEN_O_DANH_MUC_MOI" | tee -a smoke/result.txt; exit 1; fi
-adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+if grep -q 'Gõ danh mục mới' smoke/qa.xml; then echo "CHON_KHAC_HIEN_O_DANH_MUC_MOI" | tee -a smoke/result.txt; else echo "CHON_KHAC_KHONG_HIEN_O_DANH_MUC_MOI" | tee -a smoke/result.txt; exit 1; fi
+# ô danh mục đổi thành ô gõ (không còn để chữ "Khác"), có nút ▾ quay lại danh sách
+if grep -q 'content-desc="Danh mục"' smoke/qa.xml; then echo "VAN_CON_O_DANH_SACH_KHI_CHON_KHAC" | tee -a smoke/result.txt; exit 1; fi
+grep -q 'Chọn danh mục có sẵn' smoke/qa.xml && echo "CO_NUT_QUAY_LAI_DANH_SACH" | tee -a smoke/result.txt
+adb shell dumpsys input_method | grep -qE "mInputShown=true|mIsInputViewShown=true" && { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+# Chọn "Khác" mà chưa gõ tên → không lưu, nhắc gõ rõ là khác gì
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+tapText "Lưu"; sleep 2
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+if grep -q 'Gõ tên danh mục cụ thể' smoke/qa.xml; then echo "KHAC_BAT_BUOC_GO_TEN" | tee -a smoke/result.txt; else echo "KHAC_DE_TRONG_VAN_LUU" | tee -a smoke/result.txt; exit 1; fi
+adb shell input text QuaTang; sleep 1
+adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
+if grep -q 'text="QuaTang"' smoke/qa.xml; then echo "GO_DUOC_TEN_DANH_MUC" | tee -a smoke/result.txt; else echo "KHONG_GO_DUOC_TEN_DANH_MUC" | tee -a smoke/result.txt; exit 1; fi
+adb exec-out screencap -p > smoke/04c-go-ten-danh-muc.png
+adb shell dumpsys input_method | grep -qE "mInputShown=true|mIsInputViewShown=true" && { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 adb shell input swipe 160 520 160 120 3000; sleep 1   # kéo chậm = cuộn, không phải vuốt mở khoá
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 tapText "Lưu"; sleep 3

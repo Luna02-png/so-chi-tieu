@@ -156,7 +156,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <input class="amt" id="amt" inputmode="numeric" placeholder="0 ₫" aria-label="Số tiền">
     <div class="row" id="quick"></div>
     <label>Danh mục</label><div class="row" id="cats"></div>
-    <div id="newCatBox" hidden><input id="newCat" maxlength="40" placeholder="Tên danh mục mới, VD: Tiết kiệm" aria-label="Tên danh mục mới" autocapitalize="sentences"><p class="note" id="newCatHint">Gõ tên mới thì danh mục đó được thêm vào sổ, lần sau chọn luôn. Để trống thì ghi vào "Khác".</p></div>
+    <div id="newCatBox" hidden><input id="newCat" maxlength="40" placeholder="Gõ danh mục cụ thể, VD: Tiết kiệm" aria-label="Tên danh mục mới" autocapitalize="sentences"><p class="note" id="newCatHint">"Khác" thì gõ rõ là khác gì. Tên mới được thêm vào sổ, lần sau chọn luôn.</p></div>
     <div class="two">
       <div><label for="who">Ai chi / ai nhận</label><select id="who"></select></div>
       <div><label for="date">Ngày</label><input type="date" id="date"></div>
@@ -440,7 +440,7 @@ $('amt').addEventListener('input',()=>setAmt(amtVal()));
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;setAmt(q==='x'?amtVal()*1000:q==='0'?0:amtVal()+Number(q))};
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;drawForm();if(S.cat===OTHER)$('newCat').focus()}};
 $('tOut').onclick=()=>{S.type='chi';drawForm()};$('tIn').onclick=()=>{S.type='thu';drawForm()};
-function resetForm(){S.editId=null;S.editCat='';setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
+function resetForm(){S.editId=null;S.editCat='';S.editOrig='';setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
 $('cancel').onclick=resetForm;
 
 async function sendRow(r){
@@ -455,9 +455,11 @@ $('f').addEventListener('submit',async e=>{
   e.preventDefault();const amount=amtVal();
   if(!amount){$('amt').focus();toast('Nhập số tiền trước nhé.');return}
   const date=$('date').value||today();
-  // "Khác" + gõ tên → danh mục mới (thêm vào sổ); trùng tên có sẵn (không phân biệt hoa thường) → dùng cái có sẵn; để trống → "Khác"
+  // "Khác" phải gõ rõ là khác gì: gõ tên → danh mục mới (thêm vào sổ); trùng tên có sẵn (không phân biệt hoa thường) → dùng cái có sẵn.
+  // Để trống chỉ được khi sửa một khoản cũ vốn đã ở "Khác".
   let cat=S.cat,addCat='';
   if(cat===OTHER){const nm=normCat($('newCat').value);
+    if((!nm||sameCat(nm,OTHER))&&S.editOrig!==OTHER){$('newCat').focus();toast('Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.');return}
     if(nm&&!sameCat(nm,OTHER)){const hit=(S.type==='chi'?S.catsOut:S.catsIn).find(x=>sameCat(x,nm));if(hit)cat=hit;else if(S.editCat&&sameCat(nm,S.editCat))cat=S.editCat;else{cat=nm;addCat=nm}}}
   const r={id:S.editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),type:S.type,amount,cat,who:$('who').value,note:$('note').value.trim(),method:$('method').value,date};
   if(!S.editId&&r.method!==CFG.method){setCfg({method:r.method});CFG.method=r.method}
@@ -600,7 +602,7 @@ $('list').onclick=async e=>{
   const t=e.target.closest('.tx');if(!t)return;if(S.armed){disarm();return}const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
   // khoản có danh mục đã bị xoá khỏi danh sách → chọn "Khác" và điền sẵn tên cũ
   const inList=(r.type==='thu'?S.catsIn:S.catsOut).includes(r.cat);
-  S.editId=r.id;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
+  S.editId=r.id;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   showPage('ghi');window.scrollTo({top:0,behavior:'smooth'});
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};

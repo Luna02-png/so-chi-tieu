@@ -388,13 +388,18 @@ try {
   await A.fill('#amt', '30000');
   await A.click('#cats [data-c="Khác"]');
   await A.click('#save');
+  await A.waitForTimeout(800);
+  ok(!(await text(A, '#list')).includes('30.000') && (await text(A, '#toast')).includes('Gõ tên danh mục cụ thể'), 'chọn "Khác" mà chưa gõ tên → KHÔNG lưu, nhắc gõ rõ là khác gì');
+  ok(await A.evaluate(() => document.activeElement && document.activeElement.id === 'newCat'), 'con trỏ tự nhảy vào ô gõ tên danh mục');
+  await A.fill('#newCat', 'quà tặng');
+  await A.click('#save');
   await waitText(A, '#list', /30\.000/);
-  ok((await chips(A)).length === ca.length, 'chọn "Khác" mà để trống ô tên → ghi vào "Khác", không thêm danh mục');
+  ok((await chips(A)).includes('Quà tặng') && (await text(A, '#list')).includes('Quà tặng'), 'gõ "quà tặng" → lưu vào danh mục mới "Quà tặng"');
   await A.showFor('#cats');
   await A.screenshot({ path: SHOTS + '/06-danh-muc-moi.png' });
 
   console.log('G3. Xu hướng theo nhóm và theo danh mục');
-  // Chi trong sổ: tháng này Đi lại 200k, Mua sắm 77k, Ăn uống 120k + 50k, Tiết kiệm 300k, Khác 30k (= 777k); tháng 9 Ăn uống 40k
+  // Chi trong sổ: tháng này Đi lại 200k, Mua sắm 77k, Ăn uống 120k + 50k, Tiết kiệm 300k, Quà tặng 30k (= 777k); tháng 9 Ăn uống 40k
   await A.click('#trMode [data-m=tong]');
   await waitText(A, '#trSum', /tổng chi 817\.000/, 20000).catch(() => {});
   ok((await text(A, '#trSum')).includes('tổng chi 817.000'), 'Tổng thu chi 12 tháng có cả khoản mới: ' + (await text(A, '#trSum')).slice(0, 100));
@@ -405,7 +410,7 @@ try {
   const brk = await text(A, '#trBreak');
   ok(/Tiết kiệm300\.000 ₫39%/.test(brk) && /Ăn uống170\.000 ₫22%/.test(brk) && /Đi lại200\.000 ₫26%/.test(brk), 'chi tiết tháng này đúng từng danh mục (số tiền + phần trăm): ' + brk.slice(0, 120));
   const leg = await text(A, '#trLeg');
-  ok(['Tiết kiệm', 'Ăn uống', 'Đi lại', 'Mua sắm', 'Còn lại'].every(x => leg.includes(x)) && await A.locator('#trLeg [data-dmc="chi|Khác"]').count() === 0, 'chú thích có từng danh mục lớn, "Khác" gộp vào "Còn lại": ' + leg);
+  ok(['Tiết kiệm', 'Ăn uống', 'Đi lại', 'Mua sắm', 'Quà tặng'].every(x => leg.includes(x)) && !leg.includes('Còn lại'), 'chú thích có đủ 5 danh mục (≤ 6 nên không có phần "Còn lại"): ' + leg);
   ok(await A.locator('#trSvg path').count() >= 2, 'có cột cho tháng 9 và tháng này (' + await A.locator('#trSvg path').count() + ' cột)');
   ok((await text(A, '#trSum')).includes('tổng 817.000') && (await text(A, '#trSum')).includes('nhiều nhất là Tiết kiệm'), 'tóm tắt nhóm chi 12 tháng: ' + (await text(A, '#trSum')).slice(0, 110));
   await A.screenshot({ path: SHOTS + '/07-xu-huong-theo-nhom.png', fullPage: true });
