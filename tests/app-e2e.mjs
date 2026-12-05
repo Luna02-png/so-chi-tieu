@@ -432,28 +432,38 @@ try {
   await A.screenshot({ path: SHOTS + '/08-xu-huong-theo-danh-muc.png', fullPage: true });
   await A.click('#trMode [data-m=tong]');
 
-  console.log('G4. Sổ ghi + Thống kê: chọn khoảng thời gian (thêm vào, xem theo tháng vẫn giữ)');
+  console.log('G4. Xem lại lịch sử cũ: chọn nhanh tháng + lọc theo khoảng thời gian (xem theo tháng giữ nguyên)');
   // Chi trong sổ: tháng này 777k (6 khoản), tháng 9 năm nay: Ăn uống "Cơm trưa" 40k (17/09)
-  await A.showFor('#list');
-  await waitText(A, '#hSum', /Toàn bộ lịch sử · 7 khoản/, 15000).catch(() => {});
+  await A.showFor('#list'); await A.waitForTimeout(800);
+  ok((await text(A, '#hSum')).includes('6 khoản') && !(await text(A, '#list')).includes('40.000') && (await A.inputValue('#hRng select')) === 'month',
+    'Sổ ghi mặc định vẫn xem theo tháng ở thanh trên (như cũ): ' + await text(A, '#hSum'));
+  await A.click('#mLbl');
+  ok(await A.isVisible('#mPick') && await A.locator('#mpGrid [data-mm]').count() === 12, 'chạm vào "T../...." → bảng chọn nhanh 12 tháng, đổi năm bằng ‹ ›');
+  await A.click('#mpGrid [data-mm="9"]');
+  await waitText(A, '#mLbl', /^T9\//, 10000).catch(() => {});
+  await waitText(A, '#list', /40\.000/, 15000).catch(() => {});
+  ok((await text(A, '#mLbl')).startsWith('T9/') && (await text(A, '#list')).includes('40.000') && await A.isHidden('#mPick'), 'chọn T9 → nhảy thẳng tới tháng 9, thấy khoản cũ 40.000 (không phải bấm lùi từng tháng)');
+  await A.click('#mLbl'); await A.click('#mpNow');
+  await waitText(A, '#mLbl', new RegExp('^T' + (new Date().getMonth() + 1) + '/'), 10000).catch(() => {});
+  ok((await text(A, '#mLbl')).startsWith('T' + (new Date().getMonth() + 1) + '/'), '"Về tháng này" → quay lại tháng hiện tại');
+  await A.selectOption('#hRng select', 'all');
+  await waitText(A, '#hSum', /Toàn bộ lịch sử · 7 khoản/, 15000).catch(() => {}); await A.waitForTimeout(800);
   ok((await text(A, '#hSum')).includes('Toàn bộ lịch sử · 7 khoản') && (await text(A, '#hSum')).includes('chi 817.000') && (await text(A, '#list')).includes('40.000'),
-    'Sổ ghi mặc định hiện TOÀN BỘ lịch sử (cả khoản tháng 9): ' + await text(A, '#hSum'));
-  await A.selectOption('#hRng select', 'month');
-  ok((await text(A, '#hSum')).includes('6 khoản') && !(await text(A, '#list')).includes('40.000'), 'chọn "Tháng đang xem" → chỉ khoản của tháng ở thanh trên (như trước)');
+    'chọn "Toàn bộ lịch sử" → hiện cả khoản tháng 9: ' + await text(A, '#hSum'));
   await A.selectOption('#hRng select', 'custom');
   await A.fill('#hRng [data-r=from]', '2026-09-01'); await A.fill('#hRng [data-r=to]', '2026-09-30');
-  await waitText(A, '#hSum', /01\/09\/2026 – 30\/09\/2026 · 1 khoản/, 15000).catch(() => {});
+  await waitText(A, '#hSum', /01\/09\/2026 – 30\/09\/2026 · 1 khoản/, 15000).catch(() => {}); await A.waitForTimeout(800);
   ok((await text(A, '#hSum')).includes('01/09/2026 – 30/09/2026 · 1 khoản') && (await text(A, '#list')).includes('40.000'), 'tự chọn từ ngày–đến ngày (01/09–30/09) → đúng 1 khoản trong khoảng: ' + await text(A, '#hSum'));
-  const old = A.locator('#list .tx', { hasText: '40.000' });
-  await old.scrollIntoViewIfNeeded(); const ob = await old.boundingBox();
+  const old = () => A.locator('#list .tx', { hasText: '40.000' });
+  await old().scrollIntoViewIfNeeded(); await A.waitForTimeout(300); const ob = await old().boundingBox();
   await A.mouse.move(ob.x + 40, ob.y + ob.height / 2); await A.mouse.down(); await A.waitForTimeout(1600); await A.mouse.up();
-  await old.locator('[data-edit]').click();
+  await old().locator('[data-edit]').click();
   ok((await A.inputValue('#date')) === '2026-09-17' && (await A.locator('#save').textContent()) === 'Cập nhật', 'khoản cũ (17/09) vẫn sửa được: ấn giữ → cây bút → mở đúng khoản');
   await A.fill('#amt', '45000'); await A.click('#save');
   await A.showFor('#list');
   await waitText(A, '#list', /45\.000/, 15000).catch(() => {});
   ok((await text(A, '#list')).includes('45.000') && !(await text(A, '#list')).includes('40.000'), 'sửa khoản tháng 9 thành 45.000 → danh sách trong khoảng cập nhật ngay');
-  await A.selectOption('#hRng select', 'all');
+  await A.selectOption('#hRng select', 'month'); await A.waitForTimeout(500);
   await A.showFor('#byCat');
   ok((await text(A, '#kSum1')).includes('tổng chi 777.000'), 'Thống kê › Theo danh mục mặc định vẫn theo tháng đang xem: ' + await text(A, '#kSum1'));
   await A.selectOption('#kRng1 select', 'all');

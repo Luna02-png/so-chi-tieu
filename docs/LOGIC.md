@@ -22,7 +22,7 @@
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (106), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (109), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -67,13 +67,14 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - Bỏ ô "Lọc nhóm" cũ (thay bằng "Theo danh mục").
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 - **Chọn khoảng thời gian (thêm từ 2.9.3, giao diện tự cập nhật)** — phần xem theo tháng ở thanh trên (‹ T12/2026 ›, trang Ghi chép, ngân sách, `watchMonth`) giữ nguyên:
-  - **Sổ ghi** có ô **Khoảng thời gian**: *Toàn bộ lịch sử* (mặc định) · *Tháng đang xem (T../....)* (= tháng ở thanh trên, như trước) · *Hôm nay* · *Tuần này* (thứ 2→CN) · *Năm nay* · *Tự chọn từ ngày… đến ngày…* (2 ô ngày; chọn 1 ngày thì để 2 ô bằng nhau). Dòng tóm tắt: khoảng · số khoản · thu · chi (theo cả bộ lọc người/loại/tìm). Ngày khác năm nay ghi kèm năm (VD "T4, 17/9/2025"). Nhiều khoản → hiện 300 khoản, nút **"Xem thêm (còn N khoản)"**. Khoản cũ vẫn ấn giữ → cây bút để sửa / thùng rác để xoá; sửa xong danh sách tự cập nhật.
+  - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm, nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
+  - **Sổ ghi** có ô **Khoảng thời gian**: *Tháng đang xem (T../....)* (**mặc định**, = tháng ở thanh trên, như trước) · *Toàn bộ lịch sử* · *Hôm nay* · *Tuần này* (thứ 2→CN) · *Năm nay* · *Tự chọn từ ngày… đến ngày…* (2 ô ngày; chọn 1 ngày thì để 2 ô bằng nhau). Dòng tóm tắt: khoảng · số khoản · thu · chi (theo cả bộ lọc người/loại/tìm). Ngày khác năm nay ghi kèm năm (VD "T4, 17/9/2025"). Nhiều khoản → hiện 300 khoản, nút **"Xem thêm (còn N khoản)"**. Khoản cũ vẫn ấn giữ → cây bút để sửa / thùng rác để xoá; sửa xong danh sách tự cập nhật.
   - **Thống kê › Theo danh mục và Theo người** dùng chung 1 ô Khoảng thời gian (mặc định *Tháng đang xem* = như trước); khoảng khác thì cộng mọi khoản chi trong khoảng, **ngân sách (còn/vượt) chỉ hiện khi xem theo tháng**. Xu hướng giữ nguyên (Ngày/Tuần/Tháng/Quý/Năm).
-  - Dữ liệu: khoảng khác "Tháng đang xem" → `DB.watchRange(sổ, từ, đến)` (rỗng = toàn bộ sổ) theo dõi trực tiếp, chỉ bật khi đang chọn khoảng đó, đổi sổ thì tắt; nhớ lựa chọn trên máy (`rg_h`, `rg_k`, ngày tự chọn `rgf_*`/`rgt_*`). Lưu ý gói miễn phí Firebase: mỗi lần mở app với "Toàn bộ lịch sử" đọc 1 lần toàn bộ khoản của sổ (50.000 lượt đọc/ngày miễn phí — đủ cho gia đình vài năm; nếu sổ rất lớn thì đổi mặc định sang tháng).
+  - Dữ liệu: khoảng khác "Tháng đang xem" → `DB.watchRange(sổ, từ, đến)` (rỗng = toàn bộ sổ) theo dõi trực tiếp, chỉ bật khi đang chọn khoảng đó, đổi sổ thì tắt; nhớ lựa chọn trên máy (`rg_h`, `rg_k`, ngày tự chọn `rgf_*`/`rgt_*`). Mặc định xem theo tháng nên không tốn thêm lượt đọc; chọn "Toàn bộ lịch sử" thì đọc 1 lần toàn bộ khoản của sổ (gói miễn phí 50.000 lượt đọc/ngày).
 
 ## 5b. Giao diện chia trang (từ 2.6)
 - Thanh công cụ lớn cố định trên cùng (dưới thanh tên sổ/tháng): **Ghi chép · Sổ ghi · Thống kê · Cài đặt**; mỗi mục là một trang (`data-pg`), không còn cuộn dài.
-  - Ghi chép = ô nhập + "Còn lại tháng này". Sổ ghi = danh sách khoản theo khoảng thời gian đã chọn (mặc định toàn bộ lịch sử) (ấn giữ 1,2 giây vào khoản → hiện cây bút (sửa → tự về trang Ghi chép) và thùng rác (xoá)).
+  - Ghi chép = ô nhập + "Còn lại tháng này". Sổ ghi = danh sách khoản theo khoảng thời gian đã chọn (mặc định tháng đang xem) (ấn giữ 1,2 giây vào khoản → hiện cây bút (sửa → tự về trang Ghi chép) và thùng rác (xoá)).
   - **Thống kê** có nhánh con: Xu hướng (Ngày (30 ngày) · Tuần · Tháng · Quý · Năm) · Theo danh mục · Theo người. **Cài đặt** có nhánh con: Ghi nhanh · Sổ đang dùng · Các sổ · Google Sheet & Excel (gồm mục Nâng cao) · Tài khoản. Bấm tiêu đề nhánh → chỉ hiện nhánh đó (`data-sub`).
   - Nhớ trang/nhánh đang xem (localStorage `nav`). Nút tên sổ ở đầu → Cài đặt › Các sổ. Mở sổ / tham gia sổ xong → về Ghi chép. `window.showFor(sel)` mở đúng trang chứa một phần tử (test dùng để bấm như người dùng).
   - Biểu đồ xu hướng vẽ lại khi mở nhánh Xu hướng (lúc ẩn không đo được kích thước).
@@ -145,7 +146,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
-- **2.9.3** (05/12/2026): Sổ ghi và Thống kê (Theo danh mục, Theo người) có ô chọn khoảng thời gian (toàn bộ lịch sử, tháng đang xem, hôm nay, tuần này, năm nay, tự chọn từ ngày–đến ngày), sửa được khoản cũ; Tiết kiệm luôn màu xanh lá (chấm, biểu đồ, số tiền trong lịch sử); lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
+- **2.9.3** (05/12/2026): chạm "T12/2026" để chọn nhanh tháng/năm; Sổ ghi và Thống kê (Theo danh mục, Theo người) có ô chọn khoảng thời gian (tháng đang xem — mặc định, toàn bộ lịch sử, hôm nay, tuần này, năm nay, tự chọn từ ngày–đến ngày), sửa được khoản cũ; Tiết kiệm luôn màu xanh lá (chấm, biểu đồ, số tiền trong lịch sử); lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
 - **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
 - **2.9.1** (04/12/2026): chạm vào thông báo trên bảng khoá → mở khoá xong mở luôn app của thông báo (sửa lỗi Android 14+ chặn mở); test máy ảo chuyển sang Android 14, thêm bài chạm thông báo mở đúng app.
 - **2.9.0** (04/12/2026): chọn "Khác" (trong app và bảng khoá) là hiện ô gõ danh mục mới (VD: Tiết kiệm), tự thêm vào sổ; Thống kê › Xu hướng thêm "Theo nhóm" (cột chồng theo danh mục của nhóm chi/thu, bảng chi tiết từng kỳ) và "Theo danh mục" (đường của 1 danh mục); màu danh mục mới (8 màu cố định); bảng khoá: vuốt lên trên vùng thông báo cũng mở ô mật khẩu.

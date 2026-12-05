@@ -19,6 +19,14 @@ h2{font-size:20px;line-height:1.2;margin:0 0 12px;font-weight:600}
 .strip h1{font-size:18px;margin:0;font-weight:700;flex:1}
 .ib{background:none;border:0;color:#fff;font-size:22px;min-width:44px;height:44px;border-radius:10px}
 .mon{font-weight:600;font-size:15px;min-width:96px;text-align:center}
+.mpb{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:flex;align-items:flex-start;justify-content:center;padding-top:70px}
+.mpb[hidden]{display:none!important}
+.mp{background:var(--card);color:var(--ink);border-radius:16px;padding:12px;width:min(340px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.mph{display:flex;align-items:center;justify-content:space-between}.mph b{font-size:18px}.mph .ib{color:var(--ink)}
+.mpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.mpg button{min-height:48px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;font:600 15px Roboto,sans-serif}
+.mpg button[aria-pressed=true]{background:var(--cobi);border-color:var(--cobi);color:var(--on)}
+.mpg button.now{border-color:var(--cobi)}
 .band{padding:16px 14px}
 .panel{background:var(--zone);border-radius:14px;padding:16px}
 .amt{width:100%;font:700 40px/1.1 Roboto,sans-serif;border:0;border-bottom:2px solid var(--line);background:none;color:var(--ink);padding:4px 0;outline:none;border-radius:0}
@@ -142,10 +150,15 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 
 <!-- ===== App ===== -->
 <div id="app" hidden>
+<div class="mpb" id="mPick" hidden><div class="mp" role="dialog" aria-label="Chọn tháng">
+  <div class="mph"><button class="ib" id="mpPrev" type="button" aria-label="Năm trước">‹</button><b id="mpYear"></b><button class="ib" id="mpNext" type="button" aria-label="Năm sau">›</button></div>
+  <div class="mpg" id="mpGrid"></div>
+  <div class="actions"><button class="btn ghost" id="mpNow" type="button">Về tháng này</button><button class="btn ghost" id="mpClose" type="button">Đóng</button></div>
+</div></div>
 <div class="top">
 <header class="strip">
   <button class="bookbtn" id="bookBtn" type="button" aria-label="Đổi sổ"><span id="bookName">Sổ chi tiêu</span> ▾</button>
-  <button class="ib" id="mPrev" aria-label="Tháng trước">‹</button><span class="mon" id="mLbl"></span><button class="ib" id="mNext" aria-label="Tháng sau">›</button>
+  <button class="ib" id="mPrev" aria-label="Tháng trước">‹</button><button class="ib mon" id="mLbl" type="button" aria-label="Chọn nhanh tháng"></button><button class="ib" id="mNext" aria-label="Tháng sau">›</button>
   <button class="ib" id="reload" aria-label="Tải lại">⟳</button>
 </header>
 <nav class="nav" id="nav" aria-label="Các trang"></nav>
@@ -315,11 +328,11 @@ let CFG=getCfg();
 const S={type:'chi',cat:'',month:today().slice(0,7),rows:[],members:[],budgets:{},editId:null,armed:null};
 /* ===== Khoảng thời gian cho Sổ ghi (H) và Thống kê › Theo danh mục / Theo người (K) — thêm vào, phần xem theo tháng giữ nguyên =====
    "Tháng đang xem" = đúng tháng ở thanh trên (dùng dữ liệu tháng sẵn có); khoảng khác → theo dõi riêng các khoản trong khoảng đó. */
-const RANGES=[['all','Toàn bộ lịch sử'],['month','Tháng đang xem'],['today','Hôm nay'],['week','Tuần này'],['year','Năm nay'],['custom','Tự chọn từ ngày… đến ngày…']];
+const RANGES=[['month','Tháng đang xem'],['all','Toàn bộ lịch sử'],['today','Hôm nay'],['week','Tuần này'],['year','Năm nay'],['custom','Tự chọn từ ngày… đến ngày…']];
 const ymdL=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const viD=x=>{const [y,m,d]=String(x).split('-');return d+'/'+m+'/'+y};
 function mkRange(key,def){const m=ls.get('rg_'+key,def);return {key,mode:RANGES.some(r=>r[0]===m)?m:def,from:ls.get('rgf_'+key,today()),to:ls.get('rgt_'+key,today()),rows:[],spec:'',unsub:null,ready:false,limit:300,html:''}}
-const H=mkRange('h','all'),K=mkRange('k','month');
+const H=mkRange('h','month'),K=mkRange('k','month');
 function rangeOf(R){const t=today();
   if(R.mode==='month')return 'month';if(R.mode==='all')return null;
   if(R.mode==='today')return {from:t,to:t};
@@ -661,7 +674,17 @@ $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._w
 ['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',()=>{H.limit=300;drawList()}));
 bindRange($('hRng'),H,()=>{H.limit=300;drawList()});bindRange($('kRng1'),K,drawStats);bindRange($('kRng2'),K,drawStats);
 function shiftMonth(k){const [y,m]=S.month.split('-').map(Number),d=new Date(y,m-1+k,1);S.month=d.getFullYear()+'-'+pad(d.getMonth()+1);load()}
-$('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);$('reload').onclick=()=>load();
+$('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);
+/* Chọn nhanh tháng: chạm vào "T12/2026" → bảng 12 tháng, ‹ › đổi năm (không phải bấm lùi từng tháng) */
+let mpY=0;
+function drawMP(){const [y,m]=S.month.split('-').map(Number),t=today();$('mpYear').textContent='Năm '+mpY;
+  $('mpGrid').innerHTML=Array.from({length:12},(_,i)=>`<button type="button" data-mm="${i+1}" class="${mpY+'-'+pad(i+1)===t.slice(0,7)?'now':''}" aria-pressed="${mpY===y&&i+1===m}">T${i+1}</button>`).join('')}
+const pickMonth=mo=>{$('mPick').hidden=true;if(mo&&mo!==S.month){S.month=mo;load()}};
+$('mLbl').onclick=()=>{mpY=+S.month.slice(0,4);drawMP();$('mPick').hidden=false};
+$('mpPrev').onclick=()=>{mpY--;drawMP()};$('mpNext').onclick=()=>{mpY++;drawMP()};
+$('mpGrid').onclick=e=>{const b=e.target.closest('[data-mm]');if(b)pickMonth(mpY+'-'+pad(+b.dataset.mm))};
+$('mpNow').onclick=()=>pickMonth(today().slice(0,7));$('mpClose').onclick=()=>pickMonth('');
+$('mPick').onclick=e=>{if(e.target===$('mPick'))pickMonth('')};$('reload').onclick=()=>load();
 
 /* ===== Cài đặt ===== */
 const splitList=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
