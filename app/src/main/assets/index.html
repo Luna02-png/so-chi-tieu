@@ -656,7 +656,7 @@ $('lkOn').onchange=()=>{let st=null;try{st=JSON.parse(A.setLock($('lkOn').checke
   drawLock();if($('lkOn').checked&&st&&!st.overlay){toast('Cho phép "Hiển thị trên ứng dụng khác" rồi quay lại app');try{A.openPerm('overlay')}catch(e){}}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(drawLock,400)});
 $('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Thông báo "Sổ chi tiêu · Chạm để ghi nhanh" luôn được ghim.':'Đã tắt thông báo ghi nhanh')};
-['p0a','p1a','bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
+['bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
 $('saveSet').onclick=async()=>{
   const budgets={};document.querySelectorAll('[data-b]').forEach(i=>{const n=digits(i.value);if(n)budgets[i.dataset.b]=n});
   const patch={name:$('bkName').value.trim()||BOOK.name,extraPeople:splitList($('bkExtra').value).slice(0,12),budgets,
