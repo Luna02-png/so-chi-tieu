@@ -487,7 +487,7 @@ try {
   await waitText(A, '#trSum', /01\/09\/2026 – 30\/09\/2026 \(30 ngày\).*tổng chi 45\.000/, 15000).catch(() => {});
   ok(/01\/09\/2026 – 30\/09\/2026 \(30 ngày\).*tổng chi 45\.000/.test(await text(A, '#trSum')), 'Xu hướng tự chọn 01/09–30/09 theo ngày → 30 ngày, chỉ cộng khoản trong khoảng (45.000): ' + (await text(A, '#trSum')).slice(0, 90));
   await A.click('#trUnit [data-u=month]');
-  await A.fill('#trTo', new Date().toISOString().slice(0, 10));
+  await A.fill('#trTo', await A.evaluate(() => today()));
   await waitText(A, '#trSum', /tổng chi 822\.000/, 15000).catch(() => {});
   ok(/^01\/09\/2026 – .*\(\d+ tháng\).*tổng chi 822\.000/.test(await text(A, '#trSum')), 'Xu hướng tự chọn từ 01/09 tới hôm nay theo tháng → tổng chi 822.000: ' + (await text(A, '#trSum')).slice(0, 90));
   await A.screenshot({ path: SHOTS + '/10-xu-huong-tu-chon.png', fullPage: true });
