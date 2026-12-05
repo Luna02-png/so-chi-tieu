@@ -282,6 +282,27 @@ export function bucketize(rows, unit, n, end, cat) {
   }
   return bs;
 }
+/** Xu hướng trong khoảng tự chọn [from, to]: các kỳ phủ khoảng đó (tối đa 120 kỳ — quá thì lấy 120 kỳ gần `to` nhất),
+ *  kỳ đầu/cuối cắt theo đúng từ ngày/đến ngày, chỉ cộng khoản có ngày nằm trong khoảng. */
+export function rangeBuckets(rows, unit, from, to) {
+  if (from > to) [from, to] = [to, from];
+  const bs = buckets(unit, 120, to).filter(b => b.to >= from);
+  for (const b of bs) { if (b.from < from) b.from = from; if (b.to > to) b.to = to; }
+  for (const r of rows || []) {
+    if (!(r.date >= from && r.date <= to)) continue;
+    const ty = r.type === 'thu' ? 'thu' : 'chi', v = Number(r.amount) || 0, c = String(r.cat || 'Khác');
+    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[ty] += v; b.count++; b.byCat[ty][c] = (b.byCat[ty][c] || 0) + v; break; }
+  }
+  return bs;
+}
+export async function seriesRange(bookId, unit, from, to) {
+  if (!['day', 'week', 'month', 'quarter', 'year'].includes(unit)) unit = 'month';
+  if (from > to) [from, to] = [to, from];
+  const all = buckets(unit, 120, to).filter(b => b.to >= from);
+  const truncated = all.length > 0 && all[0].from > from;
+  const rows = await rangeTx(bookId, truncated ? all[0].from : from, to);
+  return { series: rangeBuckets(rows, unit, truncated ? all[0].from : from, to), truncated };
+}
 export async function series(bookId, unit, n, end, cat) {
   if (!['day', 'week', 'month', 'quarter', 'year'].includes(unit)) unit = 'month';
   n = Math.max(2, Math.min(n || ({ day: 30, week: 12, month: 12, quarter: 8, year: 5 })[unit], 60));

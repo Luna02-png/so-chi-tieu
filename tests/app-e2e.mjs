@@ -478,6 +478,20 @@ try {
   ok((await text(A, '#kSum2')).includes('822.000'), 'Theo người dùng chung khoảng thời gian với Theo danh mục');
   await A.screenshot({ path: SHOTS + '/09-thong-ke-khoang-thoi-gian.png', fullPage: true });
   await A.selectOption('#kRng2 select', 'month');
+  // Xu hướng: tự chọn từ ngày… đến ngày… (mặc định vẫn "Gần nhất")
+  await A.showFor('#trend');
+  ok((await A.inputValue('#trRg')) === 'recent' && (await text(A, '#trRg option')).startsWith('Gần nhất'), 'Xu hướng mặc định vẫn là "Gần nhất" (như cũ)');
+  await A.selectOption('#trRg', 'custom');
+  await A.click('#trUnit [data-u=day]');
+  await A.fill('#trFrom', '2026-09-01'); await A.fill('#trTo', '2026-09-30');
+  await waitText(A, '#trSum', /01\/09\/2026 – 30\/09\/2026 \(30 ngày\).*tổng chi 45\.000/, 15000).catch(() => {});
+  ok(/01\/09\/2026 – 30\/09\/2026 \(30 ngày\).*tổng chi 45\.000/.test(await text(A, '#trSum')), 'Xu hướng tự chọn 01/09–30/09 theo ngày → 30 ngày, chỉ cộng khoản trong khoảng (45.000): ' + (await text(A, '#trSum')).slice(0, 90));
+  await A.click('#trUnit [data-u=month]');
+  await A.fill('#trTo', new Date().toISOString().slice(0, 10));
+  await waitText(A, '#trSum', /tổng chi 822\.000/, 15000).catch(() => {});
+  ok(/^01\/09\/2026 – .*\(\d+ tháng\).*tổng chi 822\.000/.test(await text(A, '#trSum')), 'Xu hướng tự chọn từ 01/09 tới hôm nay theo tháng → tổng chi 822.000: ' + (await text(A, '#trSum')).slice(0, 90));
+  await A.screenshot({ path: SHOTS + '/10-xu-huong-tu-chon.png', fullPage: true });
+  await A.selectOption('#trRg', 'recent');
 
   console.log('H. Mời ra, đăng xuất');
   await A.showFor('#bkMembers');

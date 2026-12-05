@@ -22,7 +22,7 @@
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (110), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (113), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -65,6 +65,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - **Theo nhóm**: chọn **Nhóm chi** hoặc **Nhóm thu** → biểu đồ **cột chồng**, mỗi kỳ 1 cột chia theo danh mục: 6 danh mục nhiều tiền nhất trong khoảng đang xem có màu riêng, phần còn lại (kể cả "Khác") gộp màu xám "Còn lại"; giữa các phần cách 2px, đầu cột bo tròn. Chú thích màu ở trên. Chạm 1 cột → bảng chi tiết kỳ đó: từng danh mục (số tiền, % trong nhóm, tăng/giảm so với kỳ trước hoặc "mới") + tổng nhóm. Chạm tên danh mục (ở chú thích hoặc bảng chi tiết) → chuyển sang "Theo danh mục" của danh mục đó.
   - **Theo danh mục**: chọn 1 danh mục (ô chọn chia Nhóm chi / Nhóm thu, có cả danh mục cũ còn trong dữ liệu) → đường xu hướng màu của danh mục; chạm kỳ → số tiền, phần trong nhóm (%), so với kỳ trước; tóm tắt tổng, trung bình, kỳ nhiều nhất.
   - Bỏ ô "Lọc nhóm" cũ (thay bằng "Theo danh mục").
+  - **Khoảng thời gian của Xu hướng** (thêm sau 2.9.3, giao diện tự cập nhật): ô chọn dưới hàng Ngày/Tuần/Tháng/Quý/Năm — *Gần nhất (12 tháng / 30 ngày…)* (**mặc định**, như trước) hoặc *Tự chọn từ ngày… đến ngày…* (2 ô ngày). Tự chọn → `DB.seriesRange(sổ, kỳ, từ, đến)`: các kỳ phủ khoảng đó, kỳ đầu/cuối cắt đúng theo từ ngày/đến ngày (`rangeBuckets`), chỉ cộng khoản có ngày trong khoảng; tối đa 120 kỳ (quá thì hiện 120 kỳ cuối và ghi rõ, nên chọn kỳ lớn hơn). Cả 3 kiểu xem (Tổng, Theo nhóm, Theo danh mục) dùng khoảng này; câu tóm tắt ghi "01/09/2026 – 05/12/2026 (4 tháng): …". Nhớ lựa chọn (`trRg`, `trRf`, `trRt`).
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 - **Chọn khoảng thời gian (thêm từ 2.9.3, giao diện tự cập nhật)** — phần xem theo tháng ở thanh trên (‹ T12/2026 ›, trang Ghi chép, ngân sách, `watchMonth`) giữ nguyên:
   - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm; **chạm "Năm 2026 ▾" → bảng 12 năm** (‹ › lùi/tới 12 năm, năm hiện tại viền xanh) để chọn nhanh năm rồi quay về bảng tháng của năm đó; nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
@@ -146,6 +147,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **Sau 2.9.3** (05/12/2026, tự cập nhật giao diện): Xu hướng thêm khoảng "Tự chọn từ ngày… đến ngày…".
 - **2.9.3** (05/12/2026): chạm "T12/2026" để chọn nhanh tháng/năm; Sổ ghi và Thống kê (Theo danh mục, Theo người) có ô chọn khoảng thời gian (tháng đang xem — mặc định, toàn bộ lịch sử, hôm nay, tuần này, năm nay, tự chọn từ ngày–đến ngày), sửa được khoản cũ; Tiết kiệm luôn màu xanh lá (chấm, biểu đồ, số tiền trong lịch sử); lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
 - **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
 - **2.9.1** (04/12/2026): chạm vào thông báo trên bảng khoá → mở khoá xong mở luôn app của thông báo (sửa lỗi Android 14+ chặn mở); test máy ảo chuyển sang Android 14, thêm bài chạm thông báo mở đúng app.

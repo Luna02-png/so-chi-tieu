@@ -200,6 +200,8 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 <section class="band" id="trend" data-pg="tk" data-sub="xu">
   <h2>Xu hướng thu chi</h2>
   <div class="seg2" id="trUnit" role="group" aria-label="Xem theo"><button data-u="day">Ngày</button><button data-u="week">Tuần</button><button data-u="month" aria-pressed="true">Tháng</button><button data-u="quarter">Quý</button><button data-u="year">Năm</button></div>
+  <div class="rng" id="trRng" style="margin-top:8px"><select id="trRg" aria-label="Khoảng thời gian của xu hướng"><option value="recent">Gần nhất</option><option value="custom">Tự chọn từ ngày… đến ngày…</option></select>
+    <div class="two" id="trCus" hidden><label>Từ ngày<input type="date" id="trFrom"></label><label>Đến ngày<input type="date" id="trTo"></label></div></div>
   <div class="seg2 mode" id="trMode" role="group" aria-label="Kiểu xem"><button data-m="tong" aria-pressed="true">Tổng thu chi</button><button data-m="nhom">Theo nhóm</button><button data-m="dm">Theo danh mục</button></div>
   <div class="trf" id="trfTong"><span class="cap">Chạm vào biểu đồ để xem từng kỳ</span><button class="lg" id="lgThu" aria-pressed="true"><i style="background:var(--grn)"></i>Thu</button><button class="lg" id="lgChi" aria-pressed="true"><i style="background:var(--red)"></i>Chi</button></div>
   <div class="trf" id="trfNhom" hidden><div class="seg2" id="trGrp" role="group" aria-label="Nhóm" style="grid-column:1/-1"><button data-g="chi" aria-pressed="true">Nhóm chi</button><button data-g="thu">Nhóm thu</button></div></div>
@@ -923,7 +925,7 @@ $('shPushAll').onclick=async()=>{if(!sheetOn()){toast('Bật đồng bộ Google
 /* ===== Xu hướng: Tổng thu chi (2 đường) · Theo nhóm (cột chồng theo danh mục của nhóm chi hoặc nhóm thu) · Theo danh mục (đường của 1 danh mục) =====
    Dữ liệu tải 1 lần cho mỗi kiểu kỳ (ngày/tuần/tháng/quý/năm), mỗi kỳ có sẵn số tiền từng danh mục (byCat) → đổi kiểu xem không phải tải lại. */
 const UN={day:['ngày',30],week:['tuần',12],month:['tháng',12],quarter:['quý',8],year:['năm',5]};
-const T={unit:ls.get('trUnit','month'),mode:ls.get('trMode','tong'),grp:ls.get('trGrp','chi'),dm:ls.get('trDm',''),data:[],sel:-1,thu:true,chi:true,req:0,geo:null,G:null};
+const T={rg:ls.get('trRg','recent')==='custom'?'custom':'recent',rf:ls.get('trRf',today().slice(0,4)+'-01-01'),rt:ls.get('trRt',today()),trunc:false,unit:ls.get('trUnit','month'),mode:ls.get('trMode','tong'),grp:ls.get('trGrp','chi'),dm:ls.get('trDm',''),data:[],sel:-1,thu:true,chi:true,req:0,geo:null,G:null};
 if(!['tong','nhom','dm'].includes(T.mode))T.mode='tong';
 if(T.grp!=='thu')T.grp='chi';
 const REST='Còn lại';
@@ -955,6 +957,8 @@ function grpSeries(){
   return {ser,tot};
 }
 function modeUi(){
+  $('trRg').options[0].textContent='Gần nhất ('+UN[T.unit][1]+' '+UN[T.unit][0]+')';$('trRg').value=T.rg;$('trCus').hidden=T.rg!=='custom';
+  if($('trFrom').value!==T.rf)$('trFrom').value=T.rf;if($('trTo').value!==T.rt)$('trTo').value=T.rt;
   $('trUnit').querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===T.unit));
   $('trMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===T.mode));
   $('trGrp').querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===T.grp));
@@ -963,10 +967,12 @@ function modeUi(){
 }
 async function loadTrend(){
   modeUi();
-  if(!BOOK||!BOOK.id)return;const ck='tr2_'+BOOK.id+'_'+T.unit;T.data=ls.get(ck,[]);T.sel=T.data.length-1;drawTrend();
-  const id=++T.req;let r;try{r={ok:true,series:await DB.series(BOOK.id,T.unit,UN[T.unit][1],today())}}catch(e){r={ok:false,error:e.code||e.message}}
+  if(!BOOK||!BOOK.id)return;const cus=T.rg==='custom',[rf,rt]=T.rf<=T.rt?[T.rf,T.rt]:[T.rt,T.rf];
+  const ck='tr2_'+BOOK.id+'_'+T.unit+(cus?'_'+rf+'_'+rt:'');T.data=ls.get(ck,[]);T.sel=T.data.length-1;drawTrend();
+  const id=++T.req;let r;try{if(cus){const x=await DB.seriesRange(BOOK.id,T.unit,rf,rt);r={ok:true,series:x.series,trunc:x.truncated}}
+    else r={ok:true,series:await DB.series(BOOK.id,T.unit,UN[T.unit][1],today())}}catch(e){r={ok:false,error:e.code||e.message}}
   if(id!==T.req)return;
-  if(r.ok&&Array.isArray(r.series)){T.data=r.series;ls.set(ck,T.data);T.sel=T.data.length-1;trDmOpts();drawTrend()}
+  if(r.ok&&Array.isArray(r.series)){T.data=r.series;T.trunc=!!r.trunc;if(!cus)ls.set(ck,T.data);T.sel=T.data.length-1;trDmOpts();drawTrend()}
   else if(!T.data.length)$('trSum').textContent='Chưa tải được dữ liệu xu hướng: '+(r.error||'mất mạng');
 }
 function drawTrend(){
@@ -1006,6 +1012,9 @@ function drawTrend(){
   }
   sv.innerHTML=o;showTip();
 }
+/** Đầu câu tóm tắt xu hướng: "12 tháng gần nhất" hoặc khoảng tự chọn "01/09/2026 – 05/12/2026 (4 tháng)". */
+const trPre=(D,nm)=>{if(T.rg!=='custom')return D.length+' '+nm+' gần nhất';const [f,t]=T.rf<=T.rt?[T.rf,T.rt]:[T.rt,T.rf];
+  return (T.trunc?D[0].from.split('-').reverse().join('/'):f.split('-').reverse().join('/'))+' – '+t.split('-').reverse().join('/')+' ('+D.length+' '+nm+(T.trunc?', chỉ hiện 120 '+nm+' cuối — chọn kỳ lớn hơn để xem cả khoảng':'')+')'};
 function perLbl(b){return T.unit==='day'?'Ngày '+vi(b.from):T.unit==='year'?'Năm '+b.label:T.unit==='quarter'?'Quý '+b.label.slice(1).replace('/','/20'):T.unit==='month'?'Tháng '+b.label.slice(1).replace('/','/20'):'Tuần '+vi(b.from)+' – '+vi(b.to)}
 function tile(i,cap,val,col){$('tc'+i).textContent=cap;const e=$(['','tipThu','tipChi','tipBal'][i]);e.textContent=val;e.style.color=col||''}
 function showTip(){
@@ -1017,13 +1026,13 @@ function showTip(){
     tile(1,'Thu',vnd(b.thu),'var(--grn)');tile(2,'Chi',vnd(b.chi),'var(--red)');tile(3,'Chênh lệch',(bal<0?'−':'')+vnd(Math.abs(bal)),bal<0?'var(--red)':'');
     $('tipCmp').textContent=pv&&pv.chi?('Chi '+(b.chi>=pv.chi?'tăng ':'giảm ')+Math.abs(Math.round((b.chi-pv.chi)/pv.chi*100))+'% so với '+nm+' trước'):'';
     const tc=D.reduce((a,x)=>a+x.chi,0),tt=D.reduce((a,x)=>a+x.thu,0),mxb=D.reduce((a,x)=>x.chi>a.chi?x:a,D[0]);
-    $('trSum').textContent=`${D.length} ${nm} gần nhất: tổng thu ${vnd(tt)}, tổng chi ${vnd(tc)}, chi trung bình ${vnd(tc/D.length)}/${nm}`+(mxb.chi?`, chi nhiều nhất ${mxb.label} (${vnd(mxb.chi)}).`:'.');
+    $('trSum').textContent=`${trPre(D,nm)}: tổng thu ${vnd(tt)}, tổng chi ${vnd(tc)}, chi trung bình ${vnd(tc/D.length)}/${nm}`+(mxb.chi?`, chi nhiều nhất ${mxb.label} (${vnd(mxb.chi)}).`:'.');
   }else if(T.mode==='dm'){
     const d=dmParse(),v=x=>bc(x,d.g)[d.c]||0,val=v(b),tot=b[d.g];
     tile(1,d.c,vnd(val));tile(2,'Phần trong '+gName(d.g),tot?pct(val,tot)+'%':'–');tile(3,'So với '+nm+' trước',pv&&v(pv)?chg(val,v(pv)):'–');
     $('tipCmp').textContent=(d.g==='thu'?'Tổng thu ':'Tổng chi ')+vnd(tot);
     const tv=D.reduce((a,x)=>a+v(x),0),mxb=D.reduce((a,x)=>v(x)>v(a)?x:a,D[0]);
-    $('trSum').textContent=`${D.length} ${nm} gần nhất · ${d.c} (${gName(d.g)}): `+(tv?`tổng ${vnd(tv)}, trung bình ${vnd(tv/D.length)}/${nm}, nhiều nhất ${mxb.label} (${vnd(v(mxb))}).`:'chưa có khoản nào.');
+    $('trSum').textContent=`${trPre(D,nm)} · ${d.c} (${gName(d.g)}): `+(tv?`tổng ${vnd(tv)}, trung bình ${vnd(tv/D.length)}/${nm}, nhiều nhất ${mxb.label} (${vnd(v(mxb))}).`:'chưa có khoản nào.');
   }else{
     const G=T.G||grpSeries(),g=T.grp,cur=bc(b,g),prev=pv?bc(pv,g):{},tot=b[g];
     const colOf=c=>{const s=G.ser.find(x=>x.c===c);return s?s.col:'var(--s0)'};
@@ -1033,7 +1042,7 @@ function showTip(){
       return `<div class="bar" role="button" tabindex="0" data-dmc="${esc(g+'|'+c)}"><span><i style="background:${colOf(c)}"></i>${esc(c)}</span><div class="meter m"><span style="width:${v/mxr*100}%;background:${colOf(c)}"></span></div><span class="v">${vnd(v)}<small>${pct(v,tot)}%${dl?' · '+dl:''}</small></span></div>`}).join('')
       :`<div class="empty">${esc(perLbl(b))} chưa có khoản ${g==='thu'?'thu':'chi'} nào.</div>`;
     const all=Object.values(G.tot).reduce((a,x)=>a+x,0),top=Object.entries(G.tot).sort((a,c)=>c[1]-a[1])[0];
-    $('trSum').textContent=`${D.length} ${nm} gần nhất · ${gName(g)}: `+(all?`tổng ${vnd(all)}, trung bình ${vnd(all/D.length)}/${nm}; nhiều nhất là ${top[0]} (${vnd(top[1])}, ${pct(top[1],all)}%). Chạm vào tên danh mục để xem xu hướng riêng.`:'chưa có khoản nào.');
+    $('trSum').textContent=`${trPre(D,nm)} · ${gName(g)}: `+(all?`tổng ${vnd(all)}, trung bình ${vnd(all/D.length)}/${nm}; nhiều nhất là ${top[0]} (${vnd(top[1])}, ${pct(top[1],all)}%). Chạm vào tên danh mục để xem xu hướng riêng.`:'chưa có khoản nào.');
   }
 }
 const pick=e=>{const g=T.geo,r=$('trSvg').getBoundingClientRect();if(!g||!g.n)return;const x=e.clientX-r.left,iw=r.width-g.pl-g.pr;
@@ -1041,6 +1050,8 @@ const pick=e=>{const g=T.geo,r=$('trSvg').getBoundingClientRect();if(!g||!g.n)re
 $('chart').addEventListener('pointerdown',pick);$('chart').addEventListener('pointermove',e=>{if(e.buttons)pick(e)});
 function setMode(m){T.mode=m;ls.set('trMode',m);drawTrend()}
 const toDm=v=>{T.dm=v;ls.set('trDm',v);trDmOpts();setMode('dm')};
+$('trRg').onchange=()=>{T.rg=$('trRg').value;ls.set('trRg',T.rg);loadTrend()};
+['trFrom','trTo'].forEach(id=>$(id).addEventListener('change',()=>{const v=$(id).value;if(!v)return;if(id==='trFrom'){T.rf=v;ls.set('trRf',v)}else{T.rt=v;ls.set('trRt',v)}loadTrend()}));
 $('trUnit').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;T.unit=b.dataset.u;ls.set('trUnit',T.unit);loadTrend()};
 $('trMode').onclick=e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)};
 $('trGrp').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;T.grp=b.dataset.g;ls.set('trGrp',T.grp);drawTrend()};
