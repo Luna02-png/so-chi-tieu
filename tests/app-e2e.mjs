@@ -480,7 +480,7 @@ try {
   await A.selectOption('#kRng2 select', 'month');
   // Xu hướng: tự chọn từ ngày… đến ngày… (mặc định vẫn "Gần nhất")
   await A.showFor('#trend');
-  ok((await A.inputValue('#trRg')) === 'recent' && (await text(A, '#trRg option')).startsWith('Gần nhất'), 'Xu hướng mặc định vẫn là "Gần nhất" (như cũ)');
+  ok((await A.inputValue('#trRg')) === 'recent' && / qua$/.test(await text(A, '#trRg option')), 'Xu hướng mặc định vẫn là khoảng gần nhất (như cũ): ' + await text(A, '#trRg option'));
   await A.selectOption('#trRg', 'custom');
   await A.click('#trUnit [data-u=day]');
   await A.fill('#trFrom', '2026-09-01'); await A.fill('#trTo', '2026-09-30');
@@ -492,6 +492,16 @@ try {
   ok(/^01\/09\/2026 – .*\(\d+ tháng\).*tổng chi 822\.000/.test(await text(A, '#trSum')), 'Xu hướng tự chọn từ 01/09 tới hôm nay theo tháng → tổng chi 822.000: ' + (await text(A, '#trSum')).slice(0, 90));
   await A.screenshot({ path: SHOTS + '/10-xu-huong-tu-chon.png', fullPage: true });
   await A.selectOption('#trRg', 'recent');
+  // Xu hướng lọc theo người (Bố Tuấn ghi 200k Đi lại + 77k Mua sắm tháng này)
+  await A.waitForTimeout(800);
+  ok((await A.inputValue('#trWho')) === '' && await A.locator('#trWho option', { hasText: 'Bố Tuấn' }).count() === 1, 'Xu hướng có ô lọc theo người, mặc định "Mọi người"');
+  await A.selectOption('#trWho', 'Bố Tuấn');
+  ok(/gần nhất · Bố Tuấn: .*tổng chi 277\.000/.test(await text(A, '#trSum')), 'lọc "Bố Tuấn" → chỉ tính khoản của Bố (200.000 + 77.000): ' + (await text(A, '#trSum')).slice(0, 90));
+  await A.click('#trMode [data-m=nhom]');
+  ok((await text(A, '#trLeg')).includes('Đi lại') && !(await text(A, '#trLeg')).includes('Tiết kiệm'), 'Theo nhóm khi lọc Bố chỉ có danh mục của Bố (Đi lại, Mua sắm), không có Tiết kiệm của Mẹ');
+  await A.click('#trMode [data-m=tong]');
+  await A.selectOption('#trWho', '');
+  ok((await text(A, '#trSum')).includes('tổng chi 822.000') && !(await text(A, '#trSum')).includes('Bố Tuấn'), 'chọn lại "Mọi người" → như cũ');
 
   console.log('H. Mời ra, đăng xuất');
   await A.showFor('#bkMembers');

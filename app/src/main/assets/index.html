@@ -200,7 +200,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 <section class="band" id="trend" data-pg="tk" data-sub="xu">
   <h2>Xu hướng thu chi</h2>
   <div class="seg2" id="trUnit" role="group" aria-label="Xem theo"><button data-u="day">Ngày</button><button data-u="week">Tuần</button><button data-u="month" aria-pressed="true">Tháng</button><button data-u="quarter">Quý</button><button data-u="year">Năm</button></div>
-  <div class="rng" id="trRng" style="margin-top:8px"><select id="trRg" aria-label="Khoảng thời gian của xu hướng"><option value="recent">Gần nhất</option><option value="custom">Tự chọn từ ngày… đến ngày…</option></select>
+  <div class="rng" id="trRng" style="margin-top:8px"><div class="two"><select id="trWho" aria-label="Lọc theo người"><option value="">Mọi người</option></select><select id="trRg" aria-label="Khoảng thời gian của xu hướng"><option value="recent">Gần nhất</option><option value="custom">Tự chọn từ ngày… đến ngày…</option></select></div>
     <div class="two" id="trCus" hidden><label>Từ ngày<input type="date" id="trFrom"></label><label>Đến ngày<input type="date" id="trTo"></label></div></div>
   <div class="seg2 mode" id="trMode" role="group" aria-label="Kiểu xem"><button data-m="tong" aria-pressed="true">Tổng thu chi</button><button data-m="nhom">Theo nhóm</button><button data-m="dm">Theo danh mục</button></div>
   <div class="trf" id="trfTong"><span class="cap">Chạm vào biểu đồ để xem từng kỳ</span><button class="lg" id="lgThu" aria-pressed="true"><i style="background:var(--grn)"></i>Thu</button><button class="lg" id="lgChi" aria-pressed="true"><i style="background:var(--red)"></i>Chi</button></div>
@@ -447,7 +447,7 @@ function onBookChange(){
   CFG.name=myName();
   setCfg({bookId:BOOK.id,bookName:BOOK.name,name:myName(),url:sheetOn()?BOOK.sheet.url:'',key:sheetOn()?BOOK.sheet.key:''});
   $('bookName').textContent=BOOK.name;
-  render();drawSettings();trDmOpts();drawGs();if(gsMine()){startGsWatch();gsMaybeResync()}else stopGsWatch();
+  render();drawSettings();trWhoOpts();trDmOpts();drawGs();if(gsMine()){startGsWatch();gsMaybeResync()}else stopGsWatch();
   if(!T.loaded){T.loaded=true;loadTrend()}
   syncMembersToSheet();
 }
@@ -925,7 +925,7 @@ $('shPushAll').onclick=async()=>{if(!sheetOn()){toast('Bật đồng bộ Google
 /* ===== Xu hướng: Tổng thu chi (2 đường) · Theo nhóm (cột chồng theo danh mục của nhóm chi hoặc nhóm thu) · Theo danh mục (đường của 1 danh mục) =====
    Dữ liệu tải 1 lần cho mỗi kiểu kỳ (ngày/tuần/tháng/quý/năm), mỗi kỳ có sẵn số tiền từng danh mục (byCat) → đổi kiểu xem không phải tải lại. */
 const UN={day:['ngày',30],week:['tuần',12],month:['tháng',12],quarter:['quý',8],year:['năm',5]};
-const T={rg:ls.get('trRg','recent')==='custom'?'custom':'recent',rf:ls.get('trRf',today().slice(0,4)+'-01-01'),rt:ls.get('trRt',today()),trunc:false,unit:ls.get('trUnit','month'),mode:ls.get('trMode','tong'),grp:ls.get('trGrp','chi'),dm:ls.get('trDm',''),data:[],sel:-1,thu:true,chi:true,req:0,geo:null,G:null};
+const T={who:ls.get('trWho',''),rg:ls.get('trRg','recent')==='custom'?'custom':'recent',rf:ls.get('trRf',today().slice(0,4)+'-01-01'),rt:ls.get('trRt',today()),trunc:false,unit:ls.get('trUnit','month'),mode:ls.get('trMode','tong'),grp:ls.get('trGrp','chi'),dm:ls.get('trDm',''),data:[],sel:-1,thu:true,chi:true,req:0,geo:null,G:null};
 if(!['tong','nhom','dm'].includes(T.mode))T.mode='tong';
 if(T.grp!=='thu')T.grp='chi';
 const REST='Còn lại';
@@ -939,7 +939,19 @@ const chg=(v,p)=>p?((v>=p?'+':'−')+Math.abs(Math.round((v-p)/p*100))+'%'):'';
 const cssv=(n,d)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||d;
 function dmParse(){const i=T.dm.indexOf('|');return i>0?{g:T.dm.slice(0,i)==='thu'?'thu':'chi',c:T.dm.slice(i+1)}:{g:'chi',c:S.catsOut[0]}}
 /** Danh mục chọn được: danh sách của sổ + danh mục cũ vẫn còn trong dữ liệu (đặt trước "Khác"). */
-function dmCats(g){const l=listOf(g).slice();for(const b of T.data)for(const c of Object.keys(bc(b,g)))if(!l.includes(c))l.splice(Math.max(0,l.length-1),0,c);return l}
+/* Lọc xu hướng theo người: mỗi kỳ có sẵn số của từng người (b.who) → đổi người không phải tải lại; "Mọi người" = như cũ. */
+const NOWHO='__none__';
+const whoKey=()=>T.who===NOWHO?'':T.who;
+function TV(){if(!T.who)return T.data;const k=whoKey(),z={thu:0,chi:0,count:0,byCat:{chi:{},thu:{}}};
+  return T.data.map(b=>{const p=(b.who||{})[k]||z;return {...b,thu:p.thu,chi:p.chi,count:p.count,byCat:p.byCat}})}
+function trWhoOpts(){
+  const names=BOOK&&BOOK.id?memberNames().slice():[];let none=false;
+  for(const b of T.data)for(const w of Object.keys(b.who||{})){if(!w)none=true;else if(!names.includes(w))names.push(w)}
+  const opts=[['','Mọi người'],...names.map(n=>[n,n]),...(none?[[NOWHO,'Chưa ghi tên']]:[])];
+  if(T.who&&!opts.some(o=>o[0]===T.who))opts.push([T.who,T.who===NOWHO?'Chưa ghi tên':T.who]);
+  $('trWho').innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');$('trWho').value=T.who;
+}
+function dmCats(g){const l=listOf(g).slice();for(const b of TV())for(const c of Object.keys(bc(b,g)))if(!l.includes(c))l.splice(Math.max(0,l.length-1),0,c);return l}
 function trDmOpts(){
   const d=dmParse();if(!T.dm||!dmCats(d.g).includes(d.c))T.dm='chi|'+S.catsOut[0];
   $('trDm').innerHTML=['chi','thu'].map(g=>`<optgroup label="${g==='thu'?'Nhóm thu':'Nhóm chi'}">`+dmCats(g).map(c=>`<option value="${esc(g+'|'+c)}">${esc(c)}</option>`).join('')+'</optgroup>').join('');
@@ -948,7 +960,7 @@ function trDmOpts(){
 /** Theo nhóm: 6 danh mục nhiều tiền nhất trong khoảng đang xem thành 6 phần màu, phần còn lại (kể cả "Khác") gộp màu xám. */
 function grpSeries(){
   const g=T.grp,tot={};
-  for(const b of T.data)for(const [c,v] of Object.entries(bc(b,g)))tot[c]=(tot[c]||0)+v;
+  for(const b of TV())for(const [c,v] of Object.entries(bc(b,g)))tot[c]=(tot[c]||0)+v;
   const top=Object.keys(tot).filter(c=>c!==OTHER&&tot[c]>0).sort((a,b)=>tot[b]-tot[a]).slice(0,6);
   const used=new Set(),list=listOf(g);
   // Tiết kiệm luôn xanh lá (--s6); danh mục khác trùng màu thì lấy màu kế tiếp trong 7 màu còn lại
@@ -957,7 +969,7 @@ function grpSeries(){
   return {ser,tot};
 }
 function modeUi(){
-  $('trRg').options[0].textContent='Gần nhất ('+UN[T.unit][1]+' '+UN[T.unit][0]+')';$('trRg').value=T.rg;$('trCus').hidden=T.rg!=='custom';
+  $('trRg').options[0].textContent=UN[T.unit][1]+' '+UN[T.unit][0]+' qua';$('trRg').value=T.rg;$('trCus').hidden=T.rg!=='custom';
   if($('trFrom').value!==T.rf)$('trFrom').value=T.rf;if($('trTo').value!==T.rt)$('trTo').value=T.rt;
   $('trUnit').querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===T.unit));
   $('trMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===T.mode));
@@ -972,12 +984,12 @@ async function loadTrend(){
   const id=++T.req;let r;try{if(cus){const x=await DB.seriesRange(BOOK.id,T.unit,rf,rt);r={ok:true,series:x.series,trunc:x.truncated}}
     else r={ok:true,series:await DB.series(BOOK.id,T.unit,UN[T.unit][1],today())}}catch(e){r={ok:false,error:e.code||e.message}}
   if(id!==T.req)return;
-  if(r.ok&&Array.isArray(r.series)){T.data=r.series;T.trunc=!!r.trunc;if(!cus)ls.set(ck,T.data);T.sel=T.data.length-1;trDmOpts();drawTrend()}
+  if(r.ok&&Array.isArray(r.series)){T.data=r.series;T.trunc=!!r.trunc;if(!cus)ls.set(ck,T.data);T.sel=T.data.length-1;trWhoOpts();trDmOpts();drawTrend()}
   else if(!T.data.length)$('trSum').textContent='Chưa tải được dữ liệu xu hướng: '+(r.error||'mất mạng');
 }
 function drawTrend(){
   modeUi();
-  const sv=$('trSvg'),W=sv.clientWidth,H=sv.clientHeight,D=T.data;
+  const sv=$('trSvg'),W=sv.clientWidth,H=sv.clientHeight,D=TV();
   if(!W||!D.length){sv.innerHTML='';T.geo=null;showTip();return}
   const pl=46,pr=12,pt=12,pb=26,n=D.length,iw=W-pl-pr,ih=H-pt-pb,bars=T.mode==='nhom';
   const lines=[];let G=null;
@@ -1013,12 +1025,13 @@ function drawTrend(){
   sv.innerHTML=o;showTip();
 }
 /** Đầu câu tóm tắt xu hướng: "12 tháng gần nhất" hoặc khoảng tự chọn "01/09/2026 – 05/12/2026 (4 tháng)". */
-const trPre=(D,nm)=>{if(T.rg!=='custom')return D.length+' '+nm+' gần nhất';const [f,t]=T.rf<=T.rt?[T.rf,T.rt]:[T.rt,T.rf];
+const trPre=(D,nm)=>trPre0(D,nm)+(T.who?' · '+(T.who===NOWHO?'chưa ghi tên':T.who):'');
+const trPre0=(D,nm)=>{if(T.rg!=='custom')return D.length+' '+nm+' gần nhất';const [f,t]=T.rf<=T.rt?[T.rf,T.rt]:[T.rt,T.rf];
   return (T.trunc?D[0].from.split('-').reverse().join('/'):f.split('-').reverse().join('/'))+' – '+t.split('-').reverse().join('/')+' ('+D.length+' '+nm+(T.trunc?', chỉ hiện 120 '+nm+' cuối — chọn kỳ lớn hơn để xem cả khoảng':'')+')'};
 function perLbl(b){return T.unit==='day'?'Ngày '+vi(b.from):T.unit==='year'?'Năm '+b.label:T.unit==='quarter'?'Quý '+b.label.slice(1).replace('/','/20'):T.unit==='month'?'Tháng '+b.label.slice(1).replace('/','/20'):'Tuần '+vi(b.from)+' – '+vi(b.to)}
 function tile(i,cap,val,col){$('tc'+i).textContent=cap;const e=$(['','tipThu','tipChi','tipBal'][i]);e.textContent=val;e.style.color=col||''}
 function showTip(){
-  const D=T.data,b=D[T.sel],pv=D[T.sel-1],nm=UN[T.unit][0];
+  const D=TV(),b=D[T.sel],pv=D[T.sel-1],nm=UN[T.unit][0];
   if(!b){$('tipLbl').textContent='Chưa có dữ liệu';$('tipCmp').textContent='';['tipThu','tipChi','tipBal'].forEach(i=>$(i).textContent='–');$('trBreak').innerHTML='';$('trSum').textContent='';return}
   $('tipLbl').textContent=perLbl(b);
   if(T.mode==='tong'){
@@ -1050,6 +1063,7 @@ const pick=e=>{const g=T.geo,r=$('trSvg').getBoundingClientRect();if(!g||!g.n)re
 $('chart').addEventListener('pointerdown',pick);$('chart').addEventListener('pointermove',e=>{if(e.buttons)pick(e)});
 function setMode(m){T.mode=m;ls.set('trMode',m);drawTrend()}
 const toDm=v=>{T.dm=v;ls.set('trDm',v);trDmOpts();setMode('dm')};
+$('trWho').onchange=()=>{T.who=$('trWho').value;ls.set('trWho',T.who);trDmOpts();drawTrend()};
 $('trRg').onchange=()=>{T.rg=$('trRg').value;ls.set('trRg',T.rg);loadTrend()};
 ['trFrom','trTo'].forEach(id=>$(id).addEventListener('change',()=>{const v=$(id).value;if(!v)return;if(id==='trFrom'){T.rf=v;ls.set('trRf',v)}else{T.rt=v;ls.set('trRt',v)}loadTrend()}));
 $('trUnit').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;T.unit=b.dataset.u;ls.set('trUnit',T.unit);loadTrend()};

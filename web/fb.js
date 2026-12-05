@@ -269,16 +269,21 @@ export function buckets(unit, n, end) {
       const da = new Date(a); label = 'T' + (da.getUTCMonth() + 1) + '/' + String(da.getUTCFullYear()).slice(2);
     }
     // byCat: số tiền từng danh mục trong kỳ, tách theo chi/thu (dùng cho xu hướng theo nhóm và theo danh mục)
-    out.push({ label, from: ymd(a), to: ymd(b), thu: 0, chi: 0, count: 0, byCat: { chi: {}, thu: {} } });
+    // who: cùng các số đó tách theo người ghi (lọc xu hướng theo người không phải tải lại)
+    out.push({ label, from: ymd(a), to: ymd(b), thu: 0, chi: 0, count: 0, byCat: { chi: {}, thu: {} }, who: {} });
   }
   return out;
+}
+function addWho(b, r, ty, c, v) {
+  const w = String(r.who || ''), p = b.who[w] || (b.who[w] = { thu: 0, chi: 0, count: 0, byCat: { chi: {}, thu: {} } });
+  p[ty] += v; p.count++; p.byCat[ty][c] = (p.byCat[ty][c] || 0) + v;
 }
 export function bucketize(rows, unit, n, end, cat) {
   const bs = buckets(unit, n, end);
   for (const r of rows) {
     if (cat && r.cat !== cat) continue;
     const ty = r.type === 'thu' ? 'thu' : 'chi', v = Number(r.amount) || 0, c = String(r.cat || 'Khác');
-    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[ty] += v; b.count++; b.byCat[ty][c] = (b.byCat[ty][c] || 0) + v; break; }
+    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[ty] += v; b.count++; b.byCat[ty][c] = (b.byCat[ty][c] || 0) + v; addWho(b, r, ty, c, v); break; }
   }
   return bs;
 }
@@ -291,7 +296,7 @@ export function rangeBuckets(rows, unit, from, to) {
   for (const r of rows || []) {
     if (!(r.date >= from && r.date <= to)) continue;
     const ty = r.type === 'thu' ? 'thu' : 'chi', v = Number(r.amount) || 0, c = String(r.cat || 'Khác');
-    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[ty] += v; b.count++; b.byCat[ty][c] = (b.byCat[ty][c] || 0) + v; break; }
+    for (const b of bs) if (r.date >= b.from && r.date <= b.to) { b[ty] += v; b.count++; b.byCat[ty][c] = (b.byCat[ty][c] || 0) + v; addWho(b, r, ty, c, v); break; }
   }
   return bs;
 }
