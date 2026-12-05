@@ -55,14 +55,15 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .dl{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:4px}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.tools input{grid-column:1/-1}
 .day{margin-top:14px}.day h3{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 2px;display:flex;justify-content:space-between}
-.tx{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+.tx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
 .tx i{width:10px;height:10px;border-radius:50%}.tx .t small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .a{font-weight:700;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.tx .a.in{color:var(--grn)}
 .tx.wait{opacity:.6}
 .tx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .15s}
 .tx.hold{background:#eef2ff}
-.tx.armed{background:#fdecea}
-.del{display:flex;align-items:center;gap:6px;border:0;color:#fff;background:var(--red);min-height:44px;padding:0 14px;border-radius:10px;font:600 15px Roboto,sans-serif}
+.tx.armed{background:#fdecea;grid-template-columns:auto minmax(0,1fr) auto auto}
+.del{display:flex;align-items:center;justify-content:center;border:0;color:#fff;background:var(--red);width:44px;height:44px;padding:0;border-radius:12px}
+.acts{display:flex;gap:6px}
 .del svg{width:20px;height:20px}
 .pen{display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);background:var(--card);color:var(--cobi);width:44px;height:44px;border-radius:12px;padding:0}
 .pen svg{width:20px;height:20px}
@@ -511,8 +512,8 @@ function drawList(){
   const days={};rows.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   $('list').innerHTML=Object.entries(days).map(([d,rs])=>{const sum=rs.reduce((a,r)=>a+(r.type==='chi'?-1:1)*(+r.amount||0),0);const dt=new Date(d+'T00:00');
     return `<div class="day"><h3><span>${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]||''}, ${dt.getDate()}/${dt.getMonth()+1}</span><span>${sum<0?'−':'+'}${vnd(Math.abs(sum))}</span></h3>`+rs.map(r=>
-      `<div class="tx ${r._wait?'wait':''} ${S.armed===r.id?'armed':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div>${S.armed===r.id?`<button class="del" data-del="${esc(r.id)}" aria-label="Xoá khoản này">${TRASH}Xoá</button>`:`<button class="pen" data-edit="${esc(r.id)}" aria-label="Sửa khoản này">${PEN}</button>`}</div>`).join('')+'</div>'}).join('')
-    +'<p class="lphint">Bấm cây bút (hoặc chạm vào khoản) để sửa · Ấn giữ 1 giây để hiện nút xoá</p>';
+      `<div class="tx ${r._wait?'wait':''} ${S.armed===r.id?'armed':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div>${S.armed===r.id?`<div class="acts"><button class="pen" data-edit="${esc(r.id)}" aria-label="Sửa khoản này">${PEN}</button><button class="del" data-del="${esc(r.id)}" aria-label="Xoá khoản này">${TRASH}</button></div>`:''}</div>`).join('')+'</div>'}).join('')
+    +'<p class="lphint">Ấn giữ vào khoản khoảng 1 giây để hiện cây bút (sửa) và thùng rác (xoá)</p>';
 }
 /* ===== Trang: thanh công cụ lớn ở trên, mỗi mục một trang; Thống kê và Cài đặt có nhánh con ===== */
 const IC={ghi:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',so:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
@@ -591,7 +592,10 @@ $('list').onclick=async e=>{
     DB.delTx(BOOK.id,id).catch(e=>toast('Chưa xoá được: '+(e.code||e.message)));sheetDel(id);
     toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true);
     return}
-  const t=e.target.closest('.tx');if(!t)return;if(S.armed){disarm();return}const r=S.rows.find(x=>x.id===t.dataset.id);if(!r)return;
+  // chạm thường vào khoản không làm gì (tránh lỡ tay); chỉ sửa bằng cây bút hiện ra sau khi ấn giữ
+  const ed=e.target.closest('[data-edit]');
+  if(!ed){if(S.armed)disarm();return}
+  const r=S.rows.find(x=>x.id===ed.dataset.edit);S.armed=null;clearTimeout(S.at);if(!r)return;
   // khoản có danh mục đã bị xoá khỏi danh sách → chọn "Khác" và điền sẵn tên cũ
   const inList=(r.type==='thu'?S.catsIn:S.catsOut).includes(r.cat);
   S.editId=r.id;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;

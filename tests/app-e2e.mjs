@@ -288,20 +288,23 @@ try {
   ok(mine, 'khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet');
   await A.showFor('#list');
   const tra = () => A.locator('#list .tx', { hasText: 'trà đá' });
-  ok(await A.locator('#list .del').count() === 0, 'danh sách không còn nút X (tránh lỡ tay xoá)');
-  ok(await tra().locator('[data-edit]').count() === 1, 'mỗi khoản trong lịch sử có biểu tượng cây bút để sửa');
+  ok(await A.locator('#list .del').count() === 0 && await A.locator('#list [data-edit]').count() === 0, 'lịch sử ghi nhận: cây bút và thùng rác ẩn, không hiện sẵn');
+  await tra().click();
+  ok(await A.locator('#list [data-edit], #list [data-del]').count() === 0 && (await A.locator('#save').textContent()) !== 'Cập nhật', 'chạm nhanh vào khoản không làm gì (không mở sửa, không hiện nút)');
+  const hold = async () => {
+    await A.showFor('#list'); await A.waitForTimeout(900); await tra().scrollIntoViewIfNeeded(); await A.waitForTimeout(300);
+    const bx = await tra().boundingBox();
+    await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(600);
+    const early = await tra().locator('[data-del], [data-edit]').count(); await A.waitForTimeout(1000); await A.mouse.up(); return early;
+  };
+  const early = await hold();
+  ok(early === 0, 'giữ chưa tới 1,2 giây thì chưa hiện nút nào');
+  ok(await tra().locator('[data-edit]').count() === 1 && await tra().locator('[data-del]').count() === 1, 'ấn giữ vào khoản → hiện cây bút và thùng rác cạnh nhau ngay trên khoản đó');
+  ok((await A.locator('#save').textContent()) !== 'Cập nhật', 'nhả tay sau khi ấn giữ không mở chế độ sửa');
   await tra().locator('[data-edit]').click();
   ok(await A.isVisible('#f') && (await A.locator('#save').textContent()) === 'Cập nhật' && (await A.inputValue('#note')) === 'trà đá', 'bấm cây bút → mở trang Ghi chép với đúng khoản đó để sửa');
-  await A.click('#cancel'); await A.showFor('#list');
-  await tra().click();
-  ok(await A.locator('#list .del').count() === 0 && (await A.locator('#save').textContent()) === 'Cập nhật', 'chạm nhanh vào khoản cũng mở để sửa, không hiện nút xoá');
-  await A.click('#cancel'); await A.showFor('#list');
-  await A.waitForTimeout(900); await tra().scrollIntoViewIfNeeded(); await A.waitForTimeout(300);
-  const bx = await tra().boundingBox();
-  await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(600); const early = await tra().locator('[data-del]').count(); await A.waitForTimeout(1000); await A.mouse.up();
-  ok(early === 0, 'giữ chưa tới 1,2 giây thì chưa hiện nút xoá');
-  ok(await tra().locator('[data-del]').count() === 1, 'ấn giữ vào khoản → hiện nút thùng rác "Xoá" ngay trên khoản đó');
-  ok((await A.locator('#save').textContent()) !== 'Cập nhật', 'nhả tay sau khi ấn giữ không mở chế độ sửa');
+  await A.click('#cancel');
+  await hold();
   await tra().locator('[data-del]').click();
   let gone = false; for (let i = 0; i < 30 && !gone; i++) { await A.waitForTimeout(500); gone = !CT().some(r => r[4] === 15000); }
   ok(gone, 'xoá khoản trong app → Google Sheet cũng bỏ khoản đó');

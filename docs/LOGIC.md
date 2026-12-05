@@ -53,7 +53,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - **Đăng nhập**: Android Credential Manager (`GetSignInWithGoogleOption`, Web client ID `358561627164-6g07…`) → idToken → phần giao diện đăng nhập Firebase JS **trước** → xong mới đăng nhập Firebase phía Android (`nativeSignIn`) cho nút ghi nhanh. Chạy song song sẽ lỗi `auth/duplicate-raw-id` ở lần đầu (đã sửa ở 2.0.1); nếu vẫn gặp thì tự thử lại sau 1,5 giây.
 - **Lần đầu**: tạo `users/{uid}` + sổ cá nhân "Sổ của <tên>".
 - **Mở sổ**: theo dõi realtime sổ, thành viên, khoản trong tháng đang xem. Bị mời ra (không còn trong danh sách thành viên / bị chặn quyền) → báo, bỏ sổ khỏi danh sách, về sổ khác.
-- **Ghi khoản**: ghi ngay vào máy (Firestore offline) → tự gửi lên. **Chạm** vào khoản trong danh sách = sửa (ghi đè cùng id). **Ấn giữ ~1,2 giây** = hiện nút thùng rác "Xoá" ngay trên khoản đó (rung nhẹ, tự ẩn sau 6 giây hoặc khi chạm chỗ khác); bấm thùng rác mới xoá, có "Hoàn tác". Không còn nút X để tránh lỡ tay.
+- **Ghi khoản**: ghi ngay vào máy (Firestore offline) → tự gửi lên. **Lịch sử ghi nhận (từ 2.9.3)**: mỗi khoản chỉ hiện chấm màu, danh mục, người · ghi chú · phương thức và số tiền — **cây bút và thùng rác ẩn**. **Ấn giữ ~1,2 giây** vào khoản → khoản tô đỏ nhạt, hiện **cây bút + thùng rác cạnh nhau** (rung nhẹ, tự ẩn sau 6 giây hoặc khi chạm chỗ khác). Cây bút = sửa (mở trang Ghi chép với khoản đó, ghi đè cùng id; dùng cho sửa nhỏ). Thùng rác = xoá ngay khoản đó, có "Hoàn tác". **Chạm nhanh vào khoản không làm gì** (trước 2.9.3 chạm = mở sửa và cây bút hiện sẵn). Không có nút X để tránh lỡ tay.
 - **Danh mục "Khác" = thêm danh mục mới (từ 2.9)**: "Khác" luôn có và luôn ở cuối danh sách (chi và thu). Chọn chip **Khác** → hiện ô **"Gõ danh mục cụ thể, VD: Tiết kiệm"** (con trỏ nhảy vào ô). **Từ 2.9.2 bắt buộc gõ** ("Khác là khác gì"): để trống mà bấm Lưu → không lưu, báo "Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu." và đưa con trỏ vào ô; riêng khi **sửa** một khoản cũ vốn ở "Khác" thì để trống vẫn giữ "Khác".
   - gõ tên mới → chuẩn hoá (bỏ khoảng trắng thừa, tối đa 40 ký tự, viết hoa chữ đầu: "tiết  kiệm" → "Tiết kiệm") → khoản ghi vào danh mục đó, danh mục được thêm vào sổ bằng `DB.addCategory` (`arrayUnion` vào `catsOut`/`catsIn`, nên 2 người cùng thêm không mất của nhau) → mọi máy trong sổ tự có chip mới; lần sau chip mới được chọn sẵn; báo "Đã lưu … · thêm danh mục "Tiết kiệm"".
   - gõ trùng tên danh mục có sẵn (không phân biệt hoa thường) → dùng luôn danh mục có sẵn, không tạo trùng.
@@ -69,7 +69,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 
 ## 5b. Giao diện chia trang (từ 2.6)
 - Thanh công cụ lớn cố định trên cùng (dưới thanh tên sổ/tháng): **Ghi chép · Sổ ghi · Thống kê · Cài đặt**; mỗi mục là một trang (`data-pg`), không còn cuộn dài.
-  - Ghi chép = ô nhập + "Còn lại tháng này". Sổ ghi = danh sách khoản (mỗi khoản có **cây bút** để sửa; chạm vào khoản cũng sửa → tự về trang Ghi chép; ấn giữ 1,2 giây để hiện nút xoá).
+  - Ghi chép = ô nhập + "Còn lại tháng này". Sổ ghi = danh sách khoản (ấn giữ 1,2 giây vào khoản → hiện cây bút (sửa → tự về trang Ghi chép) và thùng rác (xoá)).
   - **Thống kê** có nhánh con: Xu hướng (Ngày (30 ngày) · Tuần · Tháng · Quý · Năm) · Theo danh mục · Theo người. **Cài đặt** có nhánh con: Ghi nhanh · Sổ đang dùng · Các sổ · Google Sheet & Excel (gồm mục Nâng cao) · Tài khoản. Bấm tiêu đề nhánh → chỉ hiện nhánh đó (`data-sub`).
   - Nhớ trang/nhánh đang xem (localStorage `nav`). Nút tên sổ ở đầu → Cài đặt › Các sổ. Mở sổ / tham gia sổ xong → về Ghi chép. `window.showFor(sel)` mở đúng trang chứa một phần tử (test dùng để bấm như người dùng).
   - Biểu đồ xu hướng vẽ lại khi mở nhánh Xu hướng (lúc ẩn không đo được kích thước).
@@ -141,7 +141,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
-- **2.9.3** (05/12/2026): thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
+- **2.9.3** (05/12/2026): lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
 - **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
 - **2.9.1** (04/12/2026): chạm vào thông báo trên bảng khoá → mở khoá xong mở luôn app của thông báo (sửa lỗi Android 14+ chặn mở); test máy ảo chuyển sang Android 14, thêm bài chạm thông báo mở đúng app.
 - **2.9.0** (04/12/2026): chọn "Khác" (trong app và bảng khoá) là hiện ô gõ danh mục mới (VD: Tiết kiệm), tự thêm vào sổ; Thống kê › Xu hướng thêm "Theo nhóm" (cột chồng theo danh mục của nhóm chi/thu, bảng chi tiết từng kỳ) và "Theo danh mục" (đường của 1 danh mục); màu danh mục mới (8 màu cố định); bảng khoá: vuốt lên trên vùng thông báo cũng mở ô mật khẩu.
