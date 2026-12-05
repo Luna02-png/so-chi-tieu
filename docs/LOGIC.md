@@ -22,7 +22,7 @@
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (96), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (97), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -59,7 +59,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - gõ trùng tên danh mục có sẵn (không phân biệt hoa thường) → dùng luôn danh mục có sẵn, không tạo trùng.
   - (2.9.0–2.9.1: để trống → ghi vào "Khác"; bỏ từ 2.9.2.)
   - Sửa một khoản có danh mục đã bị xoá khỏi danh sách → tự chọn "Khác" và điền sẵn tên cũ (giữ nguyên, không tự thêm lại vào danh sách).
-  - Màu chấm danh mục: 8 màu cố định theo vị trí trong danh sách (`--s1..--s8`, có bản cho nền tối, đã kiểm tra người mù màu phân biệt được), "Khác" màu xám `--s0`.
+  - Màu chấm danh mục: 8 màu cố định (`--s1..--s8`, có bản cho nền tối, đã kiểm tra người mù màu phân biệt được). "Khác" màu xám `--s0`. **Tiết kiệm luôn xanh lá `--s6`** (từ 2.9.3, mọi danh mục có chữ "tiết kiệm", không phân biệt dấu/hoa thường — `isSave`): chấm màu, phần trong biểu đồ, và **số tiền trong lịch sử cũng màu xanh lá**; các danh mục khác xoay vòng 7 màu còn lại theo vị trí (không dùng xanh lá).
 - **Xu hướng** (Thống kê › Xu hướng): kỳ Ngày (30) · Tuần (thứ 2→CN, 12) · Tháng (12) · Quý (8) · Năm (5); tính trong `fb.js` (`buckets`/`bucketize`) giống hệt Code.gs, **mỗi kỳ có thêm `byCat {chi:{danh mục: tiền}, thu:{…}}`** → tải 1 lần, đổi kiểu xem không tải lại (lưu máy `tr2_<sổ>_<kỳ>`). 3 kiểu xem (từ 2.9, nhớ lựa chọn):
   - **Tổng thu chi**: 2 đường Thu/Chi (bật/tắt từng đường), chạm biểu đồ xem Thu · Chi · Chênh lệch từng kỳ, % chi so với kỳ trước.
   - **Theo nhóm**: chọn **Nhóm chi** hoặc **Nhóm thu** → biểu đồ **cột chồng**, mỗi kỳ 1 cột chia theo danh mục: 6 danh mục nhiều tiền nhất trong khoảng đang xem có màu riêng, phần còn lại (kể cả "Khác") gộp màu xám "Còn lại"; giữa các phần cách 2px, đầu cột bo tròn. Chú thích màu ở trên. Chạm 1 cột → bảng chi tiết kỳ đó: từng danh mục (số tiền, % trong nhóm, tăng/giảm so với kỳ trước hoặc "mới") + tổng nhóm. Chạm tên danh mục (ở chú thích hoặc bảng chi tiết) → chuyển sang "Theo danh mục" của danh mục đó.
@@ -141,7 +141,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
-- **2.9.3** (05/12/2026): lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
+- **2.9.3** (05/12/2026): Tiết kiệm luôn màu xanh lá (chấm, biểu đồ, số tiền trong lịch sử); lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
 - **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
 - **2.9.1** (04/12/2026): chạm vào thông báo trên bảng khoá → mở khoá xong mở luôn app của thông báo (sửa lỗi Android 14+ chặn mở); test máy ảo chuyển sang Android 14, thêm bài chạm thông báo mở đúng app.
 - **2.9.0** (04/12/2026): chọn "Khác" (trong app và bảng khoá) là hiện ô gõ danh mục mới (VD: Tiết kiệm), tự thêm vào sổ; Thống kê › Xu hướng thêm "Theo nhóm" (cột chồng theo danh mục của nhóm chi/thu, bảng chi tiết từng kỳ) và "Theo danh mục" (đường của 1 danh mục); màu danh mục mới (8 màu cố định); bảng khoá: vuốt lên trên vùng thông báo cũng mở ô mật khẩu.

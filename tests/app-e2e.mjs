@@ -378,6 +378,9 @@ try {
   let ca = await chips(A);
   ok(ca.includes('Tiết kiệm') && ca[ca.length - 1] === 'Khác', 'gõ "tiết kiệm" → thêm danh mục "Tiết kiệm" vào sổ (viết hoa chữ đầu), "Khác" vẫn ở cuối: ' + ca.slice(-3).join(', '));
   ok((await text(A, '#list')).includes('Tiết kiệm'), 'khoản 300.000 được ghi vào danh mục "Tiết kiệm"');
+  const dotOf = c => A.evaluate(c => { const e = document.querySelector(`#cats [data-c="${c}"] i`); return e ? e.getAttribute('style') : ''; }, c);
+  ok((await dotOf('Tiết kiệm')).includes('--s6') && !(await dotOf('Giải trí')).includes('--s6') && await A.locator('#list .tx', { hasText: 'Tiết kiệm' }).locator('.a.sv').count() === 1,
+    'Tiết kiệm luôn màu xanh lá (chấm màu + số tiền trong lịch sử), danh mục khác không dùng trùng màu xanh lá');
   ok(await A.isHidden('#newCatBox') && (await A.inputValue('#newCat')) === '', 'lưu xong ô danh mục mới tự xoá, lần sau "Tiết kiệm" đã có sẵn để chọn');
   await B.waitForSelector('#cats [data-c="Tiết kiệm"]', { state: 'attached', timeout: 15000 }).catch(() => {});
   ok((await chips(B)).includes('Tiết kiệm'), 'máy Bố (cùng sổ) cũng tự có danh mục "Tiết kiệm"');
