@@ -20,6 +20,7 @@ import java.util.concurrent.TimeoutException;
 public class QuickReceiver extends BroadcastReceiver {
     static final String ACT_PRESET = "vn.sochitieu.PRESET";
     static final String ACT_REPLY = "vn.sochitieu.REPLY";
+    static final String ACT_REPOST = "vn.sochitieu.REPOST";   // thông báo ghim bị vuốt bỏ → ghim lại
     static final String KEY_TEXT = "txt";
 
     private static String trim(String s, int n) { return s == null ? "" : (s.length() > n ? s.substring(0, n) : s); }
@@ -28,6 +29,10 @@ public class QuickReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         final Context c = context.getApplicationContext();
         final String action = intent.getAction();
+        if (ACT_REPOST.equals(action)) {
+            if (LockService.running || Store.notifyOn(c)) QuickNotify.show(c, null);
+            return;
+        }
         final int idx = intent.getIntExtra("i", 0);
         CharSequence typed = null;
         if (ACT_REPLY.equals(action)) {

@@ -3,7 +3,7 @@
 > File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
 > (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
 > Mỗi lần sửa app: cập nhật file này **và** lưu tóm tắt logic vào bộ nhớ (memory) của Project.
-> Phiên bản hiện tại: **2.9.2** (versionCode 27) — cập nhật 05/12/2026.
+> Phiên bản hiện tại: **2.9.3** (versionCode 28) — cập nhật 05/12/2026.
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -22,7 +22,7 @@
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (95), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (97), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -84,8 +84,8 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - Mở khoá (vân tay/khuôn mặt/mã) → `USER_PRESENT` → bảng tự đóng. Bật màn hình mà máy không khoá → bảng tự đóng.
   - Test máy ảo: cấp quyền bằng `appops`, mở app với `--ez lockOn true`, kiểm tra dịch vụ chạy foreground → Home → tắt rồi bật màn hình → bảng hiện, `KeyguardShowing=true`; `wm dismiss-keyguard` → bảng ẩn.
 - **Thông báo ghim** kênh `quick_add_lock`, mức DEFAULT nhưng tắt âm thanh/rung/đèn, hiện công khai trên màn hình khoá. Kênh cũ `quick_add` (mức LOW) bị xoá khi chạy, vì Android 12+ ẩn thông báo "im lặng" trên màn hình khoá.
-  - Chạm vào thông báo hoặc nút **"Ghi khoản khác"** mở **bảng ghi nhanh** (`QuickAddActivity`).
-  - 2 nút ghi một chạm (mặc định "Ăn sáng 30k", "Đổ xăng 50k", mỗi máy tự sửa) ghi ngay qua `QuickReceiver`.
+  - **Từ 2.9.3 chỉ ghi "Sổ chi tiêu" · "Chạm để ghi nhanh"**: không hiện số tiền/khoản vừa ghi, không còn nút ghi một chạm có số tiền cố định ("Ăn sáng 30k"…) và nút "Ghi khoản khác"; mục sửa 2 nút đó trong Cài đặt › Ghi nhanh cũng bỏ. Chạm vào thông báo → **bảng ghi nhanh** (`QuickAddActivity`).
+  - **Luôn ghim**: `setOngoing` + là thông báo của dịch vụ `LockService`; Android 14+ vẫn cho vuốt bỏ → `deleteIntent` (`QuickReceiver.ACT_REPOST`) ghim lại ngay (khi bảng khoá đang bật hoặc công tắc "Thông báo ghi nhanh" bật).
 - **Bảng ghi nhanh `QuickAddActivity`**: `showWhenLocked` + `turnScreenOn`, hiện đè lên màn hình khoá, máy vẫn khoá. Task riêng (`taskAffinity vn.sochitieu.quickadd`), không hiện trong Gần đây.
   - Chọn **− Khoản chi / + Khoản thu** (bạn tự chọn). Danh sách danh mục đổi theo loại.
   - Ô **Danh mục**: danh mục của sổ đang dùng (`catsOut`/`catsIn` app lưu khi mở sổ; chưa có thì mặc định), **"Khác" luôn ở cuối**. Chọn **"Khác"** → **chính ô danh mục đổi thành ô gõ "Gõ danh mục mới"** (từ 2.9.2: không còn để chữ "Khác"; bàn phím tự bật; nút **▾** bên cạnh để quay lại danh sách và mở luôn danh sách chọn). Gõ tên mới → `QuickAdd.normCat` chuẩn hoá → khoản ghi vào danh mục đó, danh mục được thêm vào sổ (`arrayUnion` lên `books/{bookId}`) và vào máy, lưu xong ô danh mục trở lại danh sách và **chọn sẵn danh mục vừa gõ**; trùng tên có sẵn → dùng cái có sẵn; **để trống → không lưu**, báo "Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.".
@@ -94,7 +94,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - `QuickAdd.write` (dùng chung cho bảng và 2 nút): ghi `books/{bookId}/tx/{id}` gồm type, amount, cat, note, who, method, date, month, by, at, updatedAt. Chờ tối đa 6 giây; quá thì báo "Có mạng sẽ tự gửi lên" (Firestore tự gửi sau). Bật đồng bộ Apps Script thì gửi thêm dòng. Chưa đăng nhập/chưa mở sổ thì báo "Mở app và đăng nhập Google trước đã".
 - Cài đặt → Ghi nhanh: nút **"Thử bảng ghi nhanh"** và **"Cài đặt hiện trên màn hình khoá"** (mở cài đặt kênh thông báo; máy OPPO/Realme/Xiaomi có thể phải bật "Màn hình khoá" cho app).
 - `Parse.java` (hiểu `45k`, `1tr2`, `+15tr lương`…) vẫn giữ cho bộ test, nhưng thông báo không còn ô gõ chữ (RemoteInput), vì nhiều hãng bắt mở khoá khi gõ ở đó.
-- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, chọn "Khác" thì ô danh mục đổi thành ô gõ (danh sách ẩn, có nút ▾), bấm Lưu khi chưa gõ tên thì nhắc gõ và không lưu, gõ được tên, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash. Vuốt lên ngay trên dòng thông báo → mở khoá; 18 thông báo: kéo ngắn → danh sách cuộn, bảng vẫn còn; vuốt dài nhanh → mở khoá. Chạm thông báo có lệnh mở (app phụ `testnoti` chỉ dùng khi test, đăng thông báo "BamDeMoAppThu") → mở khoá rồi màn hình của app đó hiện lên. Máy ảo Android 14 từ 2.9.1.
+- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, chọn "Khác" thì ô danh mục đổi thành ô gõ (danh sách ẩn, có nút ▾), bấm Lưu khi chưa gõ tên thì nhắc gõ và không lưu, gõ được tên, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash. Thông báo ghim chỉ có "Sổ chi tiêu" + "Chạm để ghi nhanh" (không số tiền, không nút), có `deleteIntent`. Vuốt lên ngay trên dòng thông báo → mở khoá; 18 thông báo: kéo ngắn → danh sách cuộn, bảng vẫn còn; vuốt dài nhanh → mở khoá. Chạm thông báo có lệnh mở (app phụ `testnoti` chỉ dùng khi test, đăng thông báo "BamDeMoAppThu") → mở khoá rồi màn hình của app đó hiện lên. Máy ảo Android 14 từ 2.9.1.
 
 ## 7. Google Sheet & Excel (Cài đặt → "Google Sheet & Excel")
 ### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã) — giống mẫu QUAN_LY_CHI_TIEU (từ 2.4)
@@ -141,6 +141,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.9.3** (05/12/2026): thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
 - **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
 - **2.9.1** (04/12/2026): chạm vào thông báo trên bảng khoá → mở khoá xong mở luôn app của thông báo (sửa lỗi Android 14+ chặn mở); test máy ảo chuyển sang Android 14, thêm bài chạm thông báo mở đúng app.
 - **2.9.0** (04/12/2026): chọn "Khác" (trong app và bảng khoá) là hiện ô gõ danh mục mới (VD: Tiết kiệm), tự thêm vào sổ; Thống kê › Xu hướng thêm "Theo nhóm" (cột chồng theo danh mục của nhóm chi/thu, bảng chi tiết từng kỳ) và "Theo danh mục" (đường của 1 danh mục); màu danh mục mới (8 màu cố định); bảng khoá: vuốt lên trên vùng thông báo cũng mở ô mật khẩu.

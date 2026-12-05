@@ -687,7 +687,6 @@ public class QuickAddActivity extends Activity {
             }
             final boolean fOk = ok;
             final String fMsg = msg;
-            QuickNotify.show(app, fMsg);
             runOnUiThread(() -> {
                 if (fOk) {
                     InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);

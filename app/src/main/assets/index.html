@@ -208,16 +208,8 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <div class="panel sec" data-sub="gn">
     <div class="sw"><div><b>Bảng ghi nhanh trên màn hình khoá</b><div class="cap">Khoá máy rồi bật màn hình là thấy ngay khung Chi/Thu, Danh mục, Số tiền ở nửa trên; giờ ở giữa; thông báo ở nửa dưới. Vuốt nhanh lên để mở khoá; mở khoá xong bảng tự ẩn.</div></div><input type="checkbox" id="lkOn"></div>
     <div id="lkBox"></div>
-    <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim có 2 nút ghi một chạm; chạm vào thông báo cũng mở bảng ghi nhanh.</div></div><input type="checkbox" id="nOn"></div>
+    <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" luôn nằm trên màn hình khoá và thanh thông báo; chạm vào là mở bảng ghi nhanh (không hiện số tiền).</div></div><input type="checkbox" id="nOn"></div>
     <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt thông báo</button></div>
-    <div id="preBox">
-      <div class="cap" style="margin-top:8px">Nút ghi nhanh 1</div>
-      <div class="pre"><input id="p0l" placeholder="Tên nút"><input id="p0a" inputmode="numeric" placeholder="Số tiền"><select id="p0c"></select></div>
-      <div class="cap" style="margin-top:12px">Nút ghi nhanh 2</div>
-      <div class="pre"><input id="p1l" placeholder="Tên nút"><input id="p1a" inputmode="numeric" placeholder="Số tiền"><select id="p1c"></select></div>
-      <p class="note">Nút "Ghi khoản khác" (hoặc chạm vào thông báo) mở bảng ghi nhanh. Chọn "Khác" để gõ danh mục chưa có (VD: Tiết kiệm), danh mục đó được thêm luôn vào sổ.</p>
-      <div class="actions"><button class="btn ghost" id="savePre" type="button">Lưu nút ghi nhanh</button></div>
-    </div>
   </div>
   <div class="sec" id="bookSec" data-sub="so">
     <b>Sổ đang dùng</b>
@@ -616,9 +608,6 @@ function drawSettings(){
   CFG=Object.assign(getCfg(),{name:myName()});
   $('nOn').checked=!!CFG.notify;
   drawLock();
-  const ps=CFG.presets||[];
-  [0,1].forEach(i=>{const p=ps[i]||{};$('p'+i+'l').value=p.label||'';$('p'+i+'a').value=p.amount?fmt(p.amount):'';
-    $('p'+i+'c').innerHTML=OUT.map(c=>`<option ${c[0]===p.cat?'selected':''}>${esc(c[0])}</option>`).join('')});
   if(!BOOK||!BOOK.name||!ME)return;
   const owner=BOOK.ownerUid===ME.uid;
   $('bkCode').textContent=BOOK.inviteCode||'…';
@@ -666,9 +655,8 @@ function drawLock(){const st=lockSt();if(!st){$('lkOn').checked=false;$('lkBox')
 $('lkOn').onchange=()=>{let st=null;try{st=JSON.parse(A.setLock($('lkOn').checked))}catch(e){toast('Chỉ có trên điện thoại Android');$('lkOn').checked=false;return}
   drawLock();if($('lkOn').checked&&st&&!st.overlay){toast('Cho phép "Hiển thị trên ứng dụng khác" rồi quay lại app');try{A.openPerm('overlay')}catch(e){}}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(drawLock,400)});
-$('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Kéo thanh thông báo xuống để thấy nút ghi nhanh.':'Đã tắt ghi nhanh')};
+$('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Thông báo "Sổ chi tiêu · Chạm để ghi nhanh" luôn được ghim.':'Đã tắt thông báo ghi nhanh')};
 ['p0a','p1a','bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
-$('savePre').onclick=()=>{const presets=[0,1].map(i=>({label:$('p'+i+'l').value.trim()||'Khoản chi',amount:digits($('p'+i+'a').value),cat:$('p'+i+'c').value})).filter(p=>p.amount>0);setCfg({presets});drawSettings();toast('Đã lưu nút ghi nhanh')};
 $('saveSet').onclick=async()=>{
   const budgets={};document.querySelectorAll('[data-b]').forEach(i=>{const n=digits(i.value);if(n)budgets[i.dataset.b]=n});
   const patch={name:$('bkName').value.trim()||BOOK.name,extraPeople:splitList($('bkExtra').value).slice(0,12),budgets,
