@@ -22,7 +22,7 @@
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (109), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (111), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -67,7 +67,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - Bỏ ô "Lọc nhóm" cũ (thay bằng "Theo danh mục").
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 - **Chọn khoảng thời gian (thêm từ 2.9.3, giao diện tự cập nhật)** — phần xem theo tháng ở thanh trên (‹ T12/2026 ›, trang Ghi chép, ngân sách, `watchMonth`) giữ nguyên:
-  - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm, nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
+  - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm; **chạm "Năm 2026 ▾" → bảng 12 năm** (‹ › lùi/tới 12 năm, năm hiện tại viền xanh) để chọn nhanh năm rồi quay về bảng tháng của năm đó; nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
   - **Sổ ghi** có ô **Khoảng thời gian**: *Tháng đang xem (T../....)* (**mặc định**, = tháng ở thanh trên, như trước) · *Toàn bộ lịch sử* · *Hôm nay* · *Tuần này* (thứ 2→CN) · *Năm nay* · *Tự chọn từ ngày… đến ngày…* (2 ô ngày; chọn 1 ngày thì để 2 ô bằng nhau). Dòng tóm tắt: khoảng · số khoản · thu · chi (theo cả bộ lọc người/loại/tìm). Ngày khác năm nay ghi kèm năm (VD "T4, 17/9/2025"). Nhiều khoản → hiện 300 khoản, nút **"Xem thêm (còn N khoản)"**. Khoản cũ vẫn ấn giữ → cây bút để sửa / thùng rác để xoá; sửa xong danh sách tự cập nhật.
   - **Thống kê › Theo danh mục và Theo người** dùng chung 1 ô Khoảng thời gian (mặc định *Tháng đang xem* = như trước); khoảng khác thì cộng mọi khoản chi trong khoảng, **ngân sách (còn/vượt) chỉ hiện khi xem theo tháng**. Xu hướng giữ nguyên (Ngày/Tuần/Tháng/Quý/Năm).
   - Dữ liệu: khoảng khác "Tháng đang xem" → `DB.watchRange(sổ, từ, đến)` (rỗng = toàn bộ sổ) theo dõi trực tiếp, chỉ bật khi đang chọn khoảng đó, đổi sổ thì tắt; nhớ lựa chọn trên máy (`rg_h`, `rg_k`, ngày tự chọn `rgf_*`/`rgt_*`). Mặc định xem theo tháng nên không tốn thêm lượt đọc; chọn "Toàn bộ lịch sử" thì đọc 1 lần toàn bộ khoản của sổ (gói miễn phí 50.000 lượt đọc/ngày).

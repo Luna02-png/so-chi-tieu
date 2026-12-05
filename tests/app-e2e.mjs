@@ -439,6 +439,11 @@ try {
     'Sổ ghi mặc định vẫn xem theo tháng ở thanh trên (như cũ): ' + await text(A, '#hSum'));
   await A.click('#mLbl');
   ok(await A.isVisible('#mPick') && await A.locator('#mpGrid [data-mm]').count() === 12, 'chạm vào "T../...." → bảng chọn nhanh 12 tháng, đổi năm bằng ‹ ›');
+  await A.click('#mpYear');
+  const yNow = String(new Date().getFullYear());
+  ok(await A.locator('#mpGrid [data-yy]').count() === 12 && await A.locator('#mpGrid [data-yy="' + yNow + '"]').count() === 1, 'chạm "Năm …" → bảng 12 năm để chọn nhanh năm');
+  await A.click('#mpGrid [data-yy="' + yNow + '"]');
+  ok((await text(A, '#mpYear')).includes(yNow) && await A.locator('#mpGrid [data-mm]').count() === 12, 'chọn năm xong quay về bảng 12 tháng của năm đó');
   await A.click('#mpGrid [data-mm="9"]');
   await waitText(A, '#mLbl', /^T9\//, 10000).catch(() => {});
   await waitText(A, '#list', /40\.000/, 15000).catch(() => {});

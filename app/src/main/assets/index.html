@@ -22,7 +22,8 @@ h2{font-size:20px;line-height:1.2;margin:0 0 12px;font-weight:600}
 .mpb{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:flex;align-items:flex-start;justify-content:center;padding-top:70px}
 .mpb[hidden]{display:none!important}
 .mp{background:var(--card);color:var(--ink);border-radius:16px;padding:12px;width:min(340px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.25)}
-.mph{display:flex;align-items:center;justify-content:space-between}.mph b{font-size:18px}.mph .ib{color:var(--ink)}
+.mph{display:flex;align-items:center;justify-content:space-between}.mph .ib{color:var(--ink)}
+.mpy{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 16px;font:700 17px Roboto,sans-serif;min-height:40px}
 .mpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
 .mpg button{min-height:48px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;font:600 15px Roboto,sans-serif}
 .mpg button[aria-pressed=true]{background:var(--cobi);border-color:var(--cobi);color:var(--on)}
@@ -151,7 +152,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 <!-- ===== App ===== -->
 <div id="app" hidden>
 <div class="mpb" id="mPick" hidden><div class="mp" role="dialog" aria-label="Chọn tháng">
-  <div class="mph"><button class="ib" id="mpPrev" type="button" aria-label="Năm trước">‹</button><b id="mpYear"></b><button class="ib" id="mpNext" type="button" aria-label="Năm sau">›</button></div>
+  <div class="mph"><button class="ib" id="mpPrev" type="button" aria-label="Lùi">‹</button><button class="mpy" id="mpYear" type="button" aria-label="Chọn năm"></button><button class="ib" id="mpNext" type="button" aria-label="Tới">›</button></div>
   <div class="mpg" id="mpGrid"></div>
   <div class="actions"><button class="btn ghost" id="mpNow" type="button">Về tháng này</button><button class="btn ghost" id="mpClose" type="button">Đóng</button></div>
 </div></div>
@@ -676,13 +677,19 @@ bindRange($('hRng'),H,()=>{H.limit=300;drawList()});bindRange($('kRng1'),K,drawS
 function shiftMonth(k){const [y,m]=S.month.split('-').map(Number),d=new Date(y,m-1+k,1);S.month=d.getFullYear()+'-'+pad(d.getMonth()+1);load()}
 $('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);
 /* Chọn nhanh tháng: chạm vào "T12/2026" → bảng 12 tháng, ‹ › đổi năm (không phải bấm lùi từng tháng) */
-let mpY=0;
-function drawMP(){const [y,m]=S.month.split('-').map(Number),t=today();$('mpYear').textContent='Năm '+mpY;
+// chạm "Năm 2026 ▾" → bảng 12 năm để chọn nhanh năm (‹ › lùi/tới 12 năm), chọn năm xong quay về bảng tháng của năm đó
+let mpY=0,mpYM=false,mpYS=0;
+function drawMP(){const [y,m]=S.month.split('-').map(Number),t=today(),ty=+t.slice(0,4);
+  if(mpYM){$('mpYear').textContent=mpYS+' – '+(mpYS+11);
+    $('mpGrid').innerHTML=Array.from({length:12},(_,i)=>`<button type="button" data-yy="${mpYS+i}" class="${mpYS+i===ty?'now':''}" aria-pressed="${mpYS+i===mpY}">${mpYS+i}</button>`).join('');return}
+  $('mpYear').textContent='Năm '+mpY+' ▾';
   $('mpGrid').innerHTML=Array.from({length:12},(_,i)=>`<button type="button" data-mm="${i+1}" class="${mpY+'-'+pad(i+1)===t.slice(0,7)?'now':''}" aria-pressed="${mpY===y&&i+1===m}">T${i+1}</button>`).join('')}
 const pickMonth=mo=>{$('mPick').hidden=true;if(mo&&mo!==S.month){S.month=mo;load()}};
-$('mLbl').onclick=()=>{mpY=+S.month.slice(0,4);drawMP();$('mPick').hidden=false};
-$('mpPrev').onclick=()=>{mpY--;drawMP()};$('mpNext').onclick=()=>{mpY++;drawMP()};
-$('mpGrid').onclick=e=>{const b=e.target.closest('[data-mm]');if(b)pickMonth(mpY+'-'+pad(+b.dataset.mm))};
+$('mLbl').onclick=()=>{mpY=+S.month.slice(0,4);mpYM=false;drawMP();$('mPick').hidden=false};
+$('mpYear').onclick=()=>{mpYM=!mpYM;mpYS=mpY-7;drawMP()};
+$('mpPrev').onclick=()=>{if(mpYM)mpYS-=12;else mpY--;drawMP()};$('mpNext').onclick=()=>{if(mpYM)mpYS+=12;else mpY++;drawMP()};
+$('mpGrid').onclick=e=>{const yb=e.target.closest('[data-yy]');if(yb){mpY=+yb.dataset.yy;mpYM=false;drawMP();return}
+  const b=e.target.closest('[data-mm]');if(b)pickMonth(mpY+'-'+pad(+b.dataset.mm))};
 $('mpNow').onclick=()=>pickMonth(today().slice(0,7));$('mpClose').onclick=()=>pickMonth('');
 $('mPick').onclick=e=>{if(e.target===$('mPick'))pickMonth('')};$('reload').onclick=()=>load();
 
