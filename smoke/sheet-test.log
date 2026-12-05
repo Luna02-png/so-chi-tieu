@@ -1,0 +1,69 @@
+1. setup
+  ✓ tạo mã gia đình 2UNEGQ
+  ✓ thêm cột H "Người" và Z "Mã dòng"
+  ✓ gán mã cho dòng nhập tay có sẵn (Cơm trưa 17/09)
+  ✓ tab APP_CAI_DAT liệt kê nhóm chi từ DANH_MUC
+  ✓ CHI_TIEU được mở rộng từ 1.000 lên 10.000 dòng (khớp công thức A2:A10000)
+  ✓ đổi múi giờ file sang giờ Việt Nam
+  ✓ setup tạo tab THEO_NGUOI
+  ✓ file tiếng Việt → tự dùng dấu ;
+  ✓ ô dò Z1 được dọn sạch
+  ✓ 12 dòng người đọc từ APP_CAI_DAT!B3
+  ✓ bảng 57 dòng × 15 cột (B..P)
+  ✓ tất cả 543 công thức cân ngoặc
+  ✓ không sót ký hiệu ~
+  ✓ bản tiếng Việt chỉ dùng ; làm dấu phân cách
+  ✓ bản Apps Script giống hệt, chỉ đổi ; thành ,
+  ✓ bản Apps Script không còn dấu ;
+  ✓ hàng tiêu đề mục 2: 12 người + Chưa ghi tên + Tổng nhóm
+2. ping / sai mã
+  ✓ từ chối sai mã
+  ✓ đọc 12 nhóm chi từ DANH_MUC
+  ✓ đọc nhóm thu
+  ✓ đọc phương thức
+3. list tháng 9 (dữ liệu có sẵn)
+  ✓ thấy dòng Cơm trưa 40.000 ngày 17/09
+4. thêm khoản chi + thu từ app
+  ✓ ghi thành công
+  ✓ dòng 3: ngày là kiểu ngày thật, số tiền là số, Người ở cột H
+  ✓ nội dung trống → ghi tên nhóm
+  ✓ công thức kiểu DASHBOARD tính đúng tháng 12
+  ✓ tháng 9 không bị ảnh hưởng
+  ✓ CHECK 7 (dòng thiếu/sai) = 0
+  ✓ list tháng 12 trả 2 dòng
+5. sửa
+  ✓ sửa đúng dòng, giữ Ghi chú tự gõ
+  ✓ không sinh dòng mới khi sửa
+6. xoá + lấp chỗ trống
+  ✓ xoá dòng tA
+  ✓ dòng 3 đã trống (không xoá dòng)
+  ✓ khoản mới lấp vào dòng trống
+  ✓ phần hướng dẫn cột I không bị xô lệch
+  ✓ CHECK 7 vẫn = 0
+7. ghi lặp lại cùng mã (mất mạng gửi lại) không nhân đôi
+  ✓ chỉ có 1 dòng tC
+8. dòng nhập tay trên Sheet
+  ✓ dòng nhập tay được gán mã → app sửa/xoá được
+9. cài đặt
+  ✓ lưu cài đặt vẫn giữ tab THEO_NGUOI
+  ✓ lưu thành viên + ngân sách
+10. lỗi đầu vào
+  ✓ từ chối số tiền 0
+  ✓ từ chối lệnh lạ
+11. biểu đồ xu hướng
+  ✓ 12 tháng, từ T1/26 đến T12/26
+  ✓ tháng 12: chi 500k (xăng+áo), thu 15tr
+  ✓ tháng 9 = 40k, tháng 7 = 100k
+  ✓ tổng chi khớp công thức kiểu DASHBOARD
+  ✓ theo quý: Q4/26=500k, Q3/26=140k, Q4/25=70k
+  ✓ theo năm: 2026=640k, 2025=70k
+  ✓ tuần (thứ 2→CN) 30/11–06/12 = 500k
+  ✓ tuần trước = 0
+  ✓ lọc nhóm Đi lại: tháng 12 = 200k
+  ✓ qua năm: T11/25, T12/25, T1/26
+  ✓ đơn vị lạ → mặc định 12 tháng
+12. đẩy nhiều khoản một lần (bulk)
+  ✓ ghi 3 khoản hợp lệ, bỏ qua khoản 0đ
+  ✓ cùng mã thì cập nhật, không nhân đôi
+
+KẾT QUẢ: 55 đạt, 0 lỗi

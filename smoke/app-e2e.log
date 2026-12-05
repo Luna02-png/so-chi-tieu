@@ -1,0 +1,150 @@
+
+> test:e2e
+> firebase emulators:exec --only firestore,auth --project demo-sochitieu "node tests/app-e2e.mjs apps-script/Code.gs"
+
+[33m[1m⚠  emulators:[22m[39m You are not currently authenticated so some features may not work correctly. Please run [1mfirebase login[22m to authenticate the CLI.
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-sochitieu", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode tests/app-e2e.mjs apps-script/Code.gs[22m
+A. Mẹ đăng nhập lần đầu
+  ✓ mở app chưa đăng nhập → thấy nút "Đăng nhập bằng Google"
+  ✓ đăng nhập xong tự có "Sổ của Mẹ Na" (sổ cá nhân), không phải cài gì
+  ✓ đăng nhập phía Android chạy SAU phần giao diện (không còn lỗi duplicate-raw-id)
+  ✓ ghi khoản chi 45.000 → hiện trong sổ và tổng chi
+  ✓ khoản chi đã lưu lên máy chủ (Đã đồng bộ)
+B. Mẹ tạo sổ gia đình
+  ✓ tạo sổ nhóm "Sổ nhà mình" và chuyển sang sổ đó
+  ✓ có mã mời 8 ký tự: YZ8P26AP
+  ✓ sổ mới trống, không lẫn khoản của sổ cá nhân
+  ✓ nút "Gửi mã mời" tạo tin nhắn có mã để gửi qua Zalo
+C. Bố tham gia bằng mã mời
+  ✓ Bố đăng nhập → có sổ cá nhân riêng
+  ✓ nhập mã (chữ thường vẫn được) → vào "Sổ nhà mình"
+  ✓ ô "Ai chi" của Bố có tên Mẹ Na
+  ✓ Bố ghi 200.000 → máy Mẹ tự hiện ngay, không cần tải lại
+  ✓ mục "Chi theo người" bên Mẹ có Bố Tuấn
+D. Người lạ
+  ✓ nhập sai mã → báo lỗi, vẫn ở sổ của mình
+  ✓ người lạ không thấy khoản chi của nhà mình
+E. Cài đặt sổ (người không dùng app, ngân sách)
+  ✓ Mẹ thêm "Bé Na" (không dùng app) → máy Bố cũng chọn được Bé Na
+  ✓ ngân sách 3.000.000 dùng chung cả sổ
+F1. Mục nâng cao được giấu
+  ✓ ô link …/exec + mã nằm trong mục "Nâng cao" thu gọn, người dùng thường không thấy
+F0. Giao diện chia trang
+  ✓ thanh công cụ trên cùng: bấm "Sổ ghi" chỉ hiện trang sổ ghi
+  ✓ bấm "Thống kê" → hiện nhánh con (Xu hướng / Theo danh mục / Theo người), mặc định Xu hướng
+  ✓ bấm nhánh "Theo người" chỉ hiện phần đó
+  ✓ Cài đặt → nhánh "Google Sheet & Excel" chỉ hiện phần đó
+  ✓ về "Ghi chép" thấy ngay ô nhập
+F2. Google Sheet một chạm
+  ✓ có nút "Tạo Google Sheet cho sổ này", không cần link hay mã
+  ✓ bấm "Từ chối" ở bảng xin quyền Google → báo rõ, không treo
+  ✓ tạo file "Sổ chi tiêu – Sổ nhà mình" (tiếng Việt, giờ VN) trong Drive của Mẹ (chủ sổ)
+  ✓ file có đủ 5 tab giống mẫu: DASHBOARD, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK
+  ✓ dựng công thức (vùng có tên CT_*, 110 ô công thức, chép xuống 13 bảng) + 3 ô chọn (Xem theo, Chọn ngày, Xem của)
+  ✓ DASHBOARD có 4 biểu đồ (theo nhóm, thu–chi theo ngày, theo tuần, theo tháng)
+  ✓ file Google Sheet nằm trong thư mục "A_QUẢN LÝ CHI TIÊU" (app tự tạo thư mục)
+  ✓ sổ nhóm: cả 5 tab khoá, chỉ chủ sổ (Mẹ) sửa được
+  ✓ thành viên vẫn đổi được ô "Xem theo/Chọn ngày" và "Xem của" để lọc
+  ✓ CHI_TIEU có khoản 200.000 của Bố (ngày là ngày thật, cột H = Người)
+  ✓ DANH_MUC có danh sách người, ô "Xem của" chọn được Tất cả / Mẹ Na / Bố Tuấn…
+  ✓ file tự chia sẻ cho email Google của Bố (có thư báo), không cần Mẹ làm gì
+  ✓ máy Bố thấy "File Google Sheet chung… đã chia sẻ vào email Google của bạn"
+  ✓ Bố (thành viên) không có nút tạo file riêng cho sổ chung
+  ✓ Bố ghi 77.000 → máy Mẹ tự cập nhật vào Google Sheet (không phải bấm gì)
+  ✓ cập nhật lần sau chỉ ghi dữ liệu, không dựng lại mẫu/biểu đồ
+  ✓ nút "Mở Google Sheet" mở đúng file
+  ✓ khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet
+  ✓ lịch sử ghi nhận: cây bút và thùng rác ẩn, không hiện sẵn
+  ✓ chạm nhanh vào khoản không làm gì (không mở sửa, không hiện nút)
+  ✓ giữ chưa tới 1,2 giây thì chưa hiện nút nào
+  ✓ ấn giữ vào khoản → hiện cây bút và thùng rác cạnh nhau ngay trên khoản đó
+  ✓ nhả tay sau khi ấn giữ không mở chế độ sửa
+  ✓ bấm cây bút → mở trang Ghi chép với đúng khoản đó để sửa
+  ✓ xoá khoản trong app → Google Sheet cũng bỏ khoản đó
+F3. Xuất Excel
+  ✓ Xuất Excel → lưu "So-chi-tieu_So-nha-minh_toan-bo.xlsx" vào thư mục A_QUẢN LÝ CHI TIÊU trên Drive (dùng lại thư mục, không tạo trùng)
+  ✓ file Excel lưu trên Drive mở đọc được, đủ 2 khoản
+  ✓ nút "Gửi file" tạo file Excel "So-chi-tieu_So-nha-minh_toan-bo.xlsx" và mở bảng chia sẻ (Zalo, email…)
+  ✓ file Excel có 2 khoản, tổng 277.000 — khớp với sổ
+  ✓ cột Ngày trong Excel là ngày thật (lọc/sắp xếp được)
+  ✓ có trang "Tổng hợp" theo tháng, nhóm, người
+F. Đồng bộ Google Sheet (nâng cao, Apps Script)
+  ✓ bật đồng bộ Google Sheet (kiểm tra link + mã thành công)
+  ✓ khoản 120.000 của Bé Na tự xuất hiện trong tab CHI_TIEU (cột Người = Bé Na)
+  ✓ danh sách người trên Sheet tự cập nhật (THEO_NGUOI dùng được)
+  ✓ nhập dữ liệu cũ từ Sheet: Đã nhập 2 khoản từ Google Sheet vào sổ.
+  ✓ khoản cũ "Cơm trưa 40.000" (tháng 9 trên Sheet) đã có trong sổ
+  ✓ đẩy toàn bộ sổ lên Sheet: Đã đẩy toàn bộ 4 khoản lên Google Sheet.
+  ✓ khoản 200.000 của Bố cũng có trên Sheet
+G. Biểu đồ xu hướng
+  ✓ Thống kê có xem theo Ngày (30 ngày gần nhất): 30 ngày gần nhất: tổng thu 0 ₫, tổng chi 397.000 ₫, chi trung bình 13.233 ₫/ngày, chi nhiề
+  ✓ biểu đồ 12 tháng cộng đúng 200k + 77k + 120k + 40k = 437.000: 12 tháng gần nhất: tổng thu 0 ₫, tổng chi 437.000 ₫, chi trung bình 36.417 ₫/tháng, chi nhiều nhất T12/26 (397
+  ✓ Google Sheet một chạm cũng có khoản nhập từ sổ cũ và khoản 120.000
+G2. Chọn "Khác" → gõ danh mục mới
+  ✓ chưa chọn "Khác" thì không có ô danh mục mới
+  ✓ bấm "Khác" → hiện ngay ô gõ tên danh mục mới
+  ✓ gõ "tiết kiệm" → thêm danh mục "Tiết kiệm" vào sổ (viết hoa chữ đầu), "Khác" vẫn ở cuối: Đầu tư, Tiết kiệm, Khác
+  ✓ khoản 300.000 được ghi vào danh mục "Tiết kiệm"
+  ✓ Tiết kiệm luôn màu xanh lá (chấm màu + số tiền trong lịch sử), danh mục khác không dùng trùng màu xanh lá
+  ✓ lưu xong ô danh mục mới tự xoá, lần sau "Tiết kiệm" đã có sẵn để chọn
+  ✓ máy Bố (cùng sổ) cũng tự có danh mục "Tiết kiệm"
+  ✓ gõ tên trùng danh mục có sẵn ("ăn uống") → dùng luôn "Ăn uống", không tạo trùng
+  ✓ chọn "Khác" mà chưa gõ tên → KHÔNG lưu, nhắc gõ rõ là khác gì
+  ✓ con trỏ tự nhảy vào ô gõ tên danh mục
+  ✓ gõ "quà tặng" → lưu vào danh mục mới "Quà tặng"
+G3. Xu hướng theo nhóm và theo danh mục
+  ✓ Tổng thu chi 12 tháng có cả khoản mới: 12 tháng gần nhất: tổng thu 0 ₫, tổng chi 817.000 ₫, chi trung bình 68.083 ₫/tháng, chi nhiều nhất T
+  ✓ "Theo nhóm": biểu đồ cột chồng theo danh mục + bảng chi tiết kỳ đang chọn
+  ✓ tháng này tổng nhóm chi 777.000: Tổng chi 777.000 ₫
+  ✓ chi tiết tháng này đúng từng danh mục (số tiền + phần trăm): Tiết kiệm300.000 ₫39% · mớiĐi lại200.000 ₫26% · mớiĂn uống170.000 ₫22% · mớiMua sắm77.000 ₫10% · mớiQuà tặng30.000 ₫4% ·
+  ✓ chú thích có đủ 5 danh mục (≤ 6 nên không có phần "Còn lại"): Tiết kiệmĂn uốngĐi lạiMua sắmQuà tặng
+  ✓ có cột cho tháng 9 và tháng này (2 cột)
+  ✓ tóm tắt nhóm chi 12 tháng: 12 tháng gần nhất · nhóm chi: tổng 817.000 ₫, trung bình 68.083 ₫/tháng; nhiều nhất là Tiết kiệm (300.000 ₫, 3
+  ✓ "Nhóm thu" (chưa có khoản thu) → báo chưa có, không lỗi
+  ✓ chạm "Ăn uống" trong bảng chi tiết → chuyển sang "Theo danh mục" của Ăn uống
+  ✓ Ăn uống: tháng này 170.000, 12 tháng 210.000 (40k + 120k + 50k): 12 tháng gần nhất · Ăn uống (nhóm chi): tổng 210.000 ₫, trung bình 17.500 ₫/tháng, nhiều nhất T12/26
+  ✓ chọn "Tiết kiệm" → 300.000, chiếm 39% nhóm chi tháng này
+  ✓ ô chọn danh mục có cả danh mục nhóm thu (Lương…)
+G4. Xem lại lịch sử cũ: chọn nhanh tháng + lọc theo khoảng thời gian (xem theo tháng giữ nguyên)
+  ✓ Sổ ghi mặc định vẫn xem theo tháng ở thanh trên (như cũ): Tháng 12/2026 · 6 khoản · thu 0 ₫ · chi 777.000 ₫
+  ✓ chạm vào "T../...." → bảng chọn nhanh 12 tháng, đổi năm bằng ‹ ›
+  ✓ chạm "Năm …" → bảng 12 năm để chọn nhanh năm
+  ✓ chọn năm xong quay về bảng 12 tháng của năm đó
+  ✓ chọn T9 → nhảy thẳng tới tháng 9, thấy khoản cũ 40.000 (không phải bấm lùi từng tháng)
+  ✓ "Về tháng này" → quay lại tháng hiện tại
+  ✓ chọn "Toàn bộ lịch sử" → hiện cả khoản tháng 9: Toàn bộ lịch sử · 7 khoản · thu 0 ₫ · chi 817.000 ₫
+  ✓ tự chọn từ ngày–đến ngày (01/09–30/09) → đúng 1 khoản trong khoảng: 01/09/2026 – 30/09/2026 · 1 khoản · thu 0 ₫ · chi 40.000 ₫
+  ✓ khoản cũ (17/09) vẫn sửa được: ấn giữ → cây bút → mở đúng khoản
+  ✓ sửa khoản tháng 9 thành 45.000 → danh sách trong khoảng cập nhật ngay
+  ✓ Thống kê › Theo danh mục mặc định vẫn theo tháng đang xem: Tháng 12/2026 · tổng chi 777.000 ₫
+  ✓ Thống kê chọn "Toàn bộ lịch sử" → cộng cả khoản cũ (Ăn uống 45k + 120k + 50k = 215.000): Toàn bộ lịch sử · tổng chi 822.000 ₫ (ngân sách tháng chỉ hiện khi xem theo tháng)
+  ✓ Theo người dùng chung khoảng thời gian với Theo danh mục
+  ✓ Xu hướng mặc định vẫn là khoảng gần nhất (như cũ): 12 tháng qua
+  ✓ Xu hướng tự chọn 01/09–30/09 theo ngày → 30 ngày, chỉ cộng khoản trong khoảng (45.000): 01/09/2026 – 30/09/2026 (30 ngày): tổng thu 0 ₫, tổng chi 45.000 ₫, chi trung bình 1.500 ₫
+  ✓ Xu hướng tự chọn từ 01/09 tới hôm nay theo tháng → tổng chi 822.000: 01/09/2026 – 05/12/2026 (4 tháng): tổng thu 0 ₫, tổng chi 822.000 ₫, chi trung bình 205.50
+  ✓ Xu hướng có ô lọc theo người, mặc định "Mọi người"
+  ✓ lọc "Bố Tuấn" → chỉ tính khoản của Bố (200.000 + 77.000): 12 tháng gần nhất · Bố Tuấn: tổng thu 0 ₫, tổng chi 277.000 ₫, chi trung bình 23.083 ₫/thá
+  ✓ Theo nhóm khi lọc Bố chỉ có danh mục của Bố (Đi lại, Mua sắm), không có Tiết kiệm của Mẹ
+  ✓ chọn lại "Mọi người" → như cũ
+H. Mời ra, đăng xuất
+  ✓ chủ sổ không có nút tự mời mình ra
+  ✓ Mẹ mời Bố ra khỏi sổ → máy Bố tự chuyển về sổ cá nhân
+  ✓ Bố không còn thấy dữ liệu sổ nhà
+  ✓ Bố bị mời ra → file Google Sheet chung tự gỡ quyền xem của Bố
+  ✓ đăng xuất → về màn hình đăng nhập
+  ✓ đăng nhập lại → mở đúng sổ đang dùng lần trước
+  ✓ không có lỗi giao diện bên Mẹ
+  ✓ không có lỗi giao diện bên Bố
+  ✓ không có lỗi giao diện bên Người lạ
+
+APP E2E: 117 đạt, 0 lỗi
+[32m[1m✔ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator

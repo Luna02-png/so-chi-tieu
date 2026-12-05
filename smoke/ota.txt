@@ -1,0 +1,5 @@
+12-05 18:38:58.678  7822  7822 I SoChiTieuOta: start bundled=1 active=false current=1
+12-05 18:39:02.201  7822  7959 I SoChiTieuOta: manifest web=64 current=1
+12-05 18:39:02.770  7822  7959 I SoChiTieuOta: downloaded web=64
+12-05 18:39:02.778  7822  7822 I SoChiTieuOta: start bundled=1 active=true current=64
+12-05 18:39:05.464  7822  7975 I SoChiTieuOta: manifest web=64 current=64

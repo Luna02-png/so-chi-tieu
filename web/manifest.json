@@ -1,0 +1,16 @@
+{
+ "web": {
+  "version": 65,
+  "minNative": 22,
+  "files": {
+   "index.html": "aab91fcb755420fba54893870a13992e54e4d0872f09e86079f06429bd716620",
+   "fb.js": "b013db940f07672a4b00348811f68f3e7e499d5e1a65a040e0f00621a4aab673"
+  }
+ },
+ "apk": {
+  "versionCode": 28,
+  "versionName": "2.9.3",
+  "notes": "Thông báo ghim gọn: chỉ \"Sổ chi tiêu · Chạm để ghi nhanh\", không hiện số tiền; lỡ vuốt bỏ thì tự ghim lại",
+  "sha256": "188650e770cab2dabea233c2ec06cc07b155128c08bef508086dec84e074d53b"
+ }
+}
