@@ -215,6 +215,12 @@ export function watchMonth(bookId, month, cb, err) {
 export function watchAll(bookId, cb, err) {
   return onSnapshot(txCol(bookId), s => cb(s.size, s.metadata), err);
 }
+/** Theo dõi các khoản trong khoảng ngày (from/to rỗng = toàn bộ sổ) — dùng cho Sổ ghi / Thống kê lọc theo thời gian. */
+export function watchRange(bookId, from, to, cb, err) {
+  const q = from && to ? query(txCol(bookId), where('date', '>=', from), where('date', '<=', to)) : txCol(bookId);
+  return onSnapshot(q, { includeMetadataChanges: true },
+    s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), _wait: d.metadata.hasPendingWrites })), s.metadata), err);
+}
 export async function rangeTx(bookId, from, to) {
   const s = await getDocs(query(txCol(bookId), where('date', '>=', from), where('date', '<=', to)));
   return s.docs.map(d => ({ id: d.id, ...d.data() }));

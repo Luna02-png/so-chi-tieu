@@ -59,6 +59,8 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .tx i{width:10px;height:10px;border-radius:50%}.tx .t small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .a{font-weight:700;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.tx .a.in,.tx .a.sv{color:var(--grn)}
 .tx.wait{opacity:.6}
+.rng{margin:4px 0 8px}.rng .two{margin-top:8px}.rng label{font-size:13px;color:var(--mute);display:block}.rng label input{margin-top:2px}
+.more{width:100%;margin-top:10px}
 .tx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .15s}
 .tx.hold{background:#eef2ff}
 .tx.armed{background:#fdecea;grid-template-columns:auto minmax(0,1fr) auto auto}
@@ -196,12 +198,14 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <p class="note" id="trSum"></p>
 </section>
 
-<section class="band" data-pg="tk" data-sub="dm"><h2>Chi theo danh mục</h2><div id="byCat"></div></section>
-<section class="band" data-pg="tk" data-sub="ng"><h2>Chi theo người</h2><div id="byWho"></div></section>
+<section class="band" data-pg="tk" data-sub="dm"><h2>Chi theo danh mục</h2><div class="rng" id="kRng1"></div><p class="cap" id="kSum1"></p><div id="byCat"></div></section>
+<section class="band" data-pg="tk" data-sub="ng"><h2>Chi theo người</h2><div class="rng" id="kRng2"></div><p class="cap" id="kSum2"></p><div id="byWho"></div></section>
 
 <section class="band" data-pg="so">
-  <h2>Sổ ghi tháng này</h2>
+  <h2>Sổ ghi</h2>
+  <div class="rng" id="hRng"></div>
   <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option></select></div>
+  <p class="cap" id="hSum"></p>
   <div id="list"></div>
 </section>
 
@@ -309,6 +313,40 @@ const setCfg=o=>{try{A.setConfig(JSON.stringify(o))}catch(e){}};
 
 let CFG=getCfg();
 const S={type:'chi',cat:'',month:today().slice(0,7),rows:[],members:[],budgets:{},editId:null,armed:null};
+/* ===== Khoảng thời gian cho Sổ ghi (H) và Thống kê › Theo danh mục / Theo người (K) — thêm vào, phần xem theo tháng giữ nguyên =====
+   "Tháng đang xem" = đúng tháng ở thanh trên (dùng dữ liệu tháng sẵn có); khoảng khác → theo dõi riêng các khoản trong khoảng đó. */
+const RANGES=[['all','Toàn bộ lịch sử'],['month','Tháng đang xem'],['today','Hôm nay'],['week','Tuần này'],['year','Năm nay'],['custom','Tự chọn từ ngày… đến ngày…']];
+const ymdL=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const viD=x=>{const [y,m,d]=String(x).split('-');return d+'/'+m+'/'+y};
+function mkRange(key,def){const m=ls.get('rg_'+key,def);return {key,mode:RANGES.some(r=>r[0]===m)?m:def,from:ls.get('rgf_'+key,today()),to:ls.get('rgt_'+key,today()),rows:[],spec:'',unsub:null,ready:false,limit:300,html:''}}
+const H=mkRange('h','all'),K=mkRange('k','month');
+function rangeOf(R){const t=today();
+  if(R.mode==='month')return 'month';if(R.mode==='all')return null;
+  if(R.mode==='today')return {from:t,to:t};
+  if(R.mode==='week'){const d=new Date(t+'T00:00'),a=new Date(d);a.setDate(d.getDate()-(d.getDay()+6)%7);const b=new Date(a);b.setDate(a.getDate()+6);return {from:ymdL(a),to:ymdL(b)}}
+  if(R.mode==='year')return {from:t.slice(0,4)+'-01-01',to:t.slice(0,4)+'-12-31'};
+  let f=R.from||t,e=R.to||t;if(f>e)[f,e]=[e,f];return {from:f,to:e}}
+const mLabel=()=>{const [y,m]=S.month.split('-');return 'T'+Number(m)+'/'+y};
+function rangeLabel(R){const r=rangeOf(R);if(r==='month')return 'Tháng '+mLabel().slice(1);if(!r)return 'Toàn bộ lịch sử';return r.from===r.to?viD(r.from):viD(r.from)+' – '+viD(r.to)}
+const rangeRows=R=>rangeOf(R)==='month'?S.rows:R.rows;
+function stopRange(R){if(R.unsub){try{R.unsub()}catch(e){}}R.unsub=null;R.spec='';R.rows=[];R.ready=false}
+/** Bật/đổi theo dõi đúng khoảng đang chọn (không đổi thì thôi). */
+function watchRangeFor(R,draw){
+  const r=rangeOf(R),spec=!BOOK||!BOOK.id?'':r==='month'?'month':BOOK.id+'|'+(r?r.from+'_'+r.to:'all');
+  if(spec===R.spec)return;stopRange(R);R.spec=spec;R.ready=r==='month';R.limit=300;
+  if(!spec||r==='month')return;
+  const id=BOOK.id;
+  R.unsub=DB.watchRange(id,r?r.from:'',r?r.to:'',rows=>{if(!BOOK||BOOK.id!==id||R.spec!==spec)return;R.rows=rows;R.ready=true;draw()},
+    e=>{if(e&&e.code==='permission-denied')return;toast('Không tải được: '+(e.code||e.message))});
+}
+function drawRangeBar(el,R){
+  const h=`<select data-r="mode" aria-label="Khoảng thời gian">${RANGES.map(([k,t])=>`<option value="${k}"${k===R.mode?' selected':''}>${k==='month'?'Tháng đang xem ('+mLabel()+')':t}</option>`).join('')}</select>`+
+    (R.mode==='custom'?`<div class="two"><label>Từ ngày<input type="date" data-r="from" value="${R.from}"></label><label>Đến ngày<input type="date" data-r="to" value="${R.to}"></label></div>`:'');
+  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}
+}
+function bindRange(el,R,redraw){el.addEventListener('change',e=>{const k=e.target.dataset.r;if(!k)return;
+  if(k==='mode'){R.mode=e.target.value;ls.set('rg_'+R.key,R.mode)}else if(e.target.value){R[k]=e.target.value;ls.set('rg'+k[0]+'_'+R.key,R[k])}
+  redraw()})}
 let lastDel=null;
 S.catsOut=(['Ăn uống','Nhà ở','Điện nước','Đi lại','Mua sắm','Giải trí','Sức khỏe','Gia đình','Du lịch','Hóa đơn','Đầu tư','Khác']);
 S.catsIn=(['Lương','Thưởng','Trading','Kinh doanh','Đầu tư','Khác']);
@@ -367,7 +405,7 @@ DB.onAuth(async u=>{
   try{const p=await DB.ensureProfile();await openBook(p.activeBookId);show('app');try{A.webOk()}catch(e){}try{$('verInfo').textContent=verText()}catch(e){}setTimeout(()=>otaRun(false),3000)}
   catch(e){$('boot').innerHTML='<p class="warn">Không mở được sổ: '+esc(e.message)+'. Kiểm tra mạng rồi mở lại app.</p>'}
 });
-function stopAll(){if(typeof stopGsWatch==='function')stopGsWatch();unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
+function stopAll(){stopRange(H);stopRange(K);if(typeof stopGsWatch==='function')stopGsWatch();unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
 async function openBook(id){
   stopAll();BOOK={id};MEMBERS=[];S.rows=ls.get('m_'+id+'_'+S.month,[]);T.loaded=false;
   DB.setActiveBook(id).catch(()=>{});
@@ -495,28 +533,41 @@ function render(){
   const mx=Math.max(1,...v),td=S.month===today().slice(0,7)?+today().slice(8):0;
   $('days').innerHTML=v.map((x,i)=>`<div class="${i+1===td?'td':''}" style="height:${x/mx*100}%"></div>`).join('');
   $('dl').innerHTML=`<span>1</span><span>Cao nhất ${mx>1?short(mx):'0'}</span><span>${n}</span>`;
-  // danh mục
-  const byC={};out.forEach(r=>byC[r.cat]=(byC[r.cat]||0)+(+r.amount||0));
-  const names=[...new Set([...Object.keys(byC),...Object.keys(B)])].sort((a,b)=>(byC[b]||0)-(byC[a]||0));
-  const maxC=Math.max(1,...names.map(c=>Math.max(byC[c]||0,+B[c]||0)));
-  $('byCat').innerHTML=names.length?names.map(c=>{const val=byC[c]||0,b=+B[c]||0,over=b&&val>b;
-    return `<div class="bar"><span>${esc(c)}</span><div class="meter m"><span class="${over?'over':''}" style="width:${val/maxC*100}%;${over?'':'background:'+(COLOR[c]||'#7a7f8c')}"></span></div><span class="v">${vnd(val)}${b?`<small>${over?'vượt '+vnd(val-b):'còn '+vnd(b-val)}</small>`:''}</span></div>`}).join(''):'<div class="empty">Chưa có khoản chi nào.</div>';
-  // người
-  const byW={};out.forEach(r=>{const k=r.who||'Khác';byW[k]=(byW[k]||0)+(+r.amount||0)});
-  const wl=Object.entries(byW).sort((a,b)=>b[1]-a[1]),mW=Math.max(1,...wl.map(w=>w[1]));
-  $('byWho').innerHTML=wl.length?wl.map(([k,val])=>`<div class="bar"><span>${esc(k)}</span><div class="meter m"><span style="width:${val/mW*100}%"></span></div><span class="v">${vnd(val)}<small>${Math.round(val/tOut*100)}%</small></span></div>`).join(''):'<div class="empty">Chưa có dữ liệu.</div>';
+  drawStats();
   const fw=$('fWho'),fv=fw.value;fw.innerHTML='<option value="">Mọi người</option>'+S.members.map(x=>`<option>${esc(x)}</option>`).join('');fw.value=fv;
   drawList();
 }
+/** Thống kê › Theo danh mục / Theo người theo khoảng thời gian đang chọn (mặc định "Tháng đang xem" — tính như trước). */
+function drawStats(){
+  watchRangeFor(K,drawStats);drawRangeBar($('kRng1'),K);drawRangeBar($('kRng2'),K);
+  const isM=rangeOf(K)==='month',B=S.budgets||{},kout=rangeRows(K).filter(r=>r.type==='chi'),kTot=kout.reduce((a,r)=>a+(+r.amount||0),0);
+  const sum=(K.ready||isM)?rangeLabel(K)+' · tổng chi '+vnd(kTot)+(isM?'':' (ngân sách tháng chỉ hiện khi xem theo tháng)'):'Đang tải…';
+  $('kSum1').textContent=sum;$('kSum2').textContent=sum;
+  const byC={};kout.forEach(r=>byC[r.cat]=(byC[r.cat]||0)+(+r.amount||0));
+  const names=[...new Set([...Object.keys(byC),...Object.keys(isM?B:{})])].sort((a,b)=>(byC[b]||0)-(byC[a]||0));
+  const maxC=Math.max(1,...names.map(c=>Math.max(byC[c]||0,isM?+B[c]||0:0)));
+  $('byCat').innerHTML=names.length?names.map(c=>{const val=byC[c]||0,b=isM?+B[c]||0:0,over=b&&val>b;
+    return `<div class="bar"><span>${esc(c)}</span><div class="meter m"><span class="${over?'over':''}" style="width:${val/maxC*100}%;${over?'':'background:'+(COLOR[c]||'#7a7f8c')}"></span></div><span class="v">${vnd(val)}${b?`<small>${over?'vượt '+vnd(val-b):'còn '+vnd(b-val)}</small>`:''}</span></div>`}).join(''):'<div class="empty">Chưa có khoản chi nào.</div>';
+  const byW={};kout.forEach(r=>{const k=r.who||'Khác';byW[k]=(byW[k]||0)+(+r.amount||0)});
+  const wl=Object.entries(byW).sort((a,b)=>b[1]-a[1]),mW=Math.max(1,...wl.map(w=>w[1]));
+  $('byWho').innerHTML=wl.length?wl.map(([k,val])=>`<div class="bar"><span>${esc(k)}</span><div class="meter m"><span style="width:${val/mW*100}%"></span></div><span class="v">${vnd(val)}<small>${Math.round(val/(kTot||1)*100)}%</small></span></div>`).join(''):'<div class="empty">Chưa có dữ liệu.</div>';
+}
 function drawList(){
+  watchRangeFor(H,drawList);drawRangeBar($('hRng'),H);
+  const isM=rangeOf(H)==='month',src=rangeRows(H),curY=today().slice(0,4);
   const q=$('q').value.trim().toLowerCase(),fw=$('fWho').value,ft=$('fType').value;
-  const rows=S.rows.filter(r=>(!fw||r.who===fw)&&(!ft||r.type===ft)&&(!q||((r.note||'')+' '+r.cat+' '+(r.who||'')).toLowerCase().includes(q)))
+  const rows=src.filter(r=>(!fw||r.who===fw)&&(!ft||r.type===ft)&&(!q||((r.note||'')+' '+r.cat+' '+(r.who||'')).toLowerCase().includes(q)))
     .sort((a,b)=>(String(b.date)+(b.at||'')).localeCompare(String(a.date)+(a.at||'')));
-  if(!rows.length){$('list').innerHTML=`<div class="empty">${S.rows.length?'Không có khoản nào khớp.':'Tháng này chưa ghi khoản nào.'}</div>`;return}
-  const days={};rows.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
+  const tI=rows.reduce((a,r)=>a+(r.type==='thu'?+r.amount||0:0),0),tO=rows.reduce((a,r)=>a+(r.type==='chi'?+r.amount||0:0),0);
+  $('hSum').textContent=(!isM&&!H.ready)?'Đang tải…':rangeLabel(H)+' · '+rows.length+' khoản · thu '+vnd(tI)+' · chi '+vnd(tO);
+  if(!rows.length){$('list').innerHTML=`<div class="empty">${(!isM&&!H.ready)?'Đang tải…':src.length?'Không có khoản nào khớp.':isM?'Tháng này chưa ghi khoản nào.':rangeOf(H)?'Chưa ghi khoản nào trong khoảng này.':'Sổ chưa ghi khoản nào.'}</div>`;return}
+  // nhiều khoản (toàn bộ lịch sử) → hiện dần từng 300 khoản, bấm "Xem thêm"
+  const shown=rows.slice(0,H.limit),rest=rows.length-shown.length;
+  const days={};shown.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   $('list').innerHTML=Object.entries(days).map(([d,rs])=>{const sum=rs.reduce((a,r)=>a+(r.type==='chi'?-1:1)*(+r.amount||0),0);const dt=new Date(d+'T00:00');
-    return `<div class="day"><h3><span>${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]||''}, ${dt.getDate()}/${dt.getMonth()+1}</span><span>${sum<0?'−':'+'}${vnd(Math.abs(sum))}</span></h3>`+rs.map(r=>
+    return `<div class="day"><h3><span>${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]||''}, ${dt.getDate()}/${dt.getMonth()+1}${String(dt.getFullYear())!==curY?'/'+dt.getFullYear():''}</span><span>${sum<0?'−':'+'}${vnd(Math.abs(sum))}</span></h3>`+rs.map(r=>
       `<div class="tx ${r._wait?'wait':''} ${S.armed===r.id?'armed':''}" data-id="${esc(r.id)}"><i style="background:${COLOR[r.cat]||'#7a7f8c'}"></i><div class="t">${esc(r.cat)}<small>${esc([r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · '))||'&nbsp;'}</small></div><div class="a ${r.type==='thu'?'in':''} ${isSave(r.cat)?'sv':''}">${r.type==='thu'?'+':'−'}${vnd(r.amount)}</div>${S.armed===r.id?`<div class="acts"><button class="pen" data-edit="${esc(r.id)}" aria-label="Sửa khoản này">${PEN}</button><button class="del" data-del="${esc(r.id)}" aria-label="Xoá khoản này">${TRASH}</button></div>`:''}</div>`).join('')+'</div>'}).join('')
+    +(rest>0?`<button class="btn ghost more" id="hMore" type="button">Xem thêm (còn ${rest} khoản)</button>`:'')
     +'<p class="lphint">Ấn giữ vào khoản khoảng 1 giây để hiện cây bút (sửa) và thùng rác (xoá)</p>';
 }
 /* ===== Trang: thanh công cụ lớn ở trên, mỗi mục một trang; Thống kê và Cài đặt có nhánh con ===== */
@@ -588,25 +639,27 @@ $('list').addEventListener('pointermove',e=>{if(Math.abs(e.clientX-lp.x)>10||Mat
 $('list').addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerdown',e=>{if(S.armed&&!e.target.closest('.tx.armed'))disarm()},true);
 $('list').onclick=async e=>{
+  if(e.target.closest('#hMore')){H.limit+=300;drawList();return}
   if(lp.fired){lp.fired=false;return}   // nhả tay sau khi ấn giữ: không mở sửa
   const d=e.target.closest('[data-del]');
   if(d){const id=d.dataset.del;
     if(S.armed!==id)return;
-    S.armed=null;clearTimeout(S.at);lastDel=S.rows.find(r=>r.id===id);S.rows=S.rows.filter(r=>r.id!==id);render();
+    S.armed=null;clearTimeout(S.at);lastDel=rangeRows(H).find(r=>r.id===id)||S.rows.find(r=>r.id===id);S.rows=S.rows.filter(r=>r.id!==id);H.rows=H.rows.filter(r=>r.id!==id);K.rows=K.rows.filter(r=>r.id!==id);render();
     DB.delTx(BOOK.id,id).catch(e=>toast('Chưa xoá được: '+(e.code||e.message)));sheetDel(id);
     toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true);
     return}
   // chạm thường vào khoản không làm gì (tránh lỡ tay); chỉ sửa bằng cây bút hiện ra sau khi ấn giữ
   const ed=e.target.closest('[data-edit]');
   if(!ed){if(S.armed)disarm();return}
-  const r=S.rows.find(x=>x.id===ed.dataset.edit);S.armed=null;clearTimeout(S.at);if(!r)return;
+  const r=rangeRows(H).find(x=>x.id===ed.dataset.edit)||S.rows.find(x=>x.id===ed.dataset.edit);S.armed=null;clearTimeout(S.at);if(!r)return;
   // khoản có danh mục đã bị xoá khỏi danh sách → chọn "Khác" và điền sẵn tên cũ
   const inList=(r.type==='thu'?S.catsIn:S.catsOut).includes(r.cat);
   S.editId=r.id;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   showPage('ghi');window.scrollTo({top:0,behavior:'smooth'});
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};
-['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',drawList));
+['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',()=>{H.limit=300;drawList()}));
+bindRange($('hRng'),H,()=>{H.limit=300;drawList()});bindRange($('kRng1'),K,drawStats);bindRange($('kRng2'),K,drawStats);
 function shiftMonth(k){const [y,m]=S.month.split('-').map(Number),d=new Date(y,m-1+k,1);S.month=d.getFullYear()+'-'+pad(d.getMonth()+1);load()}
 $('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);$('reload').onclick=()=>load();
 

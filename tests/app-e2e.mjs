@@ -432,6 +432,38 @@ try {
   await A.screenshot({ path: SHOTS + '/08-xu-huong-theo-danh-muc.png', fullPage: true });
   await A.click('#trMode [data-m=tong]');
 
+  console.log('G4. Sổ ghi + Thống kê: chọn khoảng thời gian (thêm vào, xem theo tháng vẫn giữ)');
+  // Chi trong sổ: tháng này 777k (6 khoản), tháng 9 năm nay: Ăn uống "Cơm trưa" 40k (17/09)
+  await A.showFor('#list');
+  await waitText(A, '#hSum', /Toàn bộ lịch sử · 7 khoản/, 15000).catch(() => {});
+  ok((await text(A, '#hSum')).includes('Toàn bộ lịch sử · 7 khoản') && (await text(A, '#hSum')).includes('chi 817.000') && (await text(A, '#list')).includes('40.000'),
+    'Sổ ghi mặc định hiện TOÀN BỘ lịch sử (cả khoản tháng 9): ' + await text(A, '#hSum'));
+  await A.selectOption('#hRng select', 'month');
+  ok((await text(A, '#hSum')).includes('6 khoản') && !(await text(A, '#list')).includes('40.000'), 'chọn "Tháng đang xem" → chỉ khoản của tháng ở thanh trên (như trước)');
+  await A.selectOption('#hRng select', 'custom');
+  await A.fill('#hRng [data-r=from]', '2026-09-01'); await A.fill('#hRng [data-r=to]', '2026-09-30');
+  await waitText(A, '#hSum', /01\/09\/2026 – 30\/09\/2026 · 1 khoản/, 15000).catch(() => {});
+  ok((await text(A, '#hSum')).includes('01/09/2026 – 30/09/2026 · 1 khoản') && (await text(A, '#list')).includes('40.000'), 'tự chọn từ ngày–đến ngày (01/09–30/09) → đúng 1 khoản trong khoảng: ' + await text(A, '#hSum'));
+  const old = A.locator('#list .tx', { hasText: '40.000' });
+  await old.scrollIntoViewIfNeeded(); const ob = await old.boundingBox();
+  await A.mouse.move(ob.x + 40, ob.y + ob.height / 2); await A.mouse.down(); await A.waitForTimeout(1600); await A.mouse.up();
+  await old.locator('[data-edit]').click();
+  ok((await A.inputValue('#date')) === '2026-09-17' && (await A.locator('#save').textContent()) === 'Cập nhật', 'khoản cũ (17/09) vẫn sửa được: ấn giữ → cây bút → mở đúng khoản');
+  await A.fill('#amt', '45000'); await A.click('#save');
+  await A.showFor('#list');
+  await waitText(A, '#list', /45\.000/, 15000).catch(() => {});
+  ok((await text(A, '#list')).includes('45.000') && !(await text(A, '#list')).includes('40.000'), 'sửa khoản tháng 9 thành 45.000 → danh sách trong khoảng cập nhật ngay');
+  await A.selectOption('#hRng select', 'all');
+  await A.showFor('#byCat');
+  ok((await text(A, '#kSum1')).includes('tổng chi 777.000'), 'Thống kê › Theo danh mục mặc định vẫn theo tháng đang xem: ' + await text(A, '#kSum1'));
+  await A.selectOption('#kRng1 select', 'all');
+  await waitText(A, '#kSum1', /tổng chi 822\.000/, 15000).catch(() => {});
+  ok((await text(A, '#kSum1')).includes('Toàn bộ lịch sử · tổng chi 822.000') && /Ăn uống.*215\.000/.test(await text(A, '#byCat')), 'Thống kê chọn "Toàn bộ lịch sử" → cộng cả khoản cũ (Ăn uống 45k + 120k + 50k = 215.000): ' + await text(A, '#kSum1'));
+  await A.showFor('#byWho');
+  ok((await text(A, '#kSum2')).includes('822.000'), 'Theo người dùng chung khoảng thời gian với Theo danh mục');
+  await A.screenshot({ path: SHOTS + '/09-thong-ke-khoang-thoi-gian.png', fullPage: true });
+  await A.selectOption('#kRng2 select', 'month');
+
   console.log('H. Mời ra, đăng xuất');
   await A.showFor('#bkMembers');
   const rmBtn = () => A.locator('#bkMembers .mrow', { hasText: 'Bố Tuấn' }).locator('button');
