@@ -37,7 +37,7 @@ export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', 
   const ws1 = XLSX.utils.aoa_to_sheet(detail, { cellDates: true });
   for (let i = 1; i < detail.length; i++) {
     const a = ws1[XLSX.utils.encode_cell({ r: i, c: 0 })]; if (a) a.z = 'dd/mm/yyyy';
-    const e = ws1[XLSX.utils.encode_cell({ r: i, c: 4 })]; if (e) e.z = '#,##0';
+    const e = ws1[XLSX.utils.encode_cell({ r: i, c: 4 })]; if (e) e.z = Number.isInteger(e.v) ? '#,##0' : '#,##0.##';   // số lẻ (12,5) vẫn hiện phần lẻ
   }
   ws1['!cols'] = [{ wch: 12 }, { wch: 6 }, { wch: 16 }, { wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
   ws1['!autofilter'] = { ref: 'A1:G' + Math.max(1, detail.length) };
@@ -56,7 +56,7 @@ export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', 
   for (const k of Object.keys(ws2)) {
     if (k[0] === '!') continue;
     const cell = ws2[k];
-    if (typeof cell.v === 'number') cell.z = '#,##0';
+    if (typeof cell.v === 'number') cell.z = Number.isInteger(cell.v) ? '#,##0' : '#,##0.##';
   }
   for (const r of pctRows) { const c = ws2[XLSX.utils.encode_cell({ r, c: 2 })]; if (c) c.z = '0.0%'; }
   ws2['!cols'] = [{ wch: 28 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];

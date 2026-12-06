@@ -43,6 +43,39 @@ final class QuickAdd {
 
     static String dots(long n) { return String.format(Locale.GERMANY, "%,d", n); }
 
+    /** Số tiền có số lẻ (từ 2.9.5): "," là dấu thập phân (tối đa 2 chữ số), "." ngăn nghìn. "1.234,5" → 1234.5 */
+    static double parseAmt(String s) {
+        if (s == null) return 0;
+        int i = s.indexOf(',');
+        String ip = (i < 0 ? s : s.substring(0, i)).replaceAll("[^0-9]", "");
+        String dp = i < 0 ? "" : s.substring(i + 1).replaceAll("[^0-9]", "");
+        if (dp.length() > 2) dp = dp.substring(0, 2);
+        if (ip.length() > 13) ip = ip.substring(0, 13);
+        try { return Double.parseDouble((ip.isEmpty() ? "0" : ip) + "." + (dp.isEmpty() ? "0" : dp)); } catch (Exception e) { return 0; }
+    }
+
+    /** Chữ trong ô đang gõ: chèn "." ngăn nghìn, giữ dấu "," và phần lẻ đang gõ ("12," · "1.234,5"). */
+    static String amtText(String s) {
+        if (s == null) return "";
+        int i = s.indexOf(',');
+        String ip = (i < 0 ? s : s.substring(0, i)).replaceAll("[^0-9]", "");
+        String dp = i < 0 ? "" : s.substring(i + 1).replaceAll("[^0-9]", "");
+        if (dp.length() > 2) dp = dp.substring(0, 2);
+        if (ip.length() > 13) ip = ip.substring(0, 13);
+        if (ip.isEmpty() && i < 0) return "";
+        return dots(ip.isEmpty() ? 0 : Long.parseLong(ip)) + (i >= 0 ? "," + dp : "");
+    }
+
+    /** 45000 → "45.000"; 12.5 → "12,5"; 1234.05 → "1.234,05". */
+    static String money(double v) {
+        double r = Math.round(v * 100) / 100.0, a = Math.abs(r);
+        long ip = (long) Math.floor(a);
+        long d = Math.round((a - ip) * 100);
+        String out = (r < 0 ? "-" : "") + dots(ip);
+        if (d > 0) { String ds = String.format(Locale.US, "%02d", d); if (ds.endsWith("0")) ds = ds.substring(0, 1); out += "," + ds; }
+        return out;
+    }
+
     /** Danh mục của sổ đang dùng (app gửi xuống khi mở sổ); chưa có thì dùng mặc định. */
     static List<String> categories(Context c, boolean thu) {
         List<String> l = Store.list(c, thu ? "catsIn" : "catsOut");
@@ -76,11 +109,12 @@ final class QuickAdd {
         return out;
     }
 
-    static Result write(Context c, boolean thu, long amount, String cat, String note, boolean newCategory) throws Exception {
+    static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory) throws Exception {
         return write(c, thu, amount, cat, note, newCategory, null);
     }
 
-    static Result write(Context c, boolean thu, long amount, String cat, String note, boolean newCategory, String method) throws Exception {
+    static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory, String method) throws Exception {
+        amount = Math.round(amount * 100) / 100.0;   // số lẻ tối đa 2 chữ số
         if (amount <= 0) return new Result(false, "Số tiền không hợp lệ");
         FirebaseUser u = Fb.auth(c).getCurrentUser();
         String bookId = Store.get(c, "bookId", "");
@@ -90,7 +124,7 @@ final class QuickAdd {
         String date = Store.today();
         Map<String, Object> d = new HashMap<>();
         d.put("type", thu ? "thu" : "chi");
-        d.put("amount", amount);
+        d.put("amount", amount == Math.floor(amount) ? (Object) (long) amount : (Object) amount);   // số chẵn vẫn lưu kiểu số nguyên như trước
         d.put("cat", cat);
         d.put("note", trim(note == null ? "" : note, 300));
         d.put("who", trim(Store.get(c, "name", ""), 60));
@@ -124,7 +158,7 @@ final class QuickAdd {
             Api.addRow(c, sr);
         }
 
-        String what = (thu ? "+" : "−") + Store.vnd(amount) + " · " + cat + (note == null || note.isEmpty() ? "" : " (" + note + ")");
+        String what = (thu ? "+" : "−") + money(amount) + " ₫ · " + cat + (note == null || note.isEmpty() ? "" : " (" + note + ")");
         try {
             Tasks.await(t, 6, TimeUnit.SECONDS);
             return new Result(true, "✓ " + Store.hhmm() + " đã ghi " + what);

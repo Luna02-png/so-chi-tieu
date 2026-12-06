@@ -54,6 +54,7 @@ public class QuickAddActivity extends Activity {
     private TextView btnCatList;
     private TextView tvMsg;
     private boolean formatting = false;
+    private int decPos = -1;   // vị trí dấu "." hoặc "," vừa gõ trong ô số tiền
     private boolean lockMode = false;
     private BroadcastReceiver rx;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -279,19 +280,30 @@ public class QuickAddActivity extends Activity {
         });
 
         // Ô 2: Số tiền
-        etAmt = input("Số tiền (đồng)", InputType.TYPE_CLASS_NUMBER, 24);
+        etAmt = input("Số tiền (đồng)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 24);
+        // nhận cả "." và "," (bàn phím máy tiếng Anh có "."): cả hai đều thành dấu thập phân ","
+        etAmt.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.,"));
+        etAmt.setRawInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etAmt.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams lpAmt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpAmt.setMargins(0, dp(8), 0, 0);
         col.addView(etAmt, lpAmt);
         etAmt.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
-            @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                decPos = -1;
+                if (!formatting && before == 0 && count == 1 && start < s.length() && (s.charAt(start) == '.' || s.charAt(start) == ',')) decPos = start;
+            }
             @Override public void afterTextChanged(Editable s) {
                 if (formatting) return;
                 formatting = true;
-                long n = QuickAdd.digits(s.toString());
-                String f = n > 0 ? QuickAdd.dots(n) : "";
+                String v = s.toString();
+                // vừa gõ "." hoặc "," = dấu thập phân; đã có phần lẻ thì bỏ dấu gõ thêm
+                if (decPos >= 0 && decPos < v.length()) {
+                    String rest = v.substring(0, decPos) + v.substring(decPos + 1);
+                    v = rest.indexOf(',') >= 0 ? rest : v.substring(0, decPos) + "," + v.substring(decPos + 1);
+                }
+                String f = QuickAdd.amtText(v);
                 if (!f.equals(s.toString())) { etAmt.setText(f); etAmt.setSelection(f.length()); }
                 formatting = false;
             }
@@ -589,11 +601,11 @@ public class QuickAddActivity extends Activity {
         return c;
     }
 
-    private long amt() { return QuickAdd.digits(etAmt.getText().toString()); }
+    private double amt() { return QuickAdd.parseAmt(etAmt.getText().toString()); }
 
-    private void setAmt(long n) {
-        if (n > 9_999_999_999_999L) n = 9_999_999_999_999L;
-        etAmt.setText(n > 0 ? QuickAdd.dots(n) : "");
+    private void setAmt(double n) {
+        if (n > 9_999_999_999_999d) n = 9_999_999_999_999d;
+        etAmt.setText(n > 0 ? QuickAdd.money(n) : "");
         etAmt.setSelection(etAmt.getText().length());
     }
 
@@ -651,7 +663,7 @@ public class QuickAddActivity extends Activity {
     private void save() {
         tvMsg.setTextColor(RED);
         tvMsg.setVisibility(View.VISIBLE);
-        long amount = amt();
+        double amount = amt();
         if (amount <= 0) { tvMsg.setText("Nhập số tiền trước nhé."); etAmt.requestFocus(); return; }
         String cat = String.valueOf(spCat.getSelectedItem());
         boolean isNew0 = false;

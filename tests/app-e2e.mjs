@@ -334,6 +334,30 @@ try {
   let gone = false; for (let i = 0; i < 30 && !gone; i++) { await A.waitForTimeout(500); gone = !CT().some(r => r[4] === 15000); }
   ok(gone, 'xoá khoản trong app → Google Sheet cũng bỏ khoản đó');
 
+  console.log('F2b. Số tiền có số lẻ · xoá thì tổng cập nhật · nút Huỷ khi ấn giữ');
+  const money = t => Number(String(t).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+  await A.showFor('#amt'); await A.click('#tOut'); await A.fill('#amt', '');
+  await A.locator('#amt').pressSequentially('1234.5');
+  ok((await A.inputValue('#amt')) === '1.234,5', 'gõ "1234.5" → ô số tiền hiện "1.234,5" (dấu "." gõ vào thành dấu thập phân, "." ngăn nghìn tự chèn)');
+  await A.locator('#amt').pressSequentially('.7');
+  ok((await A.inputValue('#amt')) === '1.234,57', 'đã có phần lẻ thì dấu gõ thêm bị bỏ; tối đa 2 chữ số lẻ → "1.234,57"');
+  const chi0 = money(await text(A, '#sOut')), bal0 = money(await text(A, '#bal'));
+  await A.click('#cats [data-c="Ăn uống"]'); await A.fill('#note', 'so le'); await A.click('#save');
+  const sole = () => A.locator('#list .tx', { hasText: 'so le' });
+  await A.showFor('#list'); await sole().waitFor({ timeout: 8000 });
+  ok(/1\.234,57 ₫/.test(await sole().locator('.a').textContent()) && Math.abs(money(await text(A, '#sOut')) - chi0 - 1234.57) < 0.001, 'lưu khoản 1.234,57 ₫ → Sổ ghi hiện đúng số lẻ, Tổng chi tăng đúng 1.234,57');
+  const holdRow = async loc => { await A.waitForTimeout(400); await loc().scrollIntoViewIfNeeded(); const bx = await loc().boundingBox();
+    await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up(); await A.waitForTimeout(300); };
+  await holdRow(sole);
+  ok(await sole().locator('[data-cancel]').count() === 1 && /Huỷ/.test(await sole().locator('[data-cancel]').textContent()), 'ấn giữ → cạnh thùng rác có nút "Huỷ"');
+  await sole().locator('[data-cancel]').click(); await A.waitForTimeout(200);
+  ok(await A.locator('#list [data-edit], #list [data-del], #list [data-cancel]').count() === 0 && await sole().count() === 1 && (await A.locator('#save').textContent()) !== 'Cập nhật', 'bấm "Huỷ" → ẩn ngay bút + thùng rác (không chờ 6 giây), không sửa, không xoá');
+  await holdRow(sole);
+  await sole().locator('[data-del]').click();
+  ok(/Đã xoá khoản chi 1\.234,57 ₫ · tổng chi giảm, còn lại tăng theo/.test(await text(A, '#tMsg')), 'xoá → báo rõ "Đã xoá khoản chi 1.234,57 ₫ · tổng chi giảm, còn lại tăng theo"');
+  await A.waitForTimeout(2500);
+  ok(await sole().count() === 0 && Math.abs(money(await text(A, '#sOut')) - chi0) < 0.001 && Math.abs(money(await text(A, '#bal')) - bal0) < 0.001, 'xoá xong (chờ máy chủ 2,5 giây): khoản không quay lại, Tổng chi và Còn lại về đúng số trước khi ghi');
+
   console.log('F3. Xuất Excel');
   await A.selectOption('#xlScope', 'all');
   await A.click('#xlBtn');

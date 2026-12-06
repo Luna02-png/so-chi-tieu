@@ -192,7 +192,7 @@ export async function saveBook(bookId, patch) {
 function cleanTx(r) {
   const date = String(r.date || '').slice(0, 10);
   return {
-    type: r.type === 'thu' ? 'thu' : 'chi', amount: Math.round(Number(r.amount) || 0),
+    type: r.type === 'thu' ? 'thu' : 'chi', amount: Math.round((Number(r.amount) || 0) * 100) / 100,   // cho phép số lẻ tới 2 chữ số
     cat: String(r.cat || 'Khác').slice(0, 60), note: String(r.note || '').slice(0, 300),
     who: String(r.who || '').slice(0, 60), method: String(r.method || '').slice(0, 40),
     date, month: date.slice(0, 7), by: me ? me.uid : '', at: r.at || new Date().toISOString(), updatedAt: new Date().toISOString()
