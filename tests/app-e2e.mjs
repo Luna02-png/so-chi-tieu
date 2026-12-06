@@ -552,6 +552,52 @@ try {
   await A.selectOption('#trWho', '');
   ok((await text(A, '#trSum')).includes('tổng chi 822.000') && !(await text(A, '#trSum')).includes('Bố Tuấn'), 'chọn lại "Mọi người" → như cũ');
 
+  console.log('G9. Số dư: Tiền chi tiêu + Tiết kiệm');
+  {
+    const num = t => Number(String(t || '').replace(/[^\d,−-]/g, '').replace('−', '-').replace(',', '.')) || 0;
+    await A.showFor('#fundG');
+    ok(/Chưa nhập/.test(await text(A, '#fundG')) && await A.isHidden('#fundS'), 'chưa nhập số dư → Ghi chép có ô "Nhập số dư", Sổ ghi chưa hiện số dư');
+    await A.locator('#fundG [data-fund]').click();
+    ok(await A.isVisible('#fdSpend') && await A.isHidden('#mvBox'), 'bấm "Nhập số dư ›" → mở Cài đặt › Số dư (chưa có Chuyển quỹ)');
+    await A.locator('#fdSpend').pressSequentially('3045228'); await A.locator('#fdSave').pressSequentially('22467764');
+    ok((await A.inputValue('#fdSpend')) === '3.045.228', 'ô số dư tự chấm nghìn: 3.045.228');
+    await A.click('#fdSet');
+    await waitText(A, '#fdSpendG', /3\.045\.228/);
+    ok(/22\.467\.764/.test(await text(A, '#fdSaveG')), 'lưu số dư → Tiền chi tiêu 3.045.228 ₫, Tiết kiệm 22.467.764 ₫; các khoản đã ghi trước đó KHÔNG cộng trừ thêm');
+    await waitText(B, '#fdSpendG', /3\.045\.228/);
+    ok(true, 'sổ chung: máy Bố cũng thấy đúng số dư');
+    const add = async (type, amount, cat, note) => { await A.showFor('#amt'); await A.click(type === 'thu' ? '#tIn' : '#tOut'); await A.fill('#amt', amount); await A.click(`#cats [data-c="${cat}"]`); await A.fill('#note', note); await A.click('#save'); };
+    await add('thu', '500000', 'Lương', 'hoa hong sd');
+    await add('chi', '50000', 'Ăn uống', 'an trua sd');
+    await waitText(A, '#fdSpendG', /3\.495\.228/);
+    ok(/22\.467\.764/.test(await text(A, '#fdSaveG')), 'ghi Thu 500.000 + Chi 50.000 → Tiền chi tiêu 3.495.228, Tiết kiệm KHÔNG đổi');
+    await add('chi', '1000000', 'Tiết kiệm', 'bo tiet kiem sd');
+    await waitText(A, '#fdSpendG', /2\.495\.228/);
+    ok(/23\.467\.764/.test(await text(A, '#fdSaveG')), 'ghi Chi "Tiết kiệm" 1.000.000 → Tiền chi tiêu 2.495.228, Tiết kiệm 23.467.764');
+    // sửa khoản ghi sau lúc chốt → số dư tính lại; lúc tạo khoản giữ nguyên
+    await A.showFor('#list'); const row = () => A.locator('#list .tx', { hasText: 'an trua sd' });
+    await A.waitForTimeout(400); await row().scrollIntoViewIfNeeded(); const bx = await row().boundingBox();
+    await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up(); await A.waitForTimeout(300);
+    await row().locator('[data-edit]').click(); await A.fill('#amt', '80000'); await A.click('#save');
+    await waitText(A, '#fdSpendG', /2\.465\.228/);
+    ok(true, 'sửa khoản chi 50.000 → 80.000 → Tiền chi tiêu tự tính lại 2.465.228');
+    await A.showFor('#fundS');
+    ok(await A.isVisible('#fundS') && /2\.465\.228/.test(await text(A, '#fundS')) && /mỗi ngày/.test(await text(A, '#fundS')), 'Sổ ghi hiện số dư ở đầu + mức nên tiêu mỗi ngày đến hết tháng');
+    await A.showFor('#mvBox');
+    ok(await A.isVisible('#mvBox') && (await A.textContent('#fdSet')) === 'Chỉnh số dư', 'đã có số dư → có Chuyển quỹ, nút đổi thành "Chỉnh số dư"');
+    await A.selectOption('#mvDir', 'save'); await A.fill('#mvAmt', '200000'); await A.click('#mvBtn');
+    await waitText(A, '#fdSpendG', /2\.665\.228/);
+    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')) && /Tiết kiệm → Chi tiêu/.test(await text(A, '#mvList')), 'Chuyển quỹ 200.000 từ Tiết kiệm → Tiền chi tiêu 2.665.228, Tiết kiệm 23.267.764, có dòng lịch sử');
+    const sOut = await text(A, '#sOut');
+    await A.fill('#fdSpend', '1.000.000'); await A.click('#fdSet');
+    await waitText(A, '#fdSpendG', /^1\.000\.000/);
+    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')) && (await text(A, '#sOut')) === sOut, 'Chỉnh số dư Tiền chi tiêu = 1.000.000 → Tiết kiệm giữ nguyên, Tổng chi tháng không đổi');
+    await add('chi', '30000', 'Ăn uống', 'sau chinh sd');
+    await waitText(A, '#fdSpendG', /^970\.000/);
+    ok(true, 'sau khi chỉnh, khoản chi mới 30.000 → Tiền chi tiêu 970.000 (khoản cũ không tính lại)');
+    await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
+  }
+
   console.log('H. Mời ra, đăng xuất');
   await A.showFor('#bkMembers');
   const rmBtn = () => A.locator('#bkMembers .mrow', { hasText: 'Bố Tuấn' }).locator('button');

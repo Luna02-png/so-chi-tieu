@@ -182,7 +182,7 @@ export function addCategory(bookId, type, name) {
   return updateDoc(bookRef(bookId), { [type === 'thu' ? 'catsIn' : 'catsOut']: arrayUnion(String(name).slice(0, 60)) });
 }
 export async function saveBook(bookId, patch) {
-  const allow = ['name', 'catsOut', 'catsIn', 'methods', 'budgets', 'extraPeople', 'sheet', 'gsheet'];
+  const allow = ['name', 'catsOut', 'catsIn', 'methods', 'budgets', 'extraPeople', 'sheet', 'gsheet', 'funds'];
   const p = {};
   for (const k of allow) if (k in patch) p[k] = patch[k];
   await updateDoc(bookRef(bookId), p);
@@ -242,6 +242,42 @@ export async function importTx(bookId, rows, onProgress) {
     if (onProgress) onProgress(Math.min(i + 400, rows.length), rows.length);
   }
   return n;
+}
+
+/* ---------------- Số dư: Tiền chi tiêu + Tiết kiệm ----------------
+ * books/{b}.funds = { since: ISO lúc chốt, spend, save, moves: [{id, from:'save'|'spend', amount, note, at}], by }
+ * Số dư = số chốt + các khoản GHI SAU lúc chốt (theo `at` = lúc tạo khoản, sửa không đổi):
+ *   Thu → cộng Tiền chi tiêu · Chi → trừ Tiền chi tiêu · Chi danh mục "Tiết kiệm" → trừ Tiền chi tiêu, cộng Tiết kiệm
+ *   Chuyển quỹ (moves) → chuyển giữa 2 quỹ, không tính thu/chi. "Chỉnh số dư" = chốt lại (since mới, moves rỗng). */
+const noDia = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+export const isSaveCat = c => noDia(c).includes('tiet kiem');
+const r2 = v => Math.round(v * 100) / 100;
+export function fundBalances(f, rows) {
+  if (!f || !f.since) return null;
+  let spend = Number(f.spend) || 0, save = Number(f.save) || 0, n = 0;
+  for (const r of rows || []) {
+    if (!(String(r.at || '') > f.since)) continue;
+    const v = Number(r.amount) || 0; n++;
+    if (r.type === 'thu') spend += v;
+    else { spend -= v; if (isSaveCat(r.cat)) save += v; }
+  }
+  for (const m of f.moves || []) { const v = Number(m.amount) || 0; if (m.from === 'save') { save -= v; spend += v; } else { spend -= v; save += v; } }
+  return { spend: r2(spend), save: r2(save), count: n };
+}
+/** Theo dõi các khoản ghi sau lúc chốt số dư. */
+export function watchSince(bookId, since, cb, err) {
+  return onSnapshot(query(txCol(bookId), where('at', '>', since)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err);
+}
+/** Chốt số dư (lần đầu hoặc "Chỉnh số dư"): từ lúc này các khoản ghi mới tự cộng/trừ. */
+export function setFunds(bookId, spend, save) {
+  const f = { since: new Date().toISOString(), spend: r2(Number(spend) || 0), save: r2(Number(save) || 0), moves: [], by: me ? me.uid : '' };
+  return updateDoc(bookRef(bookId), { funds: f }).then(() => f);
+}
+/** Chuyển tiền giữa 2 quỹ (from = 'save' rút tiết kiệm ra tiêu; 'spend' bỏ vào tiết kiệm). */
+export function moveFunds(bookId, f, from, amount, note) {
+  const m = { id: newId(), from: from === 'save' ? 'save' : 'spend', amount: r2(Number(amount) || 0), note: String(note || '').slice(0, 100), at: new Date().toISOString() };
+  if (!(m.amount > 0)) throw new Error('Số tiền không hợp lệ');
+  return updateDoc(bookRef(bookId), { 'funds.moves': arrayUnion(m) }).then(() => m);
 }
 
 /* ---------------- Xu hướng (tuần/tháng/quý/năm) — cùng cách tính với Code.gs ---------------- */

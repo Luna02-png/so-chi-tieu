@@ -54,6 +54,9 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .kv div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .kv b{display:block;font-size:19px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fund{margin-bottom:12px}.fund .kv{margin-top:8px}.fund .kv b{font-size:21px}.fund .sv b{color:var(--s6)}.fund .neg{color:var(--red)}
+.fund .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}.fund .lnk{background:none;border:0;color:var(--cob);font:600 14px Roboto,sans-serif;padding:6px 0;min-height:36px}
+.mvl{margin-top:8px}.mvl div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .meter{height:12px;background:var(--card);border:1px solid var(--line);border-radius:99px;overflow:hidden}
 .meter span{display:block;height:100%;background:var(--cob);border-radius:99px;transition:width .3s}
 .meter span.over{background:var(--red)}
@@ -187,6 +190,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 </section>
 
 <section class="band" style="padding-top:0" data-pg="ghi">
+  <div class="panel fund" id="fundG"></div>
   <div class="panel">
     <div class="cap">Còn lại tháng này</div>
     <div class="big" id="bal">0 ₫</div>
@@ -221,6 +225,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
 
 <section class="band" data-pg="so">
   <h2>Sổ ghi</h2>
+  <div class="panel fund" id="fundS" hidden></div>
   <div class="rng" id="hRng"></div>
   <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option></select></div>
   <p class="cap" id="hSum"></p>
@@ -234,6 +239,21 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" luôn nằm trên màn hình khoá và thanh thông báo; chạm vào là mở bảng ghi nhanh (không hiện số tiền).</div></div><input type="checkbox" id="nOn"></div>
     <div id="pinBox"></div>
     <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt thông báo</button></div>
+  </div>
+  <div class="sec" id="fundSec" data-sub="sd">
+    <b>Số dư</b>
+    <p class="note">Nhập số tiền thật đang có. Các khoản đã ghi <b>trước</b> lúc lưu coi như đã nằm trong số này. Từ sau đó app tự tính: <b>Thu</b> cộng vào Tiền chi tiêu, <b>Chi</b> trừ Tiền chi tiêu, <b>Chi "Tiết kiệm"</b> chuyển từ Tiền chi tiêu sang Tiết kiệm (không phải tiền tiêu). Tiết kiệm chỉ tăng khi bạn bỏ tiền vào.</p>
+    <div class="two"><div><label for="fdSpend">Tiền chi tiêu</label><input id="fdSpend" inputmode="decimal" placeholder="0"></div><div><label for="fdSave">Tiết kiệm</label><input id="fdSave" inputmode="decimal" placeholder="0"></div></div>
+    <p class="note" id="fdInfo"></p>
+    <div class="actions"><button class="btn" id="fdSet" type="button">Lưu số dư</button></div>
+    <div id="mvBox" hidden>
+      <b style="display:block;margin-top:18px">Chuyển quỹ</b>
+      <p class="note">Chuyển tiền giữa 2 quỹ, không tính là thu hay chi. VD: rút tiết kiệm ra để tiêu.</p>
+      <label for="mvDir">Chuyển</label><select id="mvDir"><option value="save">Tiết kiệm → Tiền chi tiêu (rút ra tiêu)</option><option value="spend">Tiền chi tiêu → Tiết kiệm</option></select>
+      <div class="two"><div><label for="mvAmt">Số tiền</label><input id="mvAmt" inputmode="decimal" placeholder="0"></div><div><label for="mvNote">Ghi chú</label><input id="mvNote" maxlength="100" placeholder="Không bắt buộc"></div></div>
+      <div class="actions"><button class="btn ghost" id="mvBtn" type="button">Chuyển</button></div>
+      <div class="mvl" id="mvList"></div>
+    </div>
   </div>
   <div class="sec" id="bookSec" data-sub="so">
     <b>Sổ đang dùng</b>
@@ -426,7 +446,7 @@ DB.onAuth(async u=>{
   try{const p=await DB.ensureProfile();await openBook(p.activeBookId);show('app');try{A.webOk()}catch(e){}try{$('verInfo').textContent=verText()}catch(e){}setTimeout(()=>otaRun(false),3000)}
   catch(e){$('boot').innerHTML='<p class="warn">Không mở được sổ: '+esc(e.message)+'. Kiểm tra mạng rồi mở lại app.</p>'}
 });
-function stopAll(){stopRange(H);stopRange(K);if(typeof stopGsWatch==='function')stopGsWatch();unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
+function stopAll(){stopFunds();stopRange(H);stopRange(K);if(typeof stopGsWatch==='function')stopGsWatch();unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];if(unsubMonth){try{unsubMonth()}catch(e){}unsubMonth=null}}
 async function openBook(id){
   stopAll();BOOK={id};MEMBERS=[];S.rows=ls.get('m_'+id+'_'+S.month,[]);T.loaded=false;
   DB.setActiveBook(id).catch(()=>{});
@@ -452,7 +472,7 @@ function onBookChange(){
   CFG.name=myName();
   setCfg({bookId:BOOK.id,bookName:BOOK.name,name:myName(),url:sheetOn()?BOOK.sheet.url:'',key:sheetOn()?BOOK.sheet.key:''});
   $('bookName').textContent=BOOK.name;
-  render();drawSettings();trWhoOpts();trDmOpts();drawGs();if(gsMine()){startGsWatch();gsMaybeResync()}else stopGsWatch();
+  watchFunds();render();drawSettings();trWhoOpts();trDmOpts();drawGs();if(gsMine()){startGsWatch();gsMaybeResync()}else stopGsWatch();
   if(!T.loaded){T.loaded=true;loadTrend()}
   syncMembersToSheet();
 }
@@ -503,7 +523,7 @@ $('amt').addEventListener('input',()=>{const el=$('amt');let v=el.value;
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;setAmt(q==='x'?amtVal()*1000:q==='0'?0:amtVal()+Number(q))};
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;drawForm();if(S.cat===OTHER)$('newCat').focus()}};
 $('tOut').onclick=()=>{S.type='chi';drawForm()};$('tIn').onclick=()=>{S.type='thu';drawForm()};
-function resetForm(){S.editId=null;S.editCat='';S.editOrig='';setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
+function resetForm(){S.editId=null;S.editAt='';S.editCat='';S.editOrig='';setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
 $('cancel').onclick=resetForm;
 
 async function sendRow(r){
@@ -525,6 +545,7 @@ $('f').addEventListener('submit',async e=>{
     if((!nm||sameCat(nm,OTHER))&&S.editOrig!==OTHER){$('newCat').focus();toast('Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.');return}
     if(nm&&!sameCat(nm,OTHER)){const hit=(S.type==='chi'?S.catsOut:S.catsIn).find(x=>sameCat(x,nm));if(hit)cat=hit;else if(S.editCat&&sameCat(nm,S.editCat))cat=S.editCat;else{cat=nm;addCat=nm}}}
   const r={id:S.editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),type:S.type,amount,cat,who:$('who').value,note:$('note').value.trim(),method:$('method').value,date};
+  if(S.editId&&S.editAt)r.at=S.editAt;   // sửa khoản: giữ lúc tạo (số dư chỉ tính khoản ghi sau lúc chốt)
   if(!S.editId&&r.method!==CFG.method){setCfg({method:r.method});CFG.method=r.method}
   if(!BOOK||!BOOK.id){toast('Sổ chưa mở xong, thử lại sau giây lát');return}
   const wasEdit=!!S.editId;
@@ -538,6 +559,49 @@ $('f').addEventListener('submit',async e=>{
   if(res.ok&&!res.queued)toast(r.date.slice(0,7)!==S.month?'Đã lưu vào tháng '+Number(r.date.slice(5,7))+'/'+r.date.slice(0,4):(wasEdit?'Đã cập nhật':'Đã lưu '+vnd(amount))+(addCat?' · thêm danh mục "'+addCat+'"':''));
 });
 
+/* ===== Số dư: Tiền chi tiêu + Tiết kiệm (books/{b}.funds; cách tính ở fb.js fundBalances) ===== */
+const FD={since:'',rows:[],unsub:null};
+function stopFunds(){if(FD.unsub){try{FD.unsub()}catch(e){}}FD.unsub=null;FD.since='';FD.rows=[]}
+function watchFunds(){const f=BOOK&&BOOK.funds,since=f&&f.since||'';
+  if(since===FD.since&&(FD.unsub||!since))return;
+  stopFunds();FD.since=since;if(!since)return;const id=BOOK.id;
+  FD.unsub=DB.watchSince(id,since,rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
+function fundNow(){const f=BOOK&&BOOK.funds;if(!f||!f.since)return null;
+  // khoản vừa ghi trên máy này (chưa lên máy chủ) cũng tính luôn: gộp với khoản trong tháng đang xem
+  const m=new Map(FD.rows.map(r=>[r.id,r]));for(const r of S.rows)if(String(r.at||'')>f.since)m.set(r.id,r);
+  return DB.fundBalances(f,[...m.values()])}
+const numIn=s=>{s=String(s||'').replace(/\s|₫/g,'');s=s.includes(',')?s.replace(/\./g,'').replace(',','.'):s.replace(/\./g,'');const v=Number(s.replace(/[^\d.]/g,''));return s&&isFinite(v)?Math.round(v*100)/100:NaN};
+const fmtIn=v=>{const a=Math.round((+v||0)*100)/100,i=Math.trunc(Math.abs(a)),d=Math.round((Math.abs(a)-i)*100);return (a<0?'-':'')+String(i).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(d?','+String(d).padStart(2,'0').replace(/0$/,''):'')};
+for(const id of ['fdSpend','fdSave','mvAmt'])$(id).addEventListener('input',e=>{const el=e.target,[i,d]=el.value.replace(/[^\d,]/g,'').split(',');let o=(i||'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.');if(d!==undefined)o+=','+d.slice(0,2);el.value=o});
+const sgn=v=>(v<0?'−':'')+vnd(Math.abs(v));
+function drawFunds(){if(!BOOK)return;const b=fundNow();
+  const g=$('fundG'),s=$('fundS');
+  if(!b){g.innerHTML='<div class="hd"><div><b>Số dư</b><div class="cap">Chưa nhập số tiền đang có (Tiền chi tiêu, Tiết kiệm).</div></div><button class="lnk" type="button" data-fund>Nhập số dư ›</button></div>';s.hidden=true;s.innerHTML='';drawFundSec(null);return}
+  const t=new Date(),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),left=dim-t.getDate()+1,per=Math.max(0,b.spend)/left;
+  const h=`<div class="hd"><b>Số dư hiện có</b><button class="lnk" type="button" data-fund>Chuyển · Chỉnh ›</button></div>
+  <div class="kv"><div><span class="cap">Tiền chi tiêu</span><b class="${b.spend<0?'neg':''}" id="${'X'}Spend" data-amt="${b.spend}">${sgn(b.spend)}</b></div><div class="sv"><span class="cap">Tiết kiệm</span><b class="${b.save<0?'neg':''}" id="${'X'}Save" data-amt="${b.save}">${sgn(b.save)}</b></div></div>
+  <p class="cap" style="margin:8px 0 0">${b.spend>0?'Còn '+left+' ngày đến hết tháng · mỗi ngày tiêu tối đa khoảng <b data-amt="'+Math.round(per)+'">'+vnd(Math.round(per))+'</b>':'Tiền chi tiêu đã hết — cân nhắc chuyển từ Tiết kiệm hoặc chỉnh lại số dư.'}</p>`;
+  g.innerHTML=h.replace(/XSpend/g,'fdSpendG').replace(/XSave/g,'fdSaveG');s.innerHTML=h.replace(/XSpend/g,'fdSpendS').replace(/XSave/g,'fdSaveS');s.hidden=false;drawFundSec(b)}
+function drawFundSec(b){const f=BOOK&&BOOK.funds;
+  if(document.activeElement!==$('fdSpend')&&document.activeElement!==$('fdSave')&&!FD.typed){$('fdSpend').value=b?fmtIn(b.spend):'';$('fdSave').value=b?fmtIn(b.save):''}
+  $('fdSet').textContent=b?'Chỉnh số dư':'Lưu số dư';$('mvBox').hidden=!b;
+  $('fdInfo').textContent=b?'Đã chốt lúc '+new Date(f.since).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'})+' với Tiền chi tiêu '+vnd(f.spend)+', Tiết kiệm '+vnd(f.save)+'. Từ đó: '+b.count+' khoản ghi, '+(f.moves||[]).length+' lần chuyển quỹ. Số trên app lệch số thật (quên ghi, phí ngân hàng…) thì sửa 2 ô trên rồi bấm "Chỉnh số dư" — không ảnh hưởng thống kê thu chi.':'';
+  $('mvList').innerHTML=(f&&f.moves||[]).slice().reverse().slice(0,10).map(m=>`<div><span>${new Date(m.at).toLocaleDateString('vi-VN')} · ${m.from==='save'?'Tiết kiệm → Chi tiêu':'Chi tiêu → Tiết kiệm'}${m.note?' · '+esc(m.note):''}</span><b data-amt="${+m.amount||0}">${vnd(m.amount)}</b></div>`).join('')}
+['fdSpend','fdSave'].forEach(id=>$(id).addEventListener('input',()=>{FD.typed=true}));
+document.addEventListener('click',e=>{if(e.target.closest('[data-fund]'))showPage('cd','sd')});
+$('fdSet').onclick=()=>{const sp=numIn($('fdSpend').value),sv=numIn($('fdSave').value);
+  if(!isFinite(sp)){$('fdSpend').focus();toast('Nhập số Tiền chi tiêu đang có');return}
+  if(!isFinite(sv)){$('fdSave').focus();toast('Nhập số Tiết kiệm đang có (không có thì nhập 0)');return}
+  if(!BOOK||!BOOK.id)return;const had=!!(BOOK.funds&&BOOK.funds.since);
+  DB.setFunds(BOOK.id,sp,sv).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)));
+  FD.typed=false;document.activeElement.blur();toast((had?'Đã chỉnh số dư: ':'Đã lưu số dư: ')+'Tiền chi tiêu '+vnd(sp)+' · Tiết kiệm '+vnd(sv))};
+$('mvBtn').onclick=()=>{const a=numIn($('mvAmt').value),f=BOOK&&BOOK.funds;if(!f||!f.since)return;
+  if(!(a>0)){$('mvAmt').focus();toast('Nhập số tiền cần chuyển');return}
+  const from=$('mvDir').value;
+  try{DB.moveFunds(BOOK.id,f,from,a,$('mvNote').value.trim()).catch(e=>toast('Chưa chuyển được: '+(e.code||e.message)))}catch(e){toast(e.message);return}
+  $('mvAmt').value='';$('mvNote').value='';document.activeElement.blur();
+  toast('Đã chuyển '+vnd(a)+(from==='save'?' từ Tiết kiệm sang Tiền chi tiêu':' từ Tiền chi tiêu sang Tiết kiệm'))};
+
 /* ===== Tải dữ liệu ===== */
 function load(){if(BOOK&&BOOK.id){watchMonth();scheduleTrend()}}
 function showPending(){CFG=Object.assign(getCfg(),{name:myName()});const n=CFG.queue||0;$('pending').hidden=!n;if(n)$('pending').innerHTML=`${n} khoản chưa gửi sang Google Sheet (mất mạng). <button class="chip sm" id="retry" style="margin-left:6px">Gửi ngay</button>`}
@@ -548,7 +612,7 @@ window.onBack=()=>{if(S.editId){resetForm();return true}return false};
 /* ===== Vẽ ===== */
 function render(){
   const [y,m]=S.month.split('-');$('mLbl').textContent='T'+Number(m)+'/'+y;
-  drawForm();
+  drawForm();drawFunds();
   const out=S.rows.filter(r=>r.type==='chi'),inn=S.rows.filter(r=>r.type==='thu');
   const tOut=out.reduce((a,r)=>a+(+r.amount||0),0),tIn=inn.reduce((a,r)=>a+(+r.amount||0),0),bal=tIn-tOut;
   $('sIn').textContent=vnd(tIn);$('sOut').textContent=vnd(tOut);
@@ -603,7 +667,7 @@ function drawList(){
 const IC={ghi:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',so:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
   tk:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',cd:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
 const PAGES=[['ghi','Ghi chép'],['so','Sổ ghi'],['tk','Thống kê'],['cd','Cài đặt']];
-const SUBS={tk:[['xu','Xu hướng'],['dm','Theo danh mục'],['ng','Theo người']],cd:[['gn','Ghi nhanh'],['so','Sổ đang dùng'],['cac','Các sổ'],['gs','Google Sheet & Excel'],['tk','Tài khoản']]};
+const SUBS={tk:[['xu','Xu hướng'],['dm','Theo danh mục'],['ng','Theo người']],cd:[['gn','Ghi nhanh'],['sd','Số dư'],['so','Sổ đang dùng'],['cac','Các sổ'],['gs','Google Sheet & Excel'],['tk','Tài khoản']]};
 const NAV={pg:'ghi',sub:{tk:'xu',cd:'gn'}};
 try{const v=JSON.parse(localStorage.getItem('nav')||'null');if(v&&PAGES.some(p=>p[0]===v.pg)){NAV.pg=v.pg;Object.assign(NAV.sub,v.sub||{})}}catch(e){}
 $('nav').innerHTML=PAGES.map(([k,t])=>`<button type="button" data-nav="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${t}</button>`).join('');
@@ -696,7 +760,7 @@ $('list').onclick=async e=>{
   const r=rangeRows(H).find(x=>x.id===ed.dataset.edit)||S.rows.find(x=>x.id===ed.dataset.edit);S.armed=null;clearTimeout(S.at);if(!r)return;
   // khoản có danh mục đã bị xoá khỏi danh sách → chọn "Khác" và điền sẵn tên cũ
   const inList=(r.type==='thu'?S.catsIn:S.catsOut).includes(r.cat);
-  S.editId=r.id;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
+  S.editId=r.id;S.editAt=r.at||'';S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   showPage('ghi');window.scrollTo({top:0,behavior:'smooth'});
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};
