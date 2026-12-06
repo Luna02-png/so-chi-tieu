@@ -10,6 +10,8 @@
 - **Miễn phí hết**: Firebase gói Spark, không dùng dịch vụ trả phí (không SMS, không Blaze).
 - **Làm và test ổn rồi mới giao**: chỉ báo xong khi CI đạt hết (Code.gs, luật Firestore, app 3 người, máy ảo Android 14).
 - **Giữ nguyên logic đang chạy ổn**: yêu cầu mới là **thêm vào**, không tự thiết kế lại phần cũ (VD: xem theo tháng vẫn là mặc định).
+- **Không tự gỡ/bỏ** chức năng nào đang có (cái giúp app tối ưu thì giữ); chỉ gỡ khi chủ app nói rõ "bỏ / gỡ" cái đó.
+- Chức năng phần **giao diện** chỉ lên điện thoại sau khi CI đạt hết (tự cập nhật, bấm "Dùng ngay" ở thanh vàng); phần **Android** (bảng màn hình khoá, thông báo ghim) phải cài APK mới (thanh vàng "Cập nhật"). Báo chủ app rõ cái nào cần cài APK.
 - **Mỗi thay đổi**: cập nhật file này (đủ chức năng + yêu cầu), đẩy lên Project doc, lưu bộ nhớ.
 - Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu (chủ app không phải dân kỹ thuật). Máy chủ app: **Xiaomi, HyperOS, giao diện máy tiếng Anh**; cả nhà (chồng, con) dùng Android.
 - **Không** đưa link/mã của file Sheet gia đình (link Apps Script `…/exec`, mã file) vào code, repo hay APK.
@@ -107,6 +109,7 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | 40 | 06/12 | "Xoá giao dịch mà không cập nhật lại số, vẫn cộng thêm?" | Đã kiểm tra: xoá thì Tổng chi giảm, Sổ ghi/Thống kê/Xu hướng cập nhật; **Còn lại tăng** là đúng (bớt 1 khoản chi). Thêm câu báo rõ khi xoá + bài test xoá trên Firebase giả lập. Đang chờ chủ app cho biết nếu khoản đã xoá hiện lại | web |
 | 41 | 06/12 | Cho điền số thập phân | Số lẻ tối đa 2 chữ số trong app và bảng màn hình khoá | web + 2.9.5 |
 | 42 | 06/12 | Ấn giữ rồi đổi ý: thêm nút **Huỷ** cạnh thùng rác, khỏi chờ 6 giây | Làm | web |
+| 43 | 06/12 | Hỏi số thập phân và nút Huỷ đâu rồi; cập nhật đủ chức năng; cái nào tối ưu thì giữ, **chỉ gỡ khi chủ app bảo** | Quy tắc (mục A); 2 chức năng lên máy sau khi test đạt | — |
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
