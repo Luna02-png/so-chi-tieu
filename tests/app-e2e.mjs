@@ -562,7 +562,7 @@ try {
     await A.locator('#fdSpend').pressSequentially('3045228'); await A.locator('#fdSave').pressSequentially('22467764');
     ok((await A.inputValue('#fdSpend')) === '3.045.228', 'ô số dư tự chấm nghìn: 3.045.228');
     await A.click('#fdSet');
-    await waitText(A, '#fdSpendG', /3\.045\.228/).catch(async e => { console.log('    [debug] toast=' + await text(A, '#tMsg') + ' | fundG=' + await text(A, '#fundG') + ' | funds=' + await A.evaluate(() => JSON.stringify(BOOK && BOOK.funds)) + ' | errs=' + A._errs.join(' || ')); await A.screenshot({ path: SHOTS + '/14-loi-so-du.png' }); throw e; });
+    await waitText(A, '#fdSpendG', /3\.045\.228/).catch(async e => { console.log('    [debug] toast=' + await text(A, '#tMsg') + ' | fundG=' + await text(A, '#fundG') + ' | funds=' + await A.evaluate(() => document.querySelector('#fdInfo').textContent + ' set=' + document.querySelector('#fdSet').textContent) + ' | errs=' + A._errs.join(' || ')); await A.screenshot({ path: SHOTS + '/14-loi-so-du.png' }); throw e; });
     ok(/22\.467\.764/.test(await text(A, '#fdSaveG')), 'lưu số dư → Tiền chi tiêu 3.045.228 ₫, Tiết kiệm 22.467.764 ₫; các khoản đã ghi trước đó KHÔNG cộng trừ thêm');
     await waitText(B, '#fdSpendG', /3\.045\.228/);
     ok(true, 'sổ chung: máy Bố cũng thấy đúng số dư');
