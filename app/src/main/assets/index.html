@@ -194,6 +194,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <div class="panel">
     <div class="cap">Còn lại tháng này</div>
     <div class="big" id="bal">0 ₫</div>
+    <div class="cap" id="balNet" hidden></div>
     <div class="kv"><div><span class="cap">Tổng thu</span><b id="sIn" style="color:var(--grn)">0</b></div><div><span class="cap">Tổng chi</span><b id="sOut" style="color:var(--red)">0</b></div></div>
     <div id="budBox" style="margin-top:12px" hidden><div class="cap" style="display:flex;justify-content:space-between"><span>Ngân sách chi</span><span id="budTxt"></span></div><div class="meter" style="margin-top:6px"><span id="budBar"></span></div></div>
     <div class="cap" style="margin-top:14px">Chi theo ngày</div>
@@ -594,7 +595,15 @@ const numIn=s=>{s=String(s||'').replace(/\s|₫/g,'');s=s.includes(',')?s.replac
 const fmtIn=v=>{const a=Math.round((+v||0)*100)/100,i=Math.trunc(Math.abs(a)),d=Math.round((Math.abs(a)-i)*100);return (a<0?'-':'')+String(i).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(d?','+String(d).padStart(2,'0').replace(/0$/,''):'')};
 for(const id of ['fdSpend','fdSave','mvAmt'])$(id).addEventListener('input',e=>{const el=e.target,[i,d]=el.value.replace(/[^\d,]/g,'').split(',');let o=(i||'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.');if(d!==undefined)o+=','+d.slice(0,2);el.value=o});
 const sgn=v=>(v<0?'−':'')+vnd(Math.abs(v));
-function drawFunds(){if(!BOOK)return;const b=fundNow();
+/* "Còn lại tháng này": đã nhập Số dư và đang xem tháng hiện tại → = Tiền chi tiêu (số tiền thật còn để tiêu, khớp Số dư);
+   dòng nhỏ bên dưới vẫn giữ Thu − Chi trong tháng. Chưa nhập Số dư, hoặc xem tháng khác → như cũ (Thu − Chi của tháng). */
+function drawBal(){const el=$('bal'),nt=$('balNet');if(!el)return;
+  const net=(+S.mIn||0)-(+S.mOut||0);let b=null;
+  try{if(S.month===today().slice(0,7))b=fundNow()}catch(e){b=null}
+  const v=b?b.spend:net;
+  el.textContent=(v<0?'−':'')+vnd(Math.abs(v));el.style.color=v<0?'var(--red)':'';el.dataset.amt=Math.abs(v);
+  if(nt){nt.hidden=!b;nt.innerHTML=b?'Khớp Tiền chi tiêu ở Số dư · Thu − Chi trong tháng: <b data-amt="'+Math.abs(net)+'">'+(net<0?'−':'')+vnd(Math.abs(net))+'</b>':''}}
+function drawFunds(){if(!BOOK)return;const b=fundNow();drawBal();
   const g=$('fundG'),s=$('fundS');
   if(!b){g.innerHTML='<div class="hd"><div><b>Số dư</b><div class="cap">Chưa nhập số tiền đang có (Tiền chi tiêu, Tiết kiệm).</div></div><button class="lnk" type="button" data-fund>Nhập số dư ›</button></div>';s.hidden=true;s.innerHTML='';drawFundSec(null);return}
   const t=new Date(),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),left=dim-t.getDate()+1,per=Math.max(0,b.spend)/left;
@@ -636,8 +645,7 @@ function render(){
   const out=S.rows.filter(r=>r.type==='chi'),inn=S.rows.filter(r=>r.type==='thu');
   const tOut=out.reduce((a,r)=>a+(+r.amount||0),0),tIn=inn.reduce((a,r)=>a+(+r.amount||0),0),bal=tIn-tOut;
   $('sIn').textContent=vnd(tIn);$('sOut').textContent=vnd(tOut);
-  $('sIn').dataset.amt=tIn;$('sOut').dataset.amt=tOut;$('bal').dataset.amt=Math.abs(bal);
-  $('bal').textContent=(bal<0?'−':'')+vnd(Math.abs(bal));$('bal').style.color=bal<0?'var(--red)':'';
+  $('sIn').dataset.amt=tIn;$('sOut').dataset.amt=tOut;S.mIn=tIn;S.mOut=tOut;drawBal();
   const B=S.budgets||{},tB=Object.values(B).reduce((a,v)=>a+(+v||0),0);
   $('budBox').hidden=!tB;
   if(tB){const p=tOut/tB*100;$('budTxt').textContent=vnd(tOut)+' / '+vnd(tB);$('budBar').style.width=Math.min(100,p)+'%';$('budBar').classList.toggle('over',p>100)}

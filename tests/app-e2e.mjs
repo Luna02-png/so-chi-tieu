@@ -609,6 +609,12 @@ try {
     await add('chi', '30000', 'Ăn uống', 'sau chinh sd');
     await waitText(A, '#fdSpendG', /^970\.000/);
     ok(true, 'sau khi chỉnh, khoản chi mới 30.000 → Tiền chi tiêu 970.000 (khoản cũ không tính lại)');
+    // "Còn lại tháng này" khớp Tiền chi tiêu khi đã nhập Số dư (yêu cầu #49); xem tháng khác vẫn là Thu − Chi như cũ
+    await A.click('#mLbl'); await A.click('#mpNow'); await A.showFor('#bal'); await A.waitForTimeout(500);
+    ok(/^970\.000/.test(await text(A, '#bal')) && /Thu − Chi trong tháng/.test(await text(A, '#balNet')), '"Còn lại tháng này" = Tiền chi tiêu 970.000 (khớp Số dư); dòng nhỏ vẫn ghi Thu − Chi trong tháng: ' + (await text(A, '#balNet')));
+    await A.click('#mPrev'); await A.waitForTimeout(800);
+    ok(await A.isHidden('#balNet') && !/^970\.000/.test(await text(A, '#bal')), 'xem tháng trước → "Còn lại" là Thu − Chi của tháng đó như cũ (' + (await text(A, '#bal')) + ')');
+    await A.click('#mNext'); await A.waitForTimeout(500);
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
   }
 
