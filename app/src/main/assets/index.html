@@ -73,7 +73,9 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .leftbar{margin:0 0 8px}.tx .t.lft{color:#a86d00}
 .spact{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.spact .ok{color:var(--grn)}.spact .bad{color:var(--red)}
 .trtx{margin-top:16px}.trh{display:flex;justify-content:space-between;align-items:center;gap:8px}.trh b{font-size:16px}
-.trtx .lnk,.spbox .lnk,.spl .lnk{background:none;border:0;color:var(--cob);font:600 14px Roboto,sans-serif;padding:6px 0;min-height:36px;white-space:nowrap}
+#cats.multi .chip[aria-pressed=true]::before{content:"✓";font-weight:700}#cats.multi .chip[aria-pressed=true] i{display:none}
+.lblrow{display:flex;justify-content:space-between;align-items:center;gap:8px}.lblrow label{margin:10px 0 4px}.lblrow .lnk{padding:6px 0 2px}
+.trtx .lnk,.spbox .lnk,.lblrow .lnk{background:none;border:0;color:var(--cob);font:600 14px Roboto,sans-serif;padding:6px 0;min-height:36px;white-space:nowrap}
 .trtx .tx{-webkit-user-select:none;user-select:none}
 .day{margin-top:14px}.day h3{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 2px;display:flex;justify-content:space-between}
 .tx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
@@ -186,11 +188,10 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="tt"><button type="button" class="out" id="tOut" aria-pressed="true">− Khoản chi</button><button type="button" class="in" id="tIn" aria-pressed="false">+ Khoản thu</button></div>
     <input class="amt" id="amt" inputmode="decimal" placeholder="0 ₫" aria-label="Số tiền">
     <div class="row" id="quick"></div>
-    <label>Danh mục</label><div class="row" id="cats"></div>
+    <div class="lblrow"><label>Danh mục</label><button type="button" class="lnk" id="spOn">☑ Chọn nhiều danh mục</button></div><div class="row" id="cats"></div>
     <div id="newCatBox" hidden><input id="newCat" maxlength="40" placeholder="Gõ danh mục cụ thể, VD: Tiết kiệm" aria-label="Tên danh mục mới" autocapitalize="sentences"><p class="note" id="newCatHint">"Khác" thì gõ rõ là khác gì. Tên mới được thêm vào sổ, lần sau chọn luôn.</p></div>
-    <div class="spl"><button type="button" class="lnk" id="spOn">Chia cho nhiều danh mục ›</button></div>
     <div id="spBox" class="spbox" hidden>
-      <p class="cap" style="margin:0 0 6px">1 khoản tiền chia cho nhiều danh mục (VD mua vàng: phần để dành + phần làm quà) — app lưu thành từng khoản riêng.</p>
+      <p class="cap" style="margin:0 0 6px">Đang chọn nhiều danh mục: chạm thêm danh mục ở trên (chạm lại để bỏ), rồi nhập số tiền từng phần. App lưu thành từng khoản riêng (VD mua vàng: phần tích lũy + phần làm quà).</p>
       <div id="spRows"></div>
       <div class="spact"><button type="button" class="chip sm" id="spAdd">+ Thêm danh mục</button><span class="cap" id="spLeft"></span></div>
       <button type="button" class="lnk" id="spOff">Bỏ chia, về 1 danh mục</button>
@@ -567,7 +568,7 @@ async function readClip(){try{if(A&&A.readClipboard)return A.readClipboard()||''
 document.addEventListener('paste',e=>{const el=e.target;if(!el||!el.matches||!el.matches('#amt,#fdSpend,#fdSave,#mvAmt,[data-b],.spAmt'))return;
   const t=(e.clipboardData||window.clipboardData).getData('text'),v=pasteNum(t);if(!(v>0))return;
   e.preventDefault();el.value=fmt(el.matches('[data-b]')?Math.round(v):v);if(el.id==='amt')amtPrev='';el.dispatchEvent(new Event('input',{bubbles:true}))},true);
-$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;drawForm();if(S.cat===OTHER)$('newCat').focus()}};
+$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(S.split){spPick(b.dataset.c);return}S.cat=b.dataset.c;drawForm();if(S.cat===OTHER)$('newCat').focus()};
 $('tOut').onclick=()=>{S.type='chi';drawForm()};$('tIn').onclick=()=>{S.type='thu';drawForm()};
 function resetForm(){S.editLeft=false;S.editRow=null;S.editId=null;S.editAt='';S.editCat='';S.editOrig='';S.editGrp=null;S.split=null;setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
 $('cancel').onclick=resetForm;
@@ -586,9 +587,9 @@ async function sendRow(r){
 const spList=()=>(S.type==='chi'?S.catsOut:S.catsIn).filter(x=>x!==OTHER);
 const r2=v=>Math.round((+v||0)*100)/100;
 function spNum(el){const p=amtParse(el.value);return Math.min(9999999999999,Number((p.ip||'0')+'.'+(p.dp||'0'))||0)}
-function drawSplit(){const on=!!S.split&&(!S.editId||S.editLeft),box=$('spBox');if(!box)return;
-  box.hidden=!on;$('spOn').hidden=on||(!!S.editId&&!S.editLeft);$('cats').hidden=on;if(on)$('newCatBox').hidden=true;
-  if(!on)return;const L=spList();
+function drawSplit(){const on=!!S.split,box=$('spBox');if(!box)return;
+  box.hidden=!on;$('spOn').hidden=on;$('cats').hidden=false;if(on)$('newCatBox').hidden=true;
+  spChips();if(!on)return;const L=spList();
   S.split.forEach(p=>{if(p.cat&&p.cat!=='__new'&&!L.includes(p.cat))p.cat=''});
   $('spRows').innerHTML=S.split.map((p,i)=>`<div class="sprow" data-i="${i}">
     <select class="spCat" aria-label="Danh mục phần ${i+1}"><option value="">Chọn danh mục</option>${L.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}<option value="__new"${p.cat==='__new'?' selected':''}>＋ Danh mục mới…</option></select>
@@ -597,7 +598,16 @@ function drawSplit(){const on=!!S.split&&(!S.editId||S.editLeft),box=$('spBox');
     ${p.cat==='__new'?`<input class="spNew" maxlength="40" placeholder="Tên danh mục mới, VD: Quà tặng" aria-label="Tên danh mục mới phần ${i+1}" value="${esc(p.newName||'')}">`:''}
   </div>`).join('');
   spSync()}
-function spSync(){if(!S||!S.split||(S.editId&&!S.editLeft))return;const tot=amtVal(),p0=S.split[0];
+/* #54: đang chọn nhiều → chip nào có trong các phần thì sáng; chạm chip = thêm phần danh mục đó / chạm lại = bỏ */
+function spChips(){const on=!!(S&&S.split),sel=new Set(on?S.split.map(p=>p.cat==='__new'?OTHER:p.cat):[]);
+  $('cats').classList.toggle('multi',on);
+  $('cats').querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',on?sel.has(b.dataset.c):b.dataset.c===S.cat))}
+function spPick(c){const sp=S.split,isNew=c===OTHER,key=isNew?'__new':c,i=sp.findIndex(p=>p.cat===key);
+  if(i>=0&&!isNew){if(sp.length>1){sp.splice(i,1);if(i===0&&sp[0])sp[0].auto=false}else sp[0].cat='';drawSplit();return}
+  let j=sp.findIndex(p=>!p.cat);if(j<0){sp.push({cat:'',amt:0,auto:false});j=sp.length-1}
+  sp[j].cat=key;drawSplit();
+  const el=document.querySelector(`#spRows .sprow[data-i="${j}"] ${isNew?'.spNew':'.spAmt'}`);if(el)el.focus()}
+function spSync(){if(!S||!S.split)return;const tot=amtVal(),p0=S.split[0];
   if(p0&&p0.auto&&tot>0){p0.amt=Math.max(0,r2(tot-S.split.slice(1).reduce((a,p)=>a+(+p.amt||0),0)));
     const el=document.querySelector('#spRows .sprow[data-i="0"] .spAmt');if(el&&document.activeElement!==el)el.value=el.dataset.prev=p0.amt?fmt(p0.amt):''}
   const sum=r2(S.split.reduce((a,p)=>a+(+p.amt||0),0)),left=r2((tot||sum)-sum),el=$('spLeft');if(!el)return;
@@ -615,12 +625,12 @@ $('spRows').addEventListener('input',e=>{const row=e.target.closest('.sprow');if
     const q=amtParse(v);el.value=el.dataset.prev=(q.ip||q.sep)?fmt(Number(q.ip||0))+(q.sep?','+q.dp:''):'';p.amt=spNum(el);if(+row.dataset.i===0)p.auto=!p.amt;spSync()}
   else if(e.target.classList.contains('spNew'))p.newName=e.target.value});
 $('spRows').addEventListener('change',e=>{const row=e.target.closest('.sprow');if(!row||!S.split||!e.target.classList.contains('spCat'))return;
-  const p=S.split[+row.dataset.i],was=p.cat;p.cat=e.target.value;
+  const p=S.split[+row.dataset.i],was=p.cat;p.cat=e.target.value;spChips();
   if(p.cat==='__new'||was==='__new'){drawSplit();const n=document.querySelector(`#spRows .sprow[data-i="${row.dataset.i}"] .spNew`);if(n)n.focus()}});
 $('spRows').addEventListener('click',e=>{const d=e.target.closest('.spDel');if(!d||!S.split)return;const i=+d.closest('.sprow').dataset.i;
   S.split.splice(i,1);if(i===0&&S.split[0])S.split[0].auto=false;drawSplit()});
 async function saveSplit(){
-  const L=spList(),ty=S.type,k=ty==='thu'?'catsIn':'catsOut',E=S.editId&&S.editLeft?S.editRow:null,
+  const L=spList(),ty=S.type,k=ty==='thu'?'catsIn':'catsOut',E=S.editId?S.editRow:null,
     focus=(i,c)=>{const el=document.querySelector(`#spRows .sprow[data-i="${i}"] ${c}`);if(el)el.focus()};
   // dòng trống (chưa chọn danh mục, chưa nhập tiền) → bỏ qua; có tiền mà chưa chọn danh mục → tính là chưa chia
   const parts=[];let free=0;
@@ -641,16 +651,20 @@ async function saveSplit(){
   if(add.length){applyLists({[k]:[...S[k].filter(x=>x!==OTHER),...add]});add.forEach(c=>DB.addCategory(BOOK.id,ty,c).catch(e=>toast('Chưa thêm được danh mục: '+(e.code||e.message))))}
   const rows=parts.map(p=>({cat:p.cat,amt:p.amt})),hasLeft=left>=0.005,nid=i=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i;
   let out;
-  if(E){   // chia tiếp phần "Chưa chia": khoản này giữ mã + lúc tạo (còn thiếu thì nó vẫn là "Chưa chia"), các phần mới nối vào cùng nhóm
-    const keep=hasLeft?{cat:LEFT,amt:left}:rows[0],extra=hasLeft?rows:rows.slice(1),oldN=+E.grpN||1,N=oldN+extra.length,
-      grpTotal=r2((+E.grpTotal||0)-(+E.amount||0)+total),g={grp:E.grp,grpN:N,grpTotal},at=E.at?{at:E.at}:{};
-    out=[{...base,...at,id:E.id,amount:keep.amt,cat:keep.cat,grpI:E.grpI,...g},...extra.map((p,j)=>({...base,...at,id:nid(j),amount:p.amt,cat:p.cat,grpI:oldN+1+j,...g}))];
-    const seen=new Set([E.id]);   // các phần khác của nhóm đang có trên máy → sửa lại "Chia i/N của …"
-    [...rangeRows(H),...S.rows].forEach(r=>{if(r.grp!==E.grp||seen.has(r.id))return;seen.add(r.id);
-      if(+r.grpN!==N||Math.abs((+r.grpTotal||0)-grpTotal)>=0.005){const x={...r,grpN:N,grpTotal};delete x._wait;out.push(x)}});
+  const newGrp=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(E){   // sửa 1 khoản rồi chia (#54; phần "Chưa chia" #53): phần đầu giữ mã + lúc tạo của khoản đó, phần mới cùng lúc tạo (Số dư không đổi)
+    const all=[...rows];if(hasLeft)all.push({cat:LEFT,amt:left});const at=E.at?{at:E.at}:{};
+    if(E.grp){   // khoản này vốn là 1 phần của khoản đã chia → nối thêm phần vào cùng nhóm
+      const oldN=+E.grpN||1,N=oldN+all.length-1,grpTotal=r2((+E.grpTotal||0)-(+E.amount||0)+total),g={grp:E.grp,grpN:N,grpTotal};
+      out=all.map((p,j)=>({...base,...at,id:j?nid(j):E.id,amount:p.amt,cat:p.cat,grpI:j?oldN+j:E.grpI,...g}));
+      const seen=new Set([E.id]);   // các phần khác của nhóm đang có trên máy → sửa lại "Chia i/N của …"
+      [...rangeRows(H),...S.rows].forEach(r=>{if(r.grp!==E.grp||seen.has(r.id))return;seen.add(r.id);
+        if(+r.grpN!==N||Math.abs((+r.grpTotal||0)-grpTotal)>=0.005){const x={...r,grpN:N,grpTotal};delete x._wait;out.push(x)}});
+    }else{const n=all.length,grp=newGrp();
+      out=all.map((p,j)=>({...base,...at,id:j?nid(j):E.id,amount:p.amt,cat:p.cat,...(n>1?{grp,grpI:j+1,grpN:n,grpTotal:total}:{})}))}
   }else{
     if(hasLeft)rows.push({cat:LEFT,amt:left});
-    const grp='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),n=rows.length;
+    const grp=newGrp(),n=rows.length;
     out=rows.map((p,i)=>({...base,id:nid(i),amount:p.amt,cat:p.cat,...(n>1?{grp,grpI:i+1,grpN:n,grpTotal:total}:{})}));
   }
   resetForm();let ok=0;
@@ -660,7 +674,7 @@ async function saveSplit(){
   toast(hasLeft?'Đã lưu '+vnd(total)+' · còn '+vnd(left)+' chưa chia đủ'
     :E?'Đã chia xong: '+txt:'Đã lưu '+vnd(total)+(parts.length>1?' chia '+parts.length+' danh mục: ':' · ')+txt)}
 $('f').addEventListener('submit',async e=>{
-  e.preventDefault();if(S.split&&(!S.editId||S.editLeft)){saveSplit();return}const amount=amtVal();
+  e.preventDefault();if(S.split){saveSplit();return}const amount=amtVal();
   if(!amount){$('amt').focus();toast('Nhập số tiền trước nhé.');return}
   const date=$('date').value||today();
   // "Khác" phải gõ rõ là khác gì: gõ tên → danh mục mới (thêm vào sổ); trùng tên có sẵn (không phân biệt hoa thường) → dùng cái có sẵn.
@@ -896,9 +910,9 @@ $('list').onclick=async e=>{
   const r=rangeRows(H).find(x=>x.id===ed.dataset.edit)||S.rows.find(x=>x.id===ed.dataset.edit);S.armed=null;clearTimeout(S.at);if(!r)return;
   // khoản có danh mục đã bị xoá khỏi danh sách → chọn "Khác" và điền sẵn tên cũ
   const inList=(r.type==='thu'?S.catsIn:S.catsOut).includes(r.cat);
-  S.editLeft=isLeft(r);S.editRow=S.editLeft?{...r}:null;S.editId=r.id;S.editAt=r.at||'';S.split=null;S.editGrp=r.grp?{grp:r.grp,grpI:r.grpI,grpN:r.grpN,grpTotal:r.grpTotal}:null;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
+  S.editLeft=isLeft(r);S.editRow={...r};S.editId=r.id;S.editAt=r.at||'';S.split=null;S.editGrp=r.grp?{grp:r.grp,grpI:r.grpI,grpN:r.grpN,grpTotal:r.grpTotal}:null;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   showPage('ghi');window.scrollTo({top:0,behavior:'smooth'});
-  if(S.editLeft)toast('Chọn danh mục cho '+vnd(r.amount)+' chưa chia, hoặc bấm "Chia cho nhiều danh mục"');
+  if(S.editLeft)toast('Chọn danh mục cho '+vnd(r.amount)+' chưa chia, hoặc bấm "Chọn nhiều danh mục"');
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};
 ['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',()=>{H.limit=300;drawList()}));
