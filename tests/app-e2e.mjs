@@ -703,6 +703,36 @@ try {
     const all4 = (await v().allTextContents()).join(' | ');
     ok(await v().count() === 2 && /Ăn uống\s*Chia 1\/2 của 200\.000 ₫.*150\.000/.test(all4) && /Quà tặng\s*Chia 2\/2 của 200\.000 ₫.*50\.000/.test(all4) && Math.abs(m2(await text(A, '#sOut')) - chi2) < 1,
       'khoản cũ thành 2 khoản "Chia 1/2, 2/2 của 200.000 ₫" (Ăn uống 150.000 + Quà tặng 50.000); Tổng chi không đổi: ' + all4.slice(0, 160));
+    // #55 mua chung, không nhớ số tiền từng phần → ghi chung 1 khoản cho nhiều danh mục; nhớ ra thì sửa → chia cụ thể
+    await A.showFor('#amt'); await A.fill('#amt', '300000'); await A.click('#cats [data-c="Ăn uống"]'); await A.click('#spOn'); await A.click('#cats [data-c="Mua sắm"]');
+    await A.click('#save'); await A.waitForTimeout(400);
+    ok(/không nhớ thì tích "Không nhớ số tiền từng phần"/.test(await text(A, '#tMsg')) && await A.isVisible('#spBox'), 'chọn 2 danh mục mà phần 2 chưa có số tiền → nhắc tích "Không nhớ số tiền từng phần", chưa lưu');
+    await A.check('#spMix');
+    ok(await A.isHidden(row(1) + ' .spAmt') && /Ghi chung 300\.000 ₫ cho 2 danh mục/.test(await text(A, '#spLeft')), 'tích "Không nhớ số tiền từng phần" → ẩn ô số tiền từng phần, ghi "Ghi chung 300.000 ₫ cho 2 danh mục"');
+    const chi3 = m2(await text(A, '#sOut'));
+    await A.fill('#note', 'qua chung'); await A.click('#save'); await A.waitForTimeout(600);
+    ok(/Đã lưu 300\.000 ₫ · ghi chung: Ăn uống \+ Mua sắm/.test(await text(A, '#tMsg')), 'lưu → "Đã lưu 300.000 ₫ · ghi chung: Ăn uống + Mua sắm"');
+    const q = () => A.locator('#list .tx', { hasText: 'qua chung' });
+    await A.showFor('#list'); await q().first().waitFor({ timeout: 8000 });
+    const all5 = (await q().allTextContents()).join(' | ');
+    ok(await q().count() === 1 && /Ăn uống \+ Mua sắm\s*ghi chung/.test(all5) && /300\.000/.test(all5) && Math.abs(m2(await text(A, '#sOut')) - chi3 - 300000) < 1, 'Sổ ghi có 1 khoản "Ăn uống + Mua sắm" · ghi chung 300.000; Tổng chi tăng 300.000: ' + all5.slice(0, 120));
+    await A.selectOption('#fType', '__mix'); await A.waitForTimeout(300);
+    ok(await A.locator('#list .tx').count() === 1 && await q().count() === 1, 'lọc "Ghi chung nhiều danh mục" → chỉ hiện khoản ghi chung');
+    await A.selectOption('#fType', ''); await A.waitForTimeout(300);
+    await q().first().evaluate(e => e.scrollIntoView({ block: 'center' })); await A.waitForTimeout(300);
+    const qb = await q().first().boundingBox();
+    await A.mouse.move(qb.x + 40, qb.y + qb.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up(); await A.waitForTimeout(300);
+    await q().first().locator('[data-edit]').click(); await A.waitForTimeout(300);
+    ok(await A.isChecked('#spMix') && await A.locator('#spRows .sprow').count() === 2 && (await A.inputValue(row(2) + ' .spCat')) === 'Mua sắm', 'sửa khoản ghi chung → mở sẵn 2 danh mục, đang tích "ghi chung"');
+    await A.uncheck('#spMix'); await A.locator(row(2) + ' .spAmt').pressSequentially('100000');
+    ok((await A.inputValue(row(1) + ' .spAmt')) === '200.000', 'nhớ ra: bỏ tích, Mua sắm 100.000 → Ăn uống tự còn 200.000');
+    await A.click('#save'); await A.waitForTimeout(600);
+    await A.showFor('#list'); await q().nth(1).waitFor({ timeout: 8000 });
+    const all6 = (await q().allTextContents()).join(' | ');
+    ok(await q().count() === 2 && /Ăn uống\s*Chia 1\/2 của 300\.000 ₫.*200\.000/.test(all6) && /Mua sắm\s*Chia 2\/2 của 300\.000 ₫.*100\.000/.test(all6) && !/ghi chung/.test(all6) && Math.abs(m2(await text(A, '#sOut')) - chi3 - 300000) < 1,
+      'khoản ghi chung thành 2 khoản chia cụ thể; Tổng chi không đổi: ' + all6.slice(0, 160));
+    const fb = await A.evaluate(() => DB.fundBalances({ since: '2000-01-01T00:00:00.000Z', spend: 1000, save: 0 }, [{ type: 'chi', amount: 100, cat: 'Tiết kiệm + Quà tặng', mix: ['Tiết kiệm', 'Quà tặng'], at: '2026-01-01T00:00:00.000Z' }, { type: 'chi', amount: 50, cat: 'Tiết kiệm', at: '2026-01-01T00:00:00.000Z' }]));
+    ok(fb.spend === 850 && fb.save === 50, 'Số dư: khoản ghi chung có Tiết kiệm chỉ trừ Tiền chi tiêu (không biết phần tiết kiệm) — spend 850, save 50: ' + JSON.stringify(fb));
     await A.showFor('#amt'); await A.fill('#amt', '200000'); await A.click('#spOn');
     await A.click('#spOff');
     ok(await A.isHidden('#spBox') && await A.isVisible('#cats'), '"Bỏ chia, về 1 danh mục" → trở lại chọn 1 danh mục như cũ');

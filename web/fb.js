@@ -197,7 +197,9 @@ function cleanTx(r) {
     who: String(r.who || '').slice(0, 60), method: String(r.method || '').slice(0, 40),
     date, month: date.slice(0, 7), by: me ? me.uid : '', at: r.at || new Date().toISOString(), updatedAt: new Date().toISOString(),
     // 1 khoản chia cho nhiều danh mục: mỗi phần là 1 khoản riêng, cùng mã nhóm (Sổ ghi hiện "Chia 1/2 của …")
-    ...(r.grp ? { grp: String(r.grp).slice(0, 40), grpI: Number(r.grpI) || 0, grpN: Number(r.grpN) || 0, grpTotal: Math.round((Number(r.grpTotal) || 0) * 100) / 100 } : {})
+    ...(r.grp ? { grp: String(r.grp).slice(0, 40), grpI: Number(r.grpI) || 0, grpN: Number(r.grpN) || 0, grpTotal: Math.round((Number(r.grpTotal) || 0) * 100) / 100 } : {}),
+    // 1 khoản mua chung cho nhiều danh mục mà không nhớ số tiền từng phần (ghi chung, #55): cat = "A + B", mix = [A, B]
+    ...(Array.isArray(r.mix) && r.mix.length > 1 ? { mix: r.mix.slice(0, 8).map(x => String(x).slice(0, 40)) } : {})
   };
 }
 /** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
@@ -262,7 +264,7 @@ export function fundBalances(f, rows) {
     if (!/^\d{4}-\d{2}-\d{2}T/.test(at) || !(at > f.since)) continue;
     const v = Number(r.amount) || 0; n++;
     if (r.type === 'thu') spend += v;
-    else { spend -= v; if (isSaveCat(r.cat)) save += v; }
+    else { spend -= v; if (isSaveCat(r.cat) && !(Array.isArray(r.mix) && r.mix.length > 1)) save += v; }   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
   }
   for (const m of f.moves || []) { const v = Number(m.amount) || 0; if (m.from === 'save') { save -= v; spend += v; } else { spend -= v; save += v; } }
   return { spend: r2(spend), save: r2(save), count: n };

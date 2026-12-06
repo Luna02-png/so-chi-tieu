@@ -74,6 +74,8 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .spact{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.spact .ok{color:var(--grn)}.spact .bad{color:var(--red)}
 .trtx{margin-top:16px}.trh{display:flex;justify-content:space-between;align-items:center;gap:8px}.trh b{font-size:16px}
 #cats.multi .chip[aria-pressed=true]::before{content:"✓";font-weight:700}#cats.multi .chip[aria-pressed=true] i{display:none}
+.spmix{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);margin:2px 0 8px;line-height:1.35}.spmix input{width:20px;height:20px;margin:1px 0 0;flex:none}
+#spBox.mix .spAmt{display:none}#spBox.mix .sprow{grid-template-columns:minmax(0,1fr) auto}
 .lblrow{display:flex;justify-content:space-between;align-items:center;gap:8px}.lblrow label{margin:10px 0 4px}.lblrow .lnk{padding:6px 0 2px}
 .trtx .lnk,.spbox .lnk,.lblrow .lnk{background:none;border:0;color:var(--cob);font:600 14px Roboto,sans-serif;padding:6px 0;min-height:36px;white-space:nowrap}
 .trtx .tx{-webkit-user-select:none;user-select:none}
@@ -193,6 +195,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div id="spBox" class="spbox" hidden>
       <p class="cap" style="margin:0 0 6px">Đang chọn nhiều danh mục: chạm thêm danh mục ở trên (chạm lại để bỏ), rồi nhập số tiền từng phần. App lưu thành từng khoản riêng (VD mua vàng: phần tích lũy + phần làm quà).</p>
       <div id="spRows"></div>
+      <label class="spmix"><input type="checkbox" id="spMix"><span>Không nhớ số tiền từng phần → <b>ghi chung</b> 1 khoản cho các danh mục này</span></label>
       <div class="spact"><button type="button" class="chip sm" id="spAdd">+ Thêm danh mục</button><span class="cap" id="spLeft"></span></div>
       <button type="button" class="lnk" id="spOff">Bỏ chia, về 1 danh mục</button>
     </div>
@@ -246,7 +249,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <h2>Sổ ghi</h2>
   <div class="panel fund" id="fundS" hidden></div>
   <div class="rng" id="hRng"></div>
-  <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option><option value="__left">Chưa chia đủ</option></select></div>
+  <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option><option value="__left">Chưa chia đủ</option><option value="__mix">Ghi chung nhiều danh mục</option></select></div>
   <div class="leftbar"><button type="button" class="chip sm warn" id="hLeft" hidden></button></div>
   <p class="cap" id="hSum"></p>
   <div id="list"></div>
@@ -348,6 +351,8 @@ const OTHER='Khác';
 /** #53: chia chưa đủ vẫn lưu — phần còn lại thành 1 khoản danh mục "Chưa chia" cùng nhóm (tổng chi vẫn đúng); lọc "Chưa chia đủ" ở Sổ ghi để chia tiếp. */
 const LEFT='Chưa chia';
 function isLeft(r){return !!(r&&r.grp&&r.cat===LEFT)}
+/** #55: khoản ghi chung cho nhiều danh mục (không nhớ số tiền từng phần): cat "A + B", mix [A, B]. */
+function isMix(r){return !!(r&&Array.isArray(r.mix)&&r.mix.length>1)}
 /** Danh mục tiết kiệm: tên có chữ "tiết kiệm" (không phân biệt dấu, hoa thường) — luôn màu xanh lá. */
 const noDia=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 const isSave=c=>noDia(c).includes('tiet kiem');
@@ -570,7 +575,7 @@ document.addEventListener('paste',e=>{const el=e.target;if(!el||!el.matches||!el
   e.preventDefault();el.value=fmt(el.matches('[data-b]')?Math.round(v):v);if(el.id==='amt')amtPrev='';el.dispatchEvent(new Event('input',{bubbles:true}))},true);
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(S.split){spPick(b.dataset.c);return}S.cat=b.dataset.c;drawForm();if(S.cat===OTHER)$('newCat').focus()};
 $('tOut').onclick=()=>{S.type='chi';drawForm()};$('tIn').onclick=()=>{S.type='thu';drawForm()};
-function resetForm(){S.editLeft=false;S.editRow=null;S.editId=null;S.editAt='';S.editCat='';S.editOrig='';S.editGrp=null;S.split=null;setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
+function resetForm(){S.splitMix=false;S.editLeft=false;S.editRow=null;S.editId=null;S.editAt='';S.editCat='';S.editOrig='';S.editGrp=null;S.split=null;setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
 $('cancel').onclick=resetForm;
 
 async function sendRow(r){
@@ -589,6 +594,7 @@ const r2=v=>Math.round((+v||0)*100)/100;
 function spNum(el){const p=amtParse(el.value);return Math.min(9999999999999,Number((p.ip||'0')+'.'+(p.dp||'0'))||0)}
 function drawSplit(){const on=!!S.split,box=$('spBox');if(!box)return;
   box.hidden=!on;$('spOn').hidden=on;$('cats').hidden=false;if(on)$('newCatBox').hidden=true;
+  box.classList.toggle('mix',on&&!!S.splitMix);$('spMix').checked=on&&!!S.splitMix;
   spChips();if(!on)return;const L=spList();
   S.split.forEach(p=>{if(p.cat&&p.cat!=='__new'&&!L.includes(p.cat))p.cat=''});
   $('spRows').innerHTML=S.split.map((p,i)=>`<div class="sprow" data-i="${i}">
@@ -611,11 +617,13 @@ function spSync(){if(!S||!S.split)return;const tot=amtVal(),p0=S.split[0];
   if(p0&&p0.auto&&tot>0){p0.amt=Math.max(0,r2(tot-S.split.slice(1).reduce((a,p)=>a+(+p.amt||0),0)));
     const el=document.querySelector('#spRows .sprow[data-i="0"] .spAmt');if(el&&document.activeElement!==el)el.value=el.dataset.prev=p0.amt?fmt(p0.amt):''}
   const sum=r2(S.split.reduce((a,p)=>a+(+p.amt||0),0)),left=r2((tot||sum)-sum),el=$('spLeft');if(!el)return;
+  if(S.splitMix){const n=S.split.filter(p=>p.cat).length;el.className='cap ok';el.textContent='Ghi chung '+(tot?vnd(tot)+' ':'')+'cho '+n+' danh mục';return}
   el.className='cap '+(tot&&left?'bad':sum?'ok':'');
   el.textContent=!sum?'Nhập số tiền từng phần':!tot?'Tổng: '+vnd(sum):!left?'✓ Đã chia đủ '+vnd(tot):left>0?'Còn '+vnd(left)+' chưa chia · vẫn lưu được':'Chia dư '+vnd(-left)}
-$('spOn').onclick=()=>{S.split=[{cat:S.cat!==OTHER?S.cat:'',amt:amtVal(),auto:true},{cat:'',amt:0,auto:false}];drawSplit();
+$('spMix').onchange=e=>{S.splitMix=e.target.checked;drawSplit()};
+$('spOn').onclick=()=>{S.splitMix=false;S.split=[{cat:S.cat!==OTHER?S.cat:'',amt:amtVal(),auto:true},{cat:'',amt:0,auto:false}];drawSplit();
   const s2=document.querySelector('#spRows .sprow[data-i="1"] .spCat');if(s2)s2.focus()};
-$('spOff').onclick=()=>{const c=S.split&&S.split[0]&&S.split[0].cat;S.split=null;if(c&&c!=='__new')S.cat=c;drawForm()};
+$('spOff').onclick=()=>{const c=S.split&&S.split[0]&&S.split[0].cat;S.split=null;S.splitMix=false;if(c&&c!=='__new')S.cat=c;drawForm()};
 $('spAdd').onclick=()=>{if(!S.split)return;S.split.push({cat:'',amt:0,auto:false});drawSplit();
   const sel=document.querySelector(`#spRows .sprow[data-i="${S.split.length-1}"] .spCat`);if(sel)sel.focus()};
 $('spRows').addEventListener('input',e=>{const row=e.target.closest('.sprow');if(!row||!S.split)return;const p=S.split[+row.dataset.i];if(!p)return;
@@ -632,6 +640,23 @@ $('spRows').addEventListener('click',e=>{const d=e.target.closest('.spDel');if(!
 async function saveSplit(){
   const L=spList(),ty=S.type,k=ty==='thu'?'catsIn':'catsOut',E=S.editId?S.editRow:null,
     focus=(i,c)=>{const el=document.querySelector(`#spRows .sprow[data-i="${i}"] ${c}`);if(el)el.focus()};
+  if(S.splitMix){   // #55 ghi chung: 1 khoản, đủ số tiền, danh mục "A + B" (không chia số tiền)
+    const cs=[],adds=[];
+    for(const [i,q] of S.split.entries()){if(!q.cat)continue;let c=q.cat;
+      if(c==='__new'){const nm=normCat(q.newName);if(!nm||sameCat(nm,OTHER)||sameCat(nm,LEFT)){toast('Gõ tên danh mục mới cho phần '+(i+1));focus(i,'.spNew');return}
+        const hit=L.find(x=>sameCat(x,nm));c=hit||nm;if(!hit&&!adds.includes(c))adds.push(c)}
+      if(!cs.includes(c))cs.push(c)}
+    if(cs.length<2){toast('Chọn ít nhất 2 danh mục để ghi chung');return}
+    const total=amtVal();if(!total){$('amt').focus();toast('Nhập số tiền trước nhé.');return}
+    if(!BOOK||!BOOK.id){toast('Sổ chưa mở xong, thử lại sau giây lát');return}
+    const b0={type:ty,who:$('who').value,note:$('note').value.trim(),method:$('method').value,date:$('date').value||today()};
+    if(!E&&b0.method!==CFG.method){setCfg({method:b0.method});CFG.method=b0.method}
+    if(adds.length){applyLists({[k]:[...S[k].filter(x=>x!==OTHER),...adds]});adds.forEach(c=>DB.addCategory(BOOK.id,ty,c).catch(e=>toast('Chưa thêm được danh mục: '+(e.code||e.message))))}
+    const r={...b0,id:E?E.id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),amount:total,cat:cs.join(' + ').slice(0,60),mix:cs,
+      ...(E&&E.at?{at:E.at}:{}),...(E&&E.grp?{grp:E.grp,grpI:E.grpI,grpN:E.grpN,grpTotal:E.grpTotal}:{})};
+    resetForm();const res=await sendRow(r);
+    if(res.ok)toast((E?'Đã cập nhật':'Đã lưu '+vnd(total))+' · ghi chung: '+cs.join(' + '));
+    return}
   // dòng trống (chưa chọn danh mục, chưa nhập tiền) → bỏ qua; có tiền mà chưa chọn danh mục → tính là chưa chia
   const parts=[];let free=0;
   for(const [i,q] of S.split.entries()){const p={...q};
@@ -639,7 +664,7 @@ async function saveSplit(){
     if(!p.cat){free=r2(free+p.amt);continue}
     if(p.cat==='__new'){const nm=normCat(p.newName);if(!nm||sameCat(nm,OTHER)||sameCat(nm,LEFT)){toast('Gõ tên danh mục mới cho phần '+(i+1));focus(i,'.spNew');return}
       const hit=L.find(x=>sameCat(x,nm));p.cat=hit||nm;p.add=!hit}
-    if(!(p.amt>0)){toast('Nhập số tiền cho phần '+(i+1));focus(i,'.spAmt');return}
+    if(!(p.amt>0)){toast('Nhập số tiền cho phần '+(i+1)+' — không nhớ thì tích "Không nhớ số tiền từng phần"');focus(i,'.spAmt');return}
     parts.push(p)}
   if(!parts.length){toast('Chọn danh mục cho phần 1');focus(0,'.spCat');return}
   const got=r2(parts.reduce((a,p)=>a+p.amt,0)),sum=r2(got+free),total=amtVal()||sum,left=r2(total-got);
@@ -791,7 +816,7 @@ function drawStats(){
   $('byWho').innerHTML=wl.length?wl.map(([k,val])=>`<div class="bar"><span>${esc(k)}</span><div class="meter m"><span style="width:${val/mW*100}%"></span></div><span class="v" data-amt="${val}">${vnd(val)}<small>${Math.round(val/(kTot||1)*100)}%</small></span></div>`).join(''):'<div class="empty">Chưa có dữ liệu.</div>';
 }
 /* dòng nhỏ dưới tên danh mục: (Chia 1/2 của 10.000.000 ₫) · người · nội dung · phương thức */
-function txSmall(r){return [r.grp&&r.grpN?'Chia '+r.grpI+'/'+r.grpN+' của '+vnd(r.grpTotal):'',isLeft(r)?'chưa chọn danh mục':'',r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · ')}
+function txSmall(r){return [r.grp&&r.grpN?'Chia '+r.grpI+'/'+r.grpN+' của '+vnd(r.grpTotal):'',isLeft(r)?'chưa chọn danh mục':'',isMix(r)?'ghi chung':'',r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · ')}
 function drawList(){
   watchRangeFor(H,drawList);drawRangeBar($('hRng'),H);
   const isM=rangeOf(H)==='month',src=rangeRows(H),curY=today().slice(0,4);
@@ -799,11 +824,11 @@ function drawList(){
   // #53 lọc "Chưa chia đủ": hiện cả nhóm (các phần đã chia + phần "Chưa chia") để biết khoản gốc là gì
   const gLeft=new Set(src.filter(isLeft).map(r=>r.grp)),hl=$('hLeft');
   hl.hidden=!gLeft.size||onlyLeft;if(gLeft.size)hl.textContent='⚠ '+gLeft.size+' khoản chưa chia đủ · Xem';
-  const rows=src.filter(r=>(!fw||r.who===fw)&&(onlyLeft?gLeft.has(r.grp):!ft||r.type===ft)&&(!q||((r.note||'')+' '+r.cat+' '+(r.who||'')).toLowerCase().includes(q)))
+  const rows=src.filter(r=>(!fw||r.who===fw)&&(onlyLeft?gLeft.has(r.grp):ft==='__mix'?isMix(r):!ft||r.type===ft)&&(!q||((r.note||'')+' '+r.cat+' '+(r.who||'')).toLowerCase().includes(q)))
     .sort((a,b)=>(String(b.date)+(b.at||'')).localeCompare(String(a.date)+(a.at||'')));
   const tI=rows.reduce((a,r)=>a+(r.type==='thu'?+r.amount||0:0),0),tO=rows.reduce((a,r)=>a+(r.type==='chi'?+r.amount||0:0),0);
   $('hSum').textContent=(!isM&&!H.ready)?'Đang tải…':rangeLabel(H)+' · '+rows.length+' khoản · thu '+vnd(tI)+' · chi '+vnd(tO);
-  if(!rows.length){$('list').innerHTML=`<div class="empty">${(!isM&&!H.ready)?'Đang tải…':onlyLeft?'Không còn khoản nào chưa chia đủ'+(rangeOf(H)?' trong khoảng này (chọn "Toàn bộ lịch sử" ở trên để xem mọi tháng)':'')+'.':src.length?'Không có khoản nào khớp.':isM?'Tháng này chưa ghi khoản nào.':rangeOf(H)?'Chưa ghi khoản nào trong khoảng này.':'Sổ chưa ghi khoản nào.'}</div>`;return}
+  if(!rows.length){$('list').innerHTML=`<div class="empty">${(!isM&&!H.ready)?'Đang tải…':ft==='__mix'?'Không có khoản ghi chung nào'+(rangeOf(H)?' trong khoảng này':'')+'.':onlyLeft?'Không còn khoản nào chưa chia đủ'+(rangeOf(H)?' trong khoảng này (chọn "Toàn bộ lịch sử" ở trên để xem mọi tháng)':'')+'.':src.length?'Không có khoản nào khớp.':isM?'Tháng này chưa ghi khoản nào.':rangeOf(H)?'Chưa ghi khoản nào trong khoảng này.':'Sổ chưa ghi khoản nào.'}</div>`;return}
   // nhiều khoản (toàn bộ lịch sử) → hiện dần từng 300 khoản, bấm "Xem thêm"
   const shown=rows.slice(0,H.limit),rest=rows.length-shown.length;
   const days={};shown.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
@@ -913,6 +938,8 @@ $('list').onclick=async e=>{
   S.editLeft=isLeft(r);S.editRow={...r};S.editId=r.id;S.editAt=r.at||'';S.split=null;S.editGrp=r.grp?{grp:r.grp,grpI:r.grpI,grpN:r.grpN,grpTotal:r.grpTotal}:null;S.editOrig=r.cat;S.type=r.type;S.cat=inList?r.cat:OTHER;S.editCat=inList?'':r.cat;$('newCat').value=inList?'':r.cat;setAmt(+r.amount);$('note').value=r.note||'';$('date').value=r.date;drawForm();if(r.method&&S.methods.includes(r.method))$('method').value=r.method;if(r.who&&S.members.includes(r.who))$('who').value=r.who;
   showPage('ghi');window.scrollTo({top:0,behavior:'smooth'});
   if(S.editLeft)toast('Chọn danh mục cho '+vnd(r.amount)+' chưa chia, hoặc bấm "Chọn nhiều danh mục"');
+  if(isMix(r)){S.split=r.mix.map((c,i)=>({cat:c,amt:i?0:+r.amount,auto:!i}));S.splitMix=true;drawSplit();
+    toast('Khoản ghi chung: nhớ ra số tiền thì bỏ tích "Không nhớ số tiền từng phần" rồi nhập từng phần')}
 };
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};
 ['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',()=>{H.limit=300;drawList()}));
