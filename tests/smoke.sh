@@ -63,8 +63,7 @@ adb shell input text 1234.5; sleep 1
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 if grep -q 'text="1.234,5"' smoke/qa.xml; then echo "BANG_KHOA_GO_SO_LE_1.234,5" | tee -a smoke/result.txt
 else echo "BANG_KHOA_KHONG_GO_DUOC_SO_LE" | tee -a smoke/result.txt; grep -oE 'text="[0-9.,]+"' smoke/qa.xml | head -5 | tee -a smoke/result.txt; exit 1; fi
-adb exec-out screencap -p > smoke/04a-so-le.png
-adb shell dumpsys input_method | grep -qE "mInputShown=true|mIsInputViewShown=true" && { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+adb exec-out screencap -p > smoke/04a-so-le.png   # không bấm Back ở đây: bàn phím không bật, Back sẽ đóng bảng
 # Chọn danh mục "Khác" → hiện ô gõ danh mục mới (không còn mục riêng "Khác (danh mục mới)…")
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 grep -q 'Gõ danh mục mới' smoke/qa.xml && { echo "O_DANH_MUC_MOI_HIEN_SAN" | tee -a smoke/result.txt; exit 1; }
