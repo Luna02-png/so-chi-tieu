@@ -80,6 +80,10 @@ jobs:
           json.dump(m, open('/tmp/apk/web/manifest.json', 'w'), ensure_ascii=False, indent=1)
           print(json.dumps(m, ensure_ascii=False))
           PY
+          else
+            # Bản lỗi: giữ nguyên bản đã phát lần trước (manifest + APK) để app trên điện thoại vẫn cập nhật được; chỉ thay kết quả test
+            rm -f /tmp/apk/SoChiTieu.apk
+            git fetch -q --depth=1 origin apk 2>/dev/null && git --work-tree=/tmp/apk checkout FETCH_HEAD -- web SoChiTieu.apk 2>/dev/null || true
           fi
           cd /tmp/apk && git init -q -b apk && git add -A
           git -c user.name=ci -c user.email=ci@local commit -q --allow-empty -m "build ${{ github.run_number }} (${{ job.status }})"
