@@ -554,6 +554,15 @@ try {
   await waitText(A, '#trSum', /tổng chi 822\.000/, 15000).catch(() => {});
   ok(/^01\/09\/2026 – .*\(\d+ tháng\).*tổng chi 822\.000/.test(await text(A, '#trSum')), 'Xu hướng tự chọn từ 01/09 tới hôm nay theo tháng → tổng chi 822.000: ' + (await text(A, '#trSum')).slice(0, 90));
   await A.screenshot({ path: SHOTS + '/10-xu-huong-tu-chon.png', fullPage: true });
+  // Chạm 1 kỳ trên Xu hướng → bảng "Các khoản" của kỳ đó (yêu cầu #52)
+  ok(/Các khoản · Tháng \d+\/2026/.test(await text(A, '#trTx')) && await A.locator('#trTx .tx').count() > 0, 'Xu hướng: kỳ đang chọn (tháng này) có bảng "Các khoản" liệt kê từng khoản: ' + (await text(A, '#trTx')).slice(0, 60));
+  { const sb = await A.locator('#trSvg').boundingBox(); await A.mouse.click(sb.x + 2, sb.y + sb.height / 2); }   // chạm kỳ đầu tiên = tháng 9
+  await waitText(A, '#trTx', /Tháng 9\/2026[\s\S]*45\.000/, 10000).catch(() => {});
+  { const t = await text(A, '#trTx');
+    ok(/Các khoản · Tháng 9\/2026/.test(t) && /17\/9/.test(t) && /45\.000/.test(t) && /1 khoản/.test(t), 'chạm kỳ tháng 9 → liệt kê khoản ngày 17/9 (45.000), đọc từ máy chủ vì không phải tháng đang xem: ' + t.slice(0, 90)); }
+  await A.click('#trTx [data-trh]'); await A.waitForTimeout(800);
+  ok((await A.inputValue('#hRng select')) === 'custom' && (await text(A, '#hSum')).includes('01/09/2026 – 30/09/2026') && (await text(A, '#list')).includes('45.000'), '"Mở trong Sổ ghi ›" → Sổ ghi lọc đúng 01/09–30/09, có khoản 45.000 để sửa/xoá: ' + await text(A, '#hSum'));
+  await A.selectOption('#hRng select', 'month'); await A.showFor('#trend');
   await A.selectOption('#trRg', 'recent');
   // Xu hướng lọc theo người (Bố Tuấn ghi 200k Đi lại + 77k Mua sắm tháng này)
   await A.waitForTimeout(800);
@@ -616,6 +625,38 @@ try {
     ok(await A.isHidden('#balNet') && !/^970\.000/.test(await text(A, '#bal')), 'xem tháng trước → "Còn lại" là Thu − Chi của tháng đó như cũ (' + (await text(A, '#bal')) + ')');
     await A.click('#mNext'); await A.waitForTimeout(500);
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
+  }
+
+  console.log('G10. Chia 1 khoản cho nhiều danh mục');
+  {
+    const m2 = t => Number(String(t || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+    const row = i => '#spRows .sprow:nth-child(' + i + ')';
+    await A.showFor('#amt'); await A.click('#tOut'); await A.fill('#amt', '1000000'); await A.click('#cats [data-c="Ăn uống"]');
+    const chi0 = m2(await text(A, '#sOut'));
+    await A.click('#spOn');
+    ok(await A.isVisible('#spBox') && await A.isHidden('#cats') && (await A.inputValue(row(1) + ' .spCat')) === 'Ăn uống' && (await A.inputValue(row(1) + ' .spAmt')) === '1.000.000' && await A.locator('#spRows .sprow').count() === 2,
+      'bấm "Chia cho nhiều danh mục" → phần 1 = Ăn uống 1.000.000 (lấy từ số tiền), thêm phần 2 trống');
+    await A.selectOption(row(2) + ' .spCat', '__new'); await A.fill(row(2) + ' .spNew', 'quà tặng');
+    await A.locator(row(2) + ' .spAmt').pressSequentially('400000');
+    ok((await A.inputValue(row(1) + ' .spAmt')) === '600.000' && /Đã chia đủ 1\.000\.000/.test(await text(A, '#spLeft')), 'phần 2 "Quà tặng" 400.000 → phần 1 tự còn 600.000, báo "Đã chia đủ"');
+    await A.fill('#note', 'mua vang chia');
+    await A.click('#save'); await A.waitForTimeout(600);
+    ok(/chia 2 danh mục: Ăn uống 600\.000 ₫ · Quà tặng 400\.000 ₫/.test(await text(A, '#tMsg')) && await A.isHidden('#spBox') && await A.isVisible('#cats'), 'lưu → báo đã chia 2 danh mục, ô nhập trở lại 1 danh mục');
+    const g = () => A.locator('#list .tx', { hasText: 'mua vang chia' });
+    await A.showFor('#list'); await g().nth(1).waitFor({ timeout: 8000 });
+    const all = (await g().allTextContents()).join(' | ');
+    ok(await g().count() === 2 && /Ăn uống.*Chia \d\/2 của 1\.000\.000 ₫.*600\.000/.test(all) && /Quà tặng.*Chia \d\/2 của 1\.000\.000 ₫.*400\.000/.test(all), 'Sổ ghi có 2 khoản riêng: Ăn uống 600.000 và Quà tặng 400.000, ghi "Chia …/2 của 1.000.000 ₫": ' + all.slice(0, 140));
+    ok(await A.locator('#cats [data-c="Quà tặng"]').count() === 1 && Math.abs(m2(await text(A, '#sOut')) - chi0 - 1000000) < 1, 'danh mục mới "Quà tặng" thêm vào sổ; Tổng chi tăng đúng 1.000.000');
+    // chia chưa đủ → không lưu
+    await A.showFor('#amt'); await A.fill('#amt', '500000'); await A.click('#spOn');
+    await A.selectOption(row(2) + ' .spCat', 'Ăn uống'); await A.locator(row(2) + ' .spAmt').pressSequentially('100000');
+    await A.fill(row(1) + ' .spAmt', ''); await A.locator(row(1) + ' .spAmt').pressSequentially('300000');
+    ok(/Còn 100\.000 ₫ chưa chia/.test(await text(A, '#spLeft')), 'tự sửa phần 1 = 300.000 → báo "Còn 100.000 ₫ chưa chia"');
+    await A.fill('#note', 'chia thieu'); await A.click('#save'); await A.waitForTimeout(600);
+    ok(/Còn 100\.000 ₫ chưa chia/.test(await text(A, '#tMsg')) && await A.isVisible('#spBox') && !(await text(A, '#list')).includes('chia thieu'), 'chia chưa đủ mà bấm Lưu → nhắc, không lưu khoản nào');
+    await A.click('#spOff');
+    ok(await A.isHidden('#spBox') && await A.isVisible('#cats'), '"Bỏ chia, về 1 danh mục" → trở lại chọn 1 danh mục như cũ');
+    await A.fill('#amt', ''); await A.fill('#note', '');
   }
 
   console.log('H. Mời ra, đăng xuất');

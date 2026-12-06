@@ -29,6 +29,7 @@
 **Ghi chép** (trang đầu)
 - Chi/Thu, số tiền (tự chấm nghìn, **có số lẻ tối đa 2 chữ số, dấu "," — gõ "." cũng được**, VD 1.234,5; nút +10k…+500k, ×1.000, Xoá), danh mục dạng chip, người, ngày, phương thức, ghi chú; "Còn lại tháng này" (đã nhập Số dư → **bằng Tiền chi tiêu**, dòng nhỏ ghi Thu − Chi trong tháng).
 - **Khác** = gõ danh mục mới (bắt buộc gõ tên cụ thể), tự thêm vào sổ cho mọi người; trùng tên thì dùng cái có sẵn; "Khác" luôn ở cuối.
+- **Chia cho nhiều danh mục**: 1 khoản tiền chia ra nhiều danh mục (VD mua vàng 10tr: phần để dành 6tr + phần làm quà 4tr) — phần 1 tự lấy số còn lại, mỗi phần chọn danh mục (có "＋ Danh mục mới…"), phải chia đủ mới lưu; lưu thành từng khoản riêng, Sổ ghi ghi "Chia 1/2 của 10.000.000 ₫".
 - Màu danh mục cố định (8 màu); **Tiết kiệm luôn xanh lá**.
 
 **Số dư** (thêm sau 2.9.5, giao diện tự cập nhật): 2 quỹ **Tiền chi tiêu** và **Tiết kiệm**. Nhập số tiền thật 1 lần (Cài đặt › Số dư) → từ đó tự tính: **Thu cộng vào Tiền chi tiêu**, **Chi trừ Tiền chi tiêu**, **Chi "Tiết kiệm" chuyển từ Tiền chi tiêu sang Tiết kiệm**; Tiết kiệm chỉ tăng khi chủ app bỏ tiền vào. **Chuyển quỹ** (VD rút tiết kiệm ra tiêu, không tính thu/chi), **Chỉnh số dư** (nhập lại số thật khi lệch, không ảnh hưởng thống kê). Số dư hiện ở đầu Ghi chép và Sổ ghi kèm "mỗi ngày tiêu tối đa khoảng X ₫" đến hết tháng; dùng chung cả sổ.
@@ -43,7 +44,7 @@
 - **Chọn nhanh tháng/năm**: chạm "T12/2026" → bảng 12 tháng, ‹ › đổi năm, chạm "Năm …" → bảng 12 năm, "Về tháng này".
 
 **Thống kê**
-- **Xu hướng**: kỳ Ngày (30) / Tuần / Tháng / Quý / Năm; 3 kiểu xem **Tổng thu chi**, **Theo nhóm** (cột chồng theo danh mục, chi tiết từng kỳ), **Theo danh mục** (đường 1 danh mục); khoảng **Gần nhất** hoặc **Tự chọn từ ngày… đến ngày…**; **lọc theo người**.
+- **Xu hướng**: chạm 1 kỳ (ngày/tuần/tháng…) → bảng **"Các khoản"** liệt kê từng khoản của kỳ đó (nhớ lại đã tiêu gì), có "Mở trong Sổ ghi ›" để sửa/xoá. Kỳ Ngày (30) / Tuần / Tháng / Quý / Năm; 3 kiểu xem **Tổng thu chi**, **Theo nhóm** (cột chồng theo danh mục, chi tiết từng kỳ), **Theo danh mục** (đường 1 danh mục); khoảng **Gần nhất** hoặc **Tự chọn từ ngày… đến ngày…**; **lọc theo người**.
 - **Theo danh mục** và **Theo người**: theo khoảng thời gian (mặc định tháng đang xem), ngân sách còn/vượt khi xem theo tháng.
 - Ngân sách theo nhóm chi, dùng chung cả sổ, vượt thì đỏ.
 
@@ -121,6 +122,8 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | 48 | 06/12 | Có 1 session khác đang làm Số dư: kiểm tra xem hợp lý chưa, thêm chức năng paste số | Đã rà Số dư (ghi chú ở mục 5); thêm dán số trong app + bảng màn hình khoá | web + 2.9.6 |
 | 49 | 06/12 | "Còn lại tháng này" (6.384.590) sai — tiền chi tiêu chỉ còn 3.045.228, cập nhật cho khớp | Đã nhập Số dư + xem tháng hiện tại → "Còn lại tháng này" = Tiền chi tiêu; vẫn giữ Thu − Chi trong tháng ở dòng nhỏ; tháng khác như cũ | web |
 | 50 | 06/12 | Đến giờ chỉ còn Tiết kiệm 22.467.764 và chi tiêu 3.045.228 (sau mọi khoản đã ghi) — nên ghi thu chi thế nào cho chính xác? | Hướng dẫn cách ghi (mục 5 › Số dư › "Cách ghi cho khớp"); không cần sửa dữ liệu cũ | — |
+| 51 | 06/12 | Chọn được nhiều danh mục cho 1 khoản — VD 1 khoản mua vàng chung: 1 phần vàng cho bản thân, 1 phần làm quà | "Chia cho nhiều danh mục" ở trang Ghi chép, lưu thành từng khoản riêng | web |
+| 52 | 06/12 | Xu hướng: chạm vào kỳ nào thì hiện bảng các khoản của kỳ đó (nhiều khi chi tiêu trong ngày trước không nhớ hết) | Bảng "Các khoản" dưới ô Thu/Chi/Chênh lệch + "Mở trong Sổ ghi ›" | web |
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -139,7 +142,7 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (152), `ParseTest` + `MoneyTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (163), `ParseTest` + `MoneyTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -199,6 +202,11 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
   - **Cách ghi cho khớp** (hướng dẫn chủ app, yêu cầu #50): số dư đã chốt đúng số thật thì **không sửa/xoá khoản cũ** và không thêm khoản Thu/Chi giả để cân số (khoản cũ chỉ để xem thống kê). Từ lúc chốt: tiêu gì ghi **Chi**, nhận tiền ghi **Thu** (vào Tiền chi tiêu); bỏ tiền vào tiết kiệm = **Chi "Tiết kiệm"** (tính vào Tổng chi) hoặc **Chuyển quỹ Tiền chi tiêu → Tiết kiệm** (không tính chi) — chọn 1 cách dùng đều; rút tiết kiệm ra tiêu = **Chuyển quỹ Tiết kiệm → Tiền chi tiêu** (không ghi Thu); chuyển giữa tiền mặt và ngân hàng không cần ghi. Quên ghi một khoản **xảy ra trước lúc chốt** mà ghi bù bây giờ thì app vẫn trừ vào số dư (vì tính theo lúc tạo khoản) → ghi xong bấm **Chỉnh số dư** nhập lại số thật. Định kỳ so Tiền chi tiêu với tiền thật (ngân hàng + tiền mặt), lệch thì Chỉnh số dư.
   - Dùng chung cả sổ (sổ nhóm: cả nhà thấy cùng số dư). Thống kê thu chi giữ nguyên như cũ (khoản Tiết kiệm vẫn tính là Chi trong thống kê).
   - **Rà soát (06/12, yêu cầu #48)** — cách làm hợp lý: không biến số dư thành khoản Thu/Chi (thống kê giữ đúng); chỉ đọc khoản ghi sau lúc chốt (`at > since`, ít lượt đọc); sửa khoản giữ `at` nên không bị tính lại; xoá khoản ghi sau lúc chốt thì số dư tự trả lại. Lưu ý khi dùng: (1) khoản **Thu** danh mục "Tiết kiệm" (rút tiết kiệm ra) chỉ cộng vào Tiền chi tiêu, **không trừ Tiết kiệm** → rút tiết kiệm thì dùng **Chuyển quỹ**; (2) lúc chốt và lúc tạo khoản lấy theo giờ của từng điện thoại — máy chạy sai giờ nhiều thì khoản ghi sát lúc chốt có thể tính lệch, khi đó bấm Chỉnh số dư; (3) Tiền chi tiêu gộp mọi phương thức (tiền mặt, ngân hàng…), không tách theo từng nơi.
+- **Chia 1 khoản cho nhiều danh mục** (yêu cầu #51, giao diện tự cập nhật): dưới các chip danh mục có "Chia cho nhiều danh mục ›" (ẩn khi đang sửa khoản). Bật → ẩn chip, hiện khung `#spBox`: mỗi phần = ô chọn danh mục (danh mục của sổ theo Chi/Thu + "＋ Danh mục mới…" hiện ô gõ tên) + ô số tiền (chấm nghìn, số lẻ, dán số); "+ Thêm danh mục", ✕ bỏ phần (khi > 2 phần); "Bỏ chia, về 1 danh mục".
+  - Ô Số tiền ở trên = **tổng**. Phần 1 lấy sẵn danh mục đang chọn và **tự = tổng − các phần khác** (`auto`) cho tới khi tự sửa phần 1. Dòng `#spLeft`: "✓ Đã chia đủ X ₫" / "Còn X ₫ chưa chia" (đỏ) / "Chia dư X ₫"; chưa nhập tổng thì tổng = cộng các phần.
+  - Lưu (`saveSplit`): phần nào thiếu danh mục / tên mới / số tiền → nhắc; cộng các phần ≠ tổng → nhắc, không lưu gì. Đủ → mỗi phần thành **1 khoản riêng** (cùng loại, ngày, người, phương thức, nội dung) có `grp` (mã nhóm), `grpI`/`grpN` (phần thứ mấy / mấy phần), `grpTotal` (tổng) — `fb.js cleanTx` giữ 4 trường này. Danh mục mới thêm vào sổ như "Khác". Báo "Đã lưu 10.000.000 ₫ chia 2 danh mục: …".
+  - Sổ ghi và bảng "Các khoản" ghi "Chia 1/2 của 10.000.000 ₫" ở dòng nhỏ (`txSmall`). Mỗi phần sửa/xoá riêng như khoản thường; sửa 1 phần vẫn giữ thông tin nhóm (`S.editGrp`). Thống kê, Số dư, Google Sheet/Excel coi mỗi phần là 1 khoản bình thường. Bảng ghi nhanh màn hình khoá chưa có chia (vẫn 1 danh mục).
+- **Xu hướng — bảng "Các khoản" của kỳ đang chọn** (yêu cầu #52, giao diện tự cập nhật): dưới ô Thu/Chi/Chênh lệch (`#trTx`, `trTxShow`). Chạm kỳ nào trên biểu đồ → "Các khoản · Ngày 05/12/2026": số khoản · thu · chi, chia theo ngày (kỳ nhiều ngày), mỗi khoản: danh mục, người · nội dung · phương thức, số tiền (chạm = sao chép); nhiều khoản → 100 khoản đầu + "Xem thêm". Theo đúng bộ lọc: người đang chọn; **Theo nhóm** chỉ khoản của nhóm chi/thu đó; **Theo danh mục** chỉ khoản của danh mục đó. Dữ liệu: kỳ nằm trong tháng đang xem → lấy luôn khoản của tháng (không tốn lượt đọc); kỳ khác → `DB.rangeTx` đọc 1 lần, nhớ trong `TX.cache` tới khi Xu hướng tải lại (có khoản thay đổi). "**Mở trong Sổ ghi ›**" → Sổ ghi chuyển sang "Tự chọn từ ngày–đến ngày" đúng kỳ đó để ấn giữ sửa/xoá.
 - **Số tiền có số lẻ** (thêm sau 2.9.4; bảng màn hình khoá cần APK 2.9.5): dạng Việt Nam — "." ngăn nghìn (tự chèn), **"," là dấu thập phân**, tối đa 2 chữ số lẻ. Ô số tiền `inputmode="decimal"`; gõ "." (bàn phím máy tiếng Anh) hoặc "," đều thành dấu thập phân (so với chữ trước đó `amtPrev` để biết ký tự vừa gõ); đã có phần lẻ thì dấu gõ thêm bị bỏ; xoá lùi bình thường ("1.234,57" → "1.234,5" → "1.234," → "1.234" → "123"). `amtParse` / `amtVal` đọc số, `fmt` hiện tối đa 2 chữ số lẻ (12,5 · 1.234,05; số chẵn như cũ 45.000). `fb.js cleanTx` làm tròn 2 chữ số (trước làm tròn số nguyên). Nút +10k, ×1.000 cộng/nhân trên số lẻ. Excel xuất số lẻ dạng `#,##0.##`. **Lưu ý**: file Google Sheet một chạm vẫn định dạng `#,##0` nên ô hiện số làm tròn nhưng giá trị và tổng vẫn đúng số lẻ; đồng bộ Apps Script (mục Nâng cao, `Code.gs`) làm tròn về số nguyên.
 - **Xoá khoản**: xoá ngay trên máy (danh sách, Tổng thu/chi, Còn lại, Thống kê, Sổ ghi theo khoảng) rồi xoá trên máy chủ; Xu hướng tải lại sau 0,7 giây. Báo gọn "Đã xoá X ₫" kèm "Hoàn tác" (chủ app không muốn câu giải thích dài, chỉ cần số cập nhật đúng). Xoá khoản chi thì **Còn lại tăng** là đúng.
 - **Dán số tiền** (thêm 06/12, yêu cầu #47–48; bảng màn hình khoá cần APK 2.9.6): `pasteNum(text)` trong `index.html` (cùng cách hiểu với `QuickAdd.pasteAmt` bên Android, test `MoneyTest`):
@@ -292,6 +300,7 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **Sau 2.9.6** (06/12/2026 tối, tự cập nhật giao diện): chia 1 khoản cho nhiều danh mục; Xu hướng chạm kỳ → bảng các khoản của kỳ đó + mở trong Sổ ghi.
 - **Sau 2.9.6** (06/12/2026, tự cập nhật giao diện): "Còn lại tháng này" = Tiền chi tiêu khi đã nhập Số dư (tháng hiện tại), dòng nhỏ vẫn ghi Thu − Chi trong tháng.
 - **2.9.6** (06/12/2026): dán số tiền sao chép từ nơi khác — trong app (ấn giữ → Dán vào ô số tiền, Số dư, Chuyển quỹ, Ngân sách; nút "Dán" cạnh Xoá) và trên bảng màn hình khoá (ấn giữ → Paste, nút "Dán"); hiểu 45,000 · 1.234,5 · 45k · 1tr2 · tin nhắn ngân hàng.
 - **Sau 2.9.5** (06/12/2026, tự cập nhật giao diện): thêm **Số dư** (Tiền chi tiêu + Tiết kiệm): nhập 1 lần, tự cộng trừ theo khoản ghi sau đó, Chi "Tiết kiệm" chuyển sang Tiết kiệm, Chuyển quỹ, Chỉnh số dư, mức tiêu mỗi ngày đến hết tháng; sửa khoản giữ nguyên lúc tạo (`at`).

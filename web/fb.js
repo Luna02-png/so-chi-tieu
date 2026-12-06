@@ -195,7 +195,9 @@ function cleanTx(r) {
     type: r.type === 'thu' ? 'thu' : 'chi', amount: Math.round((Number(r.amount) || 0) * 100) / 100,   // cho phép số lẻ tới 2 chữ số
     cat: String(r.cat || 'Khác').slice(0, 60), note: String(r.note || '').slice(0, 300),
     who: String(r.who || '').slice(0, 60), method: String(r.method || '').slice(0, 40),
-    date, month: date.slice(0, 7), by: me ? me.uid : '', at: r.at || new Date().toISOString(), updatedAt: new Date().toISOString()
+    date, month: date.slice(0, 7), by: me ? me.uid : '', at: r.at || new Date().toISOString(), updatedAt: new Date().toISOString(),
+    // 1 khoản chia cho nhiều danh mục: mỗi phần là 1 khoản riêng, cùng mã nhóm (Sổ ghi hiện "Chia 1/2 của …")
+    ...(r.grp ? { grp: String(r.grp).slice(0, 40), grpI: Number(r.grpI) || 0, grpN: Number(r.grpN) || 0, grpTotal: Math.round((Number(r.grpTotal) || 0) * 100) / 100 } : {})
   };
 }
 /** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
