@@ -228,6 +228,55 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | te
 if grep -q "MainActivity" smoke/top4.txt; then echo "ICON_MO_KHOA_ROI_MO_APP" | tee -a smoke/result.txt; else echo "ICON_KHONG_MO_APP" | tee -a smoke/result.txt; exit 1; fi
 adb logcat -d > smoke/logcat4.txt
 if grep -A2 "FATAL EXCEPTION" smoke/logcat4.txt | grep -q "Process: vn.sochitieu"; then echo "CRASH_DICH_VU_KHOA" | tee -a smoke/result.txt; exit 1; fi
+# --- Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" luôn còn ---
+# đang ghim = thông báo số 7 của app có trong danh sách thông báo đang hiện (không tính bản lưu cũ)
+pinned() { local L; L=$(adb shell cmd notification list 2>/dev/null | tr -d '\r')
+  if echo "$L" | grep -q '|'; then echo "$L" | grep -q "|$PKG|7|"
+  else adb shell dumpsys notification --noredact 2>/dev/null | grep -A60 "pkg=$PKG" | grep -q "Chạm để ghi nhanh"; fi; }
+adb shell cmd notification list 2>/dev/null | head -30 > smoke/noti-list.txt
+pinned && echo "THONG_BAO_GHIM_CON_SAU_KHI_DONG_MO_BANG" | tee -a smoke/result.txt || { echo "THONG_BAO_GHIM_MAT_SAU_KHI_DONG_MO_BANG" | tee -a smoke/result.txt; exit 1; }
+# 1) Kéo thanh thông báo xuống, vuốt ngang bỏ thông báo ghim → app phải tự ghim lại
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell cmd statusbar expand-notifications; sleep 3
+SXY=""
+for t in 1 2 3; do
+  adb shell uiautomator dump /sdcard/sh.xml >/dev/null 2>&1; adb pull /sdcard/sh.xml smoke/shade.xml >/dev/null 2>&1
+  SXY=$(python3 - <<'PY2'
+import re
+try: x=open('smoke/shade.xml',encoding='utf-8').read()
+except Exception: x=''
+m=re.search(r'text="Chạm để ghi nhanh"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+print("%d %d" % (int(m.group(1)),(int(m.group(2))+int(m.group(4)))//2) if m else "")
+PY2
+)
+  [ -n "$SXY" ] && break; sleep 2
+done
+adb exec-out screencap -p > smoke/10-thanh-thong-bao.png
+if [ -z "$SXY" ]; then echo "KHONG_THAY_THONG_BAO_GHIM_TRONG_THANH_THONG_BAO" | tee -a smoke/result.txt; exit 1; fi
+read SX SY <<< "$SXY"
+adb shell input swipe $((SX + 20)) $SY $((LW - 5)) $SY 150; sleep 1
+adb shell uiautomator dump /sdcard/sh2.xml >/dev/null 2>&1; adb pull /sdcard/sh2.xml smoke/shade2.xml >/dev/null 2>&1
+sleep 6
+adb exec-out screencap -p > smoke/11-sau-khi-vuot-bo.png
+adb shell cmd statusbar collapse; sleep 1
+adb logcat -d | grep -E "SoChiTieuLock" | tail -8 > smoke/ghim-log.txt
+if grep -q "bi vuot bo" smoke/ghim-log.txt; then echo "DA_VUOT_BO_THONG_BAO_GHIM" | tee -a smoke/result.txt
+else echo "MAY_KHONG_CHO_VUOT_BO_THONG_BAO_GHIM" | tee -a smoke/result.txt; fi
+pinned && echo "VUOT_BO_THI_TU_GHIM_LAI" | tee -a smoke/result.txt || { echo "VUOT_BO_LA_MAT_THONG_BAO_GHIM" | tee -a smoke/result.txt; cat smoke/ghim-log.txt | tee -a smoke/result.txt; exit 1; }
+# 2) Cài bản cập nhật app (máy gỡ hết thông báo của app) → tự ghim lại, bảng màn hình khoá chạy lại, không cần mở app
+adb logcat -c
+adb install -r SoChiTieu.apk >/dev/null; sleep 8
+adb logcat -d | grep -E "SoChiTieuLock" | tail -6 | tee smoke/capnhat-log.txt
+pinned && echo "CAP_NHAT_APP_TU_GHIM_LAI" | tee -a smoke/result.txt || { echo "CAP_NHAT_APP_MAT_THONG_BAO_GHIM" | tee -a smoke/result.txt; exit 1; }
+adb shell dumpsys activity services $PKG | grep -q "LockService" && echo "CAP_NHAT_APP_BANG_KHOA_CHAY_LAI" | tee -a smoke/result.txt || { echo "CAP_NHAT_APP_BANG_KHOA_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; }
+# 3) Bảng ghi nhanh vẫn tự hiện khi khoá máy sau khi cập nhật (chưa mở app lần nào)
+adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4
+panelTop && echo "CAP_NHAT_APP_BANG_VAN_TU_HIEN" | tee -a smoke/result.txt || { echo "CAP_NHAT_APP_BANG_KHONG_TU_HIEN" | tee -a smoke/result.txt; exit 1; }
+pinned && echo "THONG_BAO_GHIM_CON_KHI_KHOA_MAY" | tee -a smoke/result.txt || { echo "KHOA_MAY_MAT_THONG_BAO_GHIM" | tee -a smoke/result.txt; exit 1; }
+adb shell wm dismiss-keyguard; sleep 2
+adb logcat -d > smoke/logcat5.txt
+if grep -A2 "FATAL EXCEPTION" smoke/logcat5.txt | grep -q "Process: vn.sochitieu"; then echo "CRASH_THONG_BAO_GHIM" | tee -a smoke/result.txt; exit 1; fi
 # --- Tự cập nhật giao diện: cài APK "giao diện cũ" → mở app → phải tự tải bản giao diện mới nhất (đã kiểm tra mã) và dùng luôn ---
 MAN=$(curl -sf "https://raw.githubusercontent.com/Luna02-png/so-chi-tieu/apk/web/manifest.json?t=$(date +%s)" || true)
 WV=$(echo "$MAN" | python3 -c "import sys,json;print(json.load(sys.stdin)['web']['version'])" 2>/dev/null || echo "")

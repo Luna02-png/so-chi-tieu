@@ -48,6 +48,7 @@ public class LockService extends Service {
         rx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 String a = i.getAction();
+                QuickNotify.ensure(c);   // thông báo ghim lỡ bị gỡ → ghim lại mỗi lần tắt/bật màn hình, mở khoá
                 if (Intent.ACTION_SCREEN_OFF.equals(a)) show(true);
                 else if (Intent.ACTION_SCREEN_ON.equals(a)) {
                     // dự phòng: máy khoá mà bảng chưa hiện thì mở (thử lại vài lần, vì có máy khoá chậm)
@@ -59,6 +60,7 @@ public class LockService extends Service {
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(rx, f);
     }
 
@@ -80,6 +82,7 @@ public class LockService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!Store.lockOn(this) || !Perms.overlay(this)) { stopSelf(); return START_NOT_STICKY; }
+        QuickNotify.ensure(this);
         return START_STICKY;
     }
 

@@ -120,8 +120,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (Store.notifyOn(this)) QuickNotify.show(getApplicationContext(), null);
         LockService.sync(this);
+        QuickNotify.ensure(this);
+        askNotiPermOnce();
         if (web != null) web.evaluateJavascript("window.onResumeApp&&window.onResumeApp()", null);
     }
 
@@ -499,5 +500,14 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (Store.notifyOn(this)) QuickNotify.show(getApplicationContext(), null);
+    }
+
+    /** Thông báo ghim cần quyền "Thông báo" (Android 13+): chưa có thì hỏi một lần; từ chối thì Cài đặt › Ghi nhanh có nút bật lại. */
+    private void askNotiPermOnce() {
+        if (Build.VERSION.SDK_INT < 33 || !QuickNotify.wanted(this)) return;
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
+        if ("1".equals(Store.get(this, "askedNoti", "0"))) return;
+        Store.put(this, "askedNoti", "1");
+        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
     }
 }

@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.service.notification.StatusBarNotification;
+import android.util.Log;
 
 /** Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" trên màn hình khoá (chạm → bảng ghi nhanh). */
 final class QuickNotify {
@@ -55,6 +57,35 @@ final class QuickNotify {
                 .setContentIntent(openPi)
                 .setDeleteIntent(repostPi)
                 .build();
+    }
+
+    /** Cần ghim không: bật "Thông báo ghi nhanh" (mặc định bật) hoặc bảng màn hình khoá đang bật (dịch vụ dùng chính thông báo này). */
+    static boolean wanted(Context c) {
+        return Store.notifyOn(c) || LockService.running || (Store.lockOn(c) && Perms.overlay(c));
+    }
+
+    /** Thông báo ghim có đang nằm trên thanh thông báo không. */
+    static boolean active(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return false;
+        try {
+            for (StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == ID) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /**
+     * Luôn ghim: thông báo bị mất (máy tự gỡ sau khi chạm — HyperOS hay làm vậy, bị vuốt bỏ, cập nhật app,
+     * dịch vụ bị máy tắt…) thì ghim lại. Gọi ở mọi chỗ: mở/đóng bảng, sau khi lưu, tắt/bật màn hình, mở app, khởi động máy.
+     */
+    static void ensure(Context c) {
+        Context app = c.getApplicationContext();
+        if (!wanted(app)) return;
+        if (!active(app)) {
+            Log.i("SoChiTieuLock", "ghim lai thong bao");
+            show(app, null);
+        }
+        if (!LockService.running && Store.lockOn(app) && Perms.overlay(app)) LockService.sync(app);
     }
 
     static void cancel(Context c) {

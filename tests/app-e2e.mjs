@@ -244,6 +244,19 @@ try {
   await A.click('[data-nav="cd"]');
   await A.click('[data-sub-btn="gs"]');
   ok(await A.isVisible('#gsActions') && await A.isHidden('#bookSec') && await A.isHidden('#lkBox'), 'Cài đặt → nhánh "Google Sheet & Excel" chỉ hiện phần đó');
+  // Thông báo ghim: Cài đặt › Ghi nhanh hiện trạng thái quyền + nút bật (APK 2.9.4); APK cũ không có số liệu thì không hiện gì
+  await A.click('[data-sub-btn="gn"]');
+  ok(await A.evaluate(() => document.getElementById('pinBox').innerHTML === ''), 'APK cũ (chưa có trạng thái thông báo ghim) → không hiện dòng trạng thái, không lỗi');
+  const pinSt = (o) => A.evaluate(o => { window.Android.lockStatus = () => JSON.stringify(Object.assign({ on: true, overlay: true, running: true, noti: true, xiaomi: true, lockShow: 1, bgStart: 1 }, o)); window.Android.openPerm = w => { window.__perm = w; }; drawLock(); }, o);
+  await pinSt({ pinOn: true, pinPost: false, pinChan: true, pinShown: false });
+  const pinTxt = await text(A, '#pinBox');
+  ok(/Cho phép thông báo/.test(pinTxt) && /Bật 2 mục trên/.test(pinTxt) && /Màn hình khoá/.test(pinTxt), 'chưa cho phép thông báo → báo rõ, nhắc Xiaomi bật "Màn hình khoá"');
+  await A.click('#pinBox [data-perm="notif"]');
+  ok(await A.evaluate(() => window.__perm === 'notif'), 'bấm "Bật" → mở trang quyền Thông báo của app');
+  await pinSt({ pinOn: true, pinPost: true, pinChan: true, pinShown: true });
+  ok(/đang hiện/.test(await text(A, '#pinBox')) && await A.evaluate(() => !document.querySelector('#pinBox [data-perm]')), 'đủ quyền → "Thông báo ghim đang hiện…", không còn nút Bật');
+  await A.screenshot({ path: SHOTS + '/06b-thong-bao-ghim.png' });
+  await A.evaluate(() => { delete window.Android.lockStatus; drawLock(); });
   await A.click('[data-nav="ghi"]');
   ok(await A.isVisible('#f') && await A.isHidden('#subnav'), 'về "Ghi chép" thấy ngay ô nhập');
   await A.screenshot({ path: SHOTS + '/06-chia-trang.png' });

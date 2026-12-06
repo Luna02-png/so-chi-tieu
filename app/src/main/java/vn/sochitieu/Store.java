@@ -29,7 +29,8 @@ final class Store {
 
     /** Bảng ghi nhanh tự hiện mỗi khi khoá máy (mặc định bật, chỉ chạy khi đã có quyền). */
     static boolean lockOn(Context c) { return "1".equals(get(c, "lockOn", "1")); }
-        static boolean notifyOn(Context c) { return "1".equals(get(c, "notify", "0")); }
+    /** Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh": mặc định BẬT (luôn ghim), chỉ tắt khi người dùng tự tắt trong Cài đặt. */
+    static boolean notifyOn(Context c) { return "1".equals(get(c, "notify", "1")); }
 
     static JSONArray presets(Context c) {
         try { return new JSONArray(get(c, "presets", DEFAULT_PRESETS)); }

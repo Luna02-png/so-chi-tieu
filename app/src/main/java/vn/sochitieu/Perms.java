@@ -49,6 +49,14 @@ final class Perms {
             o.put("running", LockService.running);
             o.put("noti", NotiListener.enabled(c));
             o.put("brand", Build.BRAND);
+            // Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh"
+            android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+            boolean post = nm != null && nm.areNotificationsEnabled();
+            android.app.NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(QuickNotify.CH);
+            o.put("pinOn", Store.notifyOn(c));
+            o.put("pinPost", post);                                                         // quyền Thông báo của app
+            o.put("pinChan", ch == null || ch.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE); // kênh "Ghi nhanh…" không bị tắt
+            o.put("pinShown", QuickNotify.active(c));                                     // đang nằm trên thanh thông báo
         } catch (Exception ignored) {}
         return o;
     }
@@ -77,6 +85,10 @@ final class Perms {
                 if (Build.VERSION.SDK_INT >= 30 && tryStart(a, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new android.content.ComponentName(a, NotiListener.class).flattenToString()))) break;
                 if (tryStart(a, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))) break;
+                tryStart(a, details);
+                break;
+            case "notif": // quyền Thông báo của app (để hiện thông báo ghim)
+                if (tryStart(a, new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg))) break;
                 tryStart(a, details);
                 break;
             case "details":

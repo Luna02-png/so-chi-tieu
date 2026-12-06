@@ -108,12 +108,13 @@ public class QuickAddActivity extends Activity {
         if (i != null && i.getBooleanExtra("lock", false)) lockMode = true;
     }
 
-    @Override protected void onResume() { super.onResume(); shown = true; NotiListener.onChange = this::refreshNoti; refreshNoti(); android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
-    @Override protected void onPause() { super.onPause(); shown = false; if (NotiListener.onChange != null) NotiListener.onChange = null; }
+    @Override protected void onResume() { super.onResume(); shown = true; QuickNotify.ensure(this); NotiListener.onChange = this::refreshNoti; refreshNoti(); android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
+    @Override protected void onPause() { super.onPause(); shown = false; QuickNotify.ensure(this); if (NotiListener.onChange != null) NotiListener.onChange = null; }
 
     @Override
     protected void onDestroy() {
         shown = false;
+        QuickNotify.ensure(this);   // HyperOS gỡ thông báo sau khi chạm vào → đóng bảng thì ghim lại
         if (rx != null) try { unregisterReceiver(rx); } catch (Exception ignored) {}
         h.removeCallbacksAndMessages(null);
         super.onDestroy();
@@ -687,6 +688,7 @@ public class QuickAddActivity extends Activity {
             }
             final boolean fOk = ok;
             final String fMsg = msg;
+            QuickNotify.ensure(app);   // ghi xong vẫn giữ thông báo ghim (chỉ "Sổ chi tiêu · Chạm để ghi nhanh", không số tiền)
             runOnUiThread(() -> {
                 if (fOk) {
                     InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);

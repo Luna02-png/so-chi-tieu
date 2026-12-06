@@ -30,7 +30,20 @@ public class QuickReceiver extends BroadcastReceiver {
         final Context c = context.getApplicationContext();
         final String action = intent.getAction();
         if (ACT_REPOST.equals(action)) {
-            if (LockService.running || Store.notifyOn(c)) QuickNotify.show(c, null);
+            // Bị vuốt bỏ → ghim lại ngay; vài máy (HyperOS) bỏ qua lần ghim ngay lúc đang chạy hiệu ứng vuốt → thử lại sau 1,5 s và 5 s
+            if (!QuickNotify.wanted(c)) return;
+            android.util.Log.i("SoChiTieuLock", "thong bao ghim bi vuot bo -> ghim lai");
+            QuickNotify.show(c, null);
+            final PendingResult pr = goAsync();
+            new Thread(() -> {
+                try {
+                    Thread.sleep(1500);
+                    QuickNotify.ensure(c);
+                    Thread.sleep(3500);
+                    QuickNotify.ensure(c);
+                } catch (Exception ignored) {
+                } finally { pr.finish(); }
+            }).start();
             return;
         }
         final int idx = intent.getIntExtra("i", 0);

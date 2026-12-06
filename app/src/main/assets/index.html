@@ -230,6 +230,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="sw"><div><b>Bảng ghi nhanh trên màn hình khoá</b><div class="cap">Khoá máy rồi bật màn hình là thấy ngay khung Chi/Thu, Danh mục, Số tiền ở nửa trên; giờ ở giữa; thông báo ở nửa dưới. Vuốt nhanh lên để mở khoá; mở khoá xong bảng tự ẩn.</div></div><input type="checkbox" id="lkOn"></div>
     <div id="lkBox"></div>
     <div class="sw" style="margin-top:10px"><div><b>Thông báo ghi nhanh</b><div class="cap">Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" luôn nằm trên màn hình khoá và thanh thông báo; chạm vào là mở bảng ghi nhanh (không hiện số tiền).</div></div><input type="checkbox" id="nOn"></div>
+    <div id="pinBox"></div>
     <div class="actions"><button class="btn ghost" id="qaTry" type="button">Thử bảng ghi nhanh</button><button class="btn ghost" id="qaSet" type="button">Cài đặt thông báo</button></div>
   </div>
   <div class="sec" id="bookSec" data-sub="so">
@@ -728,8 +729,8 @@ $('qaTry').onclick=()=>{try{A.openQuickAdd()}catch(e){toast('Chỉ có trên đi
 $('qaSet').onclick=()=>{try{A.openNotifSettings()}catch(e){}};
 /* Bảng ghi nhanh trên màn hình khoá: bật + danh sách quyền cần cấp (Xiaomi có thêm quyền riêng) */
 function lockSt(){try{return JSON.parse(A.lockStatus())}catch(e){return null}}
-function drawLock(){const st=lockSt();if(!st){$('lkOn').checked=false;$('lkBox').innerHTML='';return}
-  $('lkOn').checked=!!st.on;if(!st.on){$('lkBox').innerHTML='';return}
+function drawLock(){const st=lockSt();if(!st){$('lkOn').checked=false;$('lkBox').innerHTML='';drawPin(null);return}
+  $('lkOn').checked=!!st.on;if(!st.on){$('lkBox').innerHTML='';drawPin(st);return}
   // ok: 1 = đã bật (✓), 0 = chưa bật (!), 2 = app không tự kiểm tra được, bạn tự xem (•)
   const row=(ok,txt,btn,which)=>{ok=ok===true?1:ok===false?0:ok;return `<div class="perm"><span class="${ok===1?'ok':ok===0?'no':'cap'}">${ok===1?'✓':ok===0?'!':'•'}</span><div>${txt}</div>${ok===1?'':`<button class="btn ghost" type="button" data-perm="${which}">${btn}</button>`}</div>`};
   let h='';
@@ -744,11 +745,22 @@ function drawLock(){const st=lockSt();if(!st){$('lkOn').checked=false;$('lkBox')
   h+=`<p class="note">${st.overlay&&st.running?'Đang chạy. Khoá máy rồi bật màn hình để xem.':st.overlay?'Đang khởi động…':'Cấp quyền ở trên xong quay lại app là chạy.'}</p>`;
   $('lkBox').innerHTML=h;
   $('lkBox').querySelectorAll('[data-perm]').forEach(b=>b.onclick=()=>{try{A.openPerm(b.dataset.perm)}catch(e){}});
+  drawPin(st);
+}
+// Thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh": trạng thái + nút bật quyền (APK 2.9.4 trở lên mới có số liệu này)
+function drawPin(st){const box=$('pinBox');if(!box)return;
+  if(!st||st.pinPost===undefined||(!st.pinOn&&!st.on)){box.innerHTML='';return}
+  const row=(ok,txt,btn,which)=>`<div class="perm"><span class="${ok?'ok':'no'}">${ok?'✓':'!'}</span><div>${txt}</div>${ok?'':`<button class="btn ghost" type="button" data-perm="${which}">${btn}</button>`}</div>`;
+  let h=row(st.pinPost,'<b>Cho phép thông báo</b> của Sổ chi tiêu','Bật','notif');
+  h+=row(st.pinChan,'<b>Kênh "Ghi nhanh trên màn hình khoá"</b> đang bật','Bật','notif');
+  h+=`<p class="note" id="pinNote">${st.pinPost&&st.pinChan?(st.pinShown?'Thông báo ghim đang hiện. Lỡ bị vuốt bỏ hay máy tự gỡ thì app tự ghim lại.':'Đang ghim lại…'):'Bật 2 mục trên thì thông báo ghim mới hiện được.'}${st.xiaomi?' Xiaomi: trong Cài đặt thông báo của app, bật thêm "Màn hình khoá".':''}</p>`;
+  box.innerHTML=h;
+  box.querySelectorAll('[data-perm]').forEach(b=>b.onclick=()=>{try{A.openPerm(b.dataset.perm)}catch(e){}});
 }
 $('lkOn').onchange=()=>{let st=null;try{st=JSON.parse(A.setLock($('lkOn').checked))}catch(e){toast('Chỉ có trên điện thoại Android');$('lkOn').checked=false;return}
   drawLock();if($('lkOn').checked&&st&&!st.overlay){toast('Cho phép "Hiển thị trên ứng dụng khác" rồi quay lại app');try{A.openPerm('overlay')}catch(e){}}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(drawLock,400)});
-$('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Thông báo "Sổ chi tiêu · Chạm để ghi nhanh" luôn được ghim.':'Đã tắt thông báo ghi nhanh')};
+$('nOn').onchange=()=>{try{A.setNotify($('nOn').checked)}catch(e){}toast($('nOn').checked?'Đã bật. Thông báo "Sổ chi tiêu · Chạm để ghi nhanh" luôn được ghim.':($('lkOn').checked?'Đã tắt. Bảng màn hình khoá đang bật nên thông báo vẫn còn (Android bắt buộc).':'Đã tắt thông báo ghi nhanh'));setTimeout(drawLock,600)};
 ['bud'].forEach(id=>$(id).addEventListener('input',e=>{const t=e.target;if(t.tagName==='INPUT'){const n=digits(t.value);t.value=n?fmt(n):''}}));
 $('saveSet').onclick=async()=>{
   const budgets={};document.querySelectorAll('[data-b]').forEach(i=>{const n=digits(i.value);if(n)budgets[i.dataset.b]=n});

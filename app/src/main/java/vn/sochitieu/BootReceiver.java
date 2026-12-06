@@ -4,12 +4,14 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** Bật lại thông báo ghi nhanh sau khi khởi động lại điện thoại. */
+/** Ghim lại thông báo ghi nhanh + bật lại bảng màn hình khoá sau khi khởi động lại máy hoặc cài bản cập nhật app (không cần mở app). */
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
-        if (Store.notifyOn(context)) QuickNotify.show(context.getApplicationContext(), null);
+        String a = intent.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
+        android.util.Log.i("SoChiTieuLock", "boot/cap nhat app: " + a);
         LockService.sync(context);
+        QuickNotify.ensure(context);
     }
 }
