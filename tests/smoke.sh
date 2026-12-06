@@ -57,11 +57,8 @@ adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.x
 grep -o 'text="45.000"' smoke/qa.xml && echo "SO_TIEN_TU_CHAM_45.000" | tee -a smoke/result.txt
 grep -q 'text="Lương"' smoke/qa.xml && echo "CHON_THU_DOI_DANH_MUC_THU" | tee -a smoke/result.txt
 adb shell input keyevent KEYCODE_BACK; sleep 1
-# Số tiền có số lẻ (từ 2.9.5): bấm Xoá, gõ "1234.5" (bàn phím tiếng Anh có dấu ".") → ô hiện "1.234,5"
-adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
-tapText "Xoá"; sleep 1
-adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
-tapText "Số tiền (đồng)"; sleep 1
+# Số tiền có số lẻ (từ 2.9.5): xoá ô số tiền (con trỏ vẫn ở ô đó), gõ "1234.5" (bàn phím tiếng Anh có dấu ".") → ô hiện "1.234,5"
+adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67; sleep 1
 adb shell input text 1234.5; sleep 1
 adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1
 if grep -q 'text="1.234,5"' smoke/qa.xml; then echo "BANG_KHOA_GO_SO_LE_1.234,5" | tee -a smoke/result.txt
