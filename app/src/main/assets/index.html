@@ -688,8 +688,7 @@ $('list').onclick=async e=>{
     if(S.armed!==id)return;
     S.armed=null;clearTimeout(S.at);lastDel=rangeRows(H).find(r=>r.id===id)||S.rows.find(r=>r.id===id);S.rows=S.rows.filter(r=>r.id!==id);H.rows=H.rows.filter(r=>r.id!==id);K.rows=K.rows.filter(r=>r.id!==id);render();
     DB.delTx(BOOK.id,id).catch(e=>toast('Chưa xoá được: '+(e.code||e.message)));sheetDel(id);
-    const dThu=lastDel&&lastDel.type==='thu';
-    toast((dThu?'Đã xoá khoản thu ':'Đã xoá khoản chi ')+vnd(lastDel&&lastDel.amount)+(dThu?' · tổng thu giảm, còn lại giảm theo':' · tổng chi giảm, còn lại tăng theo'),true);
+    toast('Đã xoá '+vnd(lastDel&&lastDel.amount),true);
     return}
   // chạm thường vào khoản không làm gì (tránh lỡ tay); chỉ sửa bằng cây bút hiện ra sau khi ấn giữ
   const ed=e.target.closest('[data-edit]');

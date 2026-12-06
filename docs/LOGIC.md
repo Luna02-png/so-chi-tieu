@@ -35,7 +35,7 @@
 
 **Sổ ghi** (lịch sử)
 - Mặc định xem **tháng đang xem**; ô **Khoảng thời gian**: Toàn bộ lịch sử, Hôm nay, Tuần này, Năm nay, Tự chọn từ ngày–đến ngày; tìm chữ, lọc người, lọc thu/chi; dòng tóm tắt; "Xem thêm".
-- Cây bút và thùng rác **ẩn**; **ấn giữ ~1,2 giây** mới hiện **bút · thùng rác · Huỷ**: bút = sửa nhỏ, thùng rác = xoá (có Hoàn tác; báo rõ "tổng chi giảm, còn lại tăng theo"), **Huỷ** = đổi ý, ẩn ngay (không phải chờ 6 giây). Chạm nhanh không làm gì. Sửa được khoản cũ.
+- Cây bút và thùng rác **ẩn**; **ấn giữ ~1,2 giây** mới hiện **bút · thùng rác · Huỷ**: bút = sửa nhỏ, thùng rác = xoá (có Hoàn tác; số liệu cập nhật ngay), **Huỷ** = đổi ý, ẩn ngay (không phải chờ 6 giây). Chạm nhanh không làm gì. Sửa được khoản cũ.
 - **Chọn nhanh tháng/năm**: chạm "T12/2026" → bảng 12 tháng, ‹ › đổi năm, chạm "Năm …" → bảng 12 năm, "Về tháng này".
 
 **Thống kê**
@@ -106,10 +106,11 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | 37 | 06/12 | **Luôn cập nhật đủ chức năng và mọi yêu cầu vào file MD, sau này chỉ cần đọc file đó** | Mục A, B, C của file này | — |
 | 38 | 06/12 | Phần ghim cố định của cửa sổ ghi nhanh bị mất → giữ luôn ghim | Tự ghim lại ở mọi trường hợp, mặc định bật, Cài đặt hiện trạng thái quyền | 2.9.4 |
 | 39 | 06/12 | Nhấn vào số tiền thì copy được số tiền (nhớ ghi vào MD) | Chạm số tiền → sao chép chữ số | web |
-| 40 | 06/12 | "Xoá giao dịch mà không cập nhật lại số, vẫn cộng thêm?" | Đã kiểm tra: xoá thì Tổng chi giảm, Sổ ghi/Thống kê/Xu hướng cập nhật; **Còn lại tăng** là đúng (bớt 1 khoản chi). Thêm câu báo rõ khi xoá + bài test xoá trên Firebase giả lập. Đang chờ chủ app cho biết nếu khoản đã xoá hiện lại | web |
+| 40 | 06/12 | "Xoá giao dịch mà không cập nhật lại số, vẫn cộng thêm?" | Đã kiểm tra: xoá thì Tổng chi giảm, Sổ ghi/Thống kê/Xu hướng cập nhật; **Còn lại tăng** là đúng (bớt 1 khoản chi). Thêm bài test xoá trên Firebase giả lập (số về đúng, khoản không quay lại). Câu báo dài khi xoá đã bỏ theo yêu cầu #44 | web |
 | 41 | 06/12 | Cho điền số thập phân | Số lẻ tối đa 2 chữ số trong app và bảng màn hình khoá | web + 2.9.5 |
 | 42 | 06/12 | Ấn giữ rồi đổi ý: thêm nút **Huỷ** cạnh thùng rác, khỏi chờ 6 giây | Làm | web |
 | 43 | 06/12 | Hỏi số thập phân và nút Huỷ đâu rồi; cập nhật đủ chức năng; cái nào tối ưu thì giữ, **chỉ gỡ khi chủ app bảo** | Quy tắc (mục A); 2 chức năng lên máy sau khi test đạt | — |
+| 44 | 06/12 | Không cần câu báo "tổng chi giảm, còn lại tăng theo" khi xoá, chỉ cần số cập nhật đúng | Bỏ câu đó, giữ "Đã xoá X ₫" + Hoàn tác như cũ | web |
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -175,7 +176,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - **Lọc theo người** (thêm sau 2.9.3): ô **Mọi người / từng người** cạnh ô khoảng thời gian (người = thành viên sổ + người thêm tay + tên có trong dữ liệu, "Chưa ghi tên" nếu có khoản không ghi người). Mỗi kỳ trong dữ liệu xu hướng có sẵn `who {tên: {thu, chi, count, byCat}}` (`addWho` trong `bucketize`/`rangeBuckets`) → đổi người không phải tải lại; cả 3 kiểu xem và câu tóm tắt ("12 tháng gần nhất · Bố Tuấn: …") theo người đang chọn. Nhớ lựa chọn (`trWho`). Ô khoảng gần nhất ghi gọn "12 tháng qua", "30 ngày qua"….
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
 - **Số tiền có số lẻ** (thêm sau 2.9.4; bảng màn hình khoá cần APK 2.9.5): dạng Việt Nam — "." ngăn nghìn (tự chèn), **"," là dấu thập phân**, tối đa 2 chữ số lẻ. Ô số tiền `inputmode="decimal"`; gõ "." (bàn phím máy tiếng Anh) hoặc "," đều thành dấu thập phân (so với chữ trước đó `amtPrev` để biết ký tự vừa gõ); đã có phần lẻ thì dấu gõ thêm bị bỏ; xoá lùi bình thường ("1.234,57" → "1.234,5" → "1.234," → "1.234" → "123"). `amtParse` / `amtVal` đọc số, `fmt` hiện tối đa 2 chữ số lẻ (12,5 · 1.234,05; số chẵn như cũ 45.000). `fb.js cleanTx` làm tròn 2 chữ số (trước làm tròn số nguyên). Nút +10k, ×1.000 cộng/nhân trên số lẻ. Excel xuất số lẻ dạng `#,##0.##`. **Lưu ý**: file Google Sheet một chạm vẫn định dạng `#,##0` nên ô hiện số làm tròn nhưng giá trị và tổng vẫn đúng số lẻ; đồng bộ Apps Script (mục Nâng cao, `Code.gs`) làm tròn về số nguyên.
-- **Xoá khoản**: xoá ngay trên máy (danh sách, Tổng thu/chi, Còn lại, Thống kê, Sổ ghi theo khoảng) rồi xoá trên máy chủ; Xu hướng tải lại sau 0,7 giây. Báo "Đã xoá khoản chi X ₫ · tổng chi giảm, còn lại tăng theo" (khoản thu: "tổng thu giảm, còn lại giảm theo") kèm "Hoàn tác". Xoá khoản chi thì **Còn lại tăng** là đúng.
+- **Xoá khoản**: xoá ngay trên máy (danh sách, Tổng thu/chi, Còn lại, Thống kê, Sổ ghi theo khoảng) rồi xoá trên máy chủ; Xu hướng tải lại sau 0,7 giây. Báo gọn "Đã xoá X ₫" kèm "Hoàn tác" (chủ app không muốn câu giải thích dài, chỉ cần số cập nhật đúng). Xoá khoản chi thì **Còn lại tăng** là đúng.
 - **Chạm vào số tiền để sao chép** (thêm sau 2.9.4, giao diện tự cập nhật): mọi số tiền có `data-amt` = số nguyên (khoản trong Sổ ghi `.tx .a`; `#bal`, `#sIn`, `#sOut` ở Ghi chép; cột số tiền `.v` ở Thống kê › Theo danh mục / Theo người; ô Thu/Chi/Chênh lệch của Xu hướng — chỉ khi ô đang hiện tiền ₫, không phải %). Một bộ nghe `click` ở pha bắt (capture) trên `document` → sao chép **chỉ chữ số** (`45000`, số âm lấy giá trị tuyệt đối; số lẻ thì `12,5`) → khung số lóe viền xanh + báo "Đã sao chép số tiền: 45000". Cách sao chép: `Android.copyText` nếu APK có (chưa có ở 2.9.4) → không thì `textarea` ẩn + `document.execCommand('copy')` (chạy được trong WebView) → không được thì `navigator.clipboard.writeText`; không được hết thì báo "Chưa sao chép được số tiền". Trong Sổ ghi: **chạm nhanh** vào số tiền = sao chép (không hiện nút, không mở sửa); **ấn giữ** (kể cả lên số tiền) vẫn là hiện cây bút + thùng rác, không sao chép (`lp.fired`). Số tiền có `user-select:none` để ấn giữ không bôi đen chữ.
 - **Chọn khoảng thời gian (thêm từ 2.9.3, giao diện tự cập nhật)** — phần xem theo tháng ở thanh trên (‹ T12/2026 ›, trang Ghi chép, ngân sách, `watchMonth`) giữ nguyên:
   - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm; **chạm "Năm 2026 ▾" → bảng 12 năm** (‹ › lùi/tới 12 năm, năm hiện tại viền xanh) để chọn nhanh năm rồi quay về bảng tháng của năm đó; nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
@@ -260,7 +261,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
-- **2.9.5** (06/12/2026): bảng màn hình khoá gõ được số tiền có số lẻ. Giao diện (tự cập nhật): số tiền có số lẻ trong app; nút **Huỷ** cạnh thùng rác khi ấn giữ; xoá khoản báo rõ tổng chi giảm / còn lại tăng; thêm bài test xoá cập nhật đúng số.
+- **2.9.5** (06/12/2026): bảng màn hình khoá gõ được số tiền có số lẻ. Giao diện (tự cập nhật): số tiền có số lẻ trong app; nút **Huỷ** cạnh thùng rác khi ấn giữ; thêm bài test xoá cập nhật đúng số.
 - **Sau 2.9.4** (06/12/2026, tự cập nhật giao diện): chạm vào số tiền để sao chép (chỉ chữ số; số lẻ thì kèm ",").
 - **2.9.4** (06/12/2026): thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" **luôn còn**: tự ghim lại khi bị vuốt bỏ, khi máy tự gỡ sau khi chạm, sau khi lưu, khi tắt/bật màn hình, khi cài bản cập nhật app hoặc khởi động lại máy (không cần mở app); công tắc "Thông báo ghi nhanh" mặc định bật; hỏi quyền Thông báo 1 lần; Cài đặt › Ghi nhanh hiện trạng thái quyền + nút Bật. File MD thêm quy tắc làm việc, danh sách chức năng và nhật ký mọi yêu cầu.
 - **Sau 2.9.3** (05–06/12/2026, tự cập nhật giao diện): Xu hướng thêm khoảng "Tự chọn từ ngày… đến ngày…" và lọc theo người.

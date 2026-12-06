@@ -354,7 +354,7 @@ try {
   ok(await A.locator('#list [data-edit], #list [data-del], #list [data-cancel]').count() === 0 && await sole().count() === 1 && (await A.locator('#save').textContent()) !== 'Cập nhật', 'bấm "Huỷ" → ẩn ngay bút + thùng rác (không chờ 6 giây), không sửa, không xoá');
   await holdRow(sole);
   await sole().locator('[data-del]').click();
-  ok(/Đã xoá khoản chi 1\.234,57 ₫ · tổng chi giảm, còn lại tăng theo/.test(await text(A, '#tMsg')), 'xoá → báo rõ "Đã xoá khoản chi 1.234,57 ₫ · tổng chi giảm, còn lại tăng theo"');
+  ok(/^Đã xoá 1\.234,57 ₫$/.test(await text(A, '#tMsg')), 'xoá → báo gọn "Đã xoá 1.234,57 ₫" (có Hoàn tác), không thêm câu giải thích');
   await A.waitForTimeout(2500);
   ok(await sole().count() === 0 && Math.abs(money(await text(A, '#sOut')) - chi0) < 0.001 && Math.abs(money(await text(A, '#bal')) - bal0) < 0.001, 'xoá xong (chờ máy chủ 2,5 giây): khoản không quay lại, Tổng chi và Còn lại về đúng số trước khi ghi');
 
