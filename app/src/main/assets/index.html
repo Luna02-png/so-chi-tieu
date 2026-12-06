@@ -567,9 +567,7 @@ function watchFunds(){const f=BOOK&&BOOK.funds,since=f&&f.since||'';
   stopFunds();FD.since=since;if(!since)return;const id=BOOK.id;
   FD.unsub=DB.watchSince(id,since,rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
 function fundNow(){const f=BOOK&&BOOK.funds;if(!f||!f.since)return null;
-  // khoản vừa ghi trên máy này (chưa lên máy chủ) cũng tính luôn: gộp với khoản trong tháng đang xem
-  const m=new Map(FD.rows.map(r=>[r.id,r]));for(const r of S.rows)if(String(r.at||'')>f.since)m.set(r.id,r);
-  return DB.fundBalances(f,[...m.values()])}
+  return DB.fundBalances(f,FD.rows)}   // khoản vừa ghi trên máy (chưa lên máy chủ) Firestore cũng đưa vào ngay
 const numIn=s=>{s=String(s||'').replace(/\s|₫/g,'');s=s.includes(',')?s.replace(/\./g,'').replace(',','.'):s.replace(/\./g,'');const v=Number(s.replace(/[^\d.]/g,''));return s&&isFinite(v)?Math.round(v*100)/100:NaN};
 const fmtIn=v=>{const a=Math.round((+v||0)*100)/100,i=Math.trunc(Math.abs(a)),d=Math.round((Math.abs(a)-i)*100);return (a<0?'-':'')+String(i).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(d?','+String(d).padStart(2,'0').replace(/0$/,''):'')};
 for(const id of ['fdSpend','fdSave','mvAmt'])$(id).addEventListener('input',e=>{const el=e.target,[i,d]=el.value.replace(/[^\d,]/g,'').split(',');let o=(i||'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.');if(d!==undefined)o+=','+d.slice(0,2);el.value=o});

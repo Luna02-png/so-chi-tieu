@@ -256,7 +256,8 @@ export function fundBalances(f, rows) {
   if (!f || !f.since) return null;
   let spend = Number(f.spend) || 0, save = Number(f.save) || 0, n = 0;
   for (const r of rows || []) {
-    if (!(String(r.at || '') > f.since)) continue;
+    const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(at) || !(at > f.since)) continue;
     const v = Number(r.amount) || 0; n++;
     if (r.type === 'thu') spend += v;
     else { spend -= v; if (isSaveCat(r.cat)) save += v; }
