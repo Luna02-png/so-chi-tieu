@@ -304,6 +304,18 @@ try {
   ok(await A.locator('#list .del').count() === 0 && await A.locator('#list [data-edit]').count() === 0, 'lịch sử ghi nhận: cây bút và thùng rác ẩn, không hiện sẵn');
   await tra().click();
   ok(await A.locator('#list [data-edit], #list [data-del]').count() === 0 && (await A.locator('#save').textContent()) !== 'Cập nhật', 'chạm nhanh vào khoản không làm gì (không mở sửa, không hiện nút)');
+  // Chạm vào số tiền → sao chép (chỉ chữ số); ấn giữ lên số tiền vẫn là hiện bút + thùng rác
+  await A.evaluate(() => { window.Android.copyText = t => { window.__copied = t; }; window.__copied = null; });
+  await tra().locator('[data-amt]').click();
+  ok(await A.evaluate(() => window.__copied) === '15000' && /Đã sao chép số tiền: 15000/.test(await text(A, '#tMsg')) && await A.locator('#list [data-edit], #list [data-del]').count() === 0, 'chạm vào số tiền trong Sổ ghi → sao chép "15000" (chỉ chữ số), báo đã sao chép, không hiện nút');
+  await A.evaluate(() => { window.__copied = null; });
+  const ab = await tra().locator('[data-amt]').boundingBox();
+  await A.mouse.move(ab.x + ab.width / 2, ab.y + ab.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up(); await A.waitForTimeout(300);
+  ok(await A.evaluate(() => window.__copied) === null && await tra().locator('[data-edit]').count() === 1, 'ấn giữ lên số tiền vẫn hiện cây bút + thùng rác, không sao chép');
+  await A.click('#hSum'); await A.waitForTimeout(300);
+  await A.showFor('#sOut'); await A.click('#sOut');
+  const sOutNum = (await text(A, '#sOut')).replace(/\D/g, '');
+  ok(sOutNum.length > 0 && await A.evaluate(() => window.__copied) === sOutNum, 'chạm vào Tổng chi ở trang Ghi chép → sao chép đúng số (' + sOutNum + ')');
   const hold = async () => {
     await A.showFor('#list'); await A.waitForTimeout(900); await tra().scrollIntoViewIfNeeded(); await A.waitForTimeout(300);
     const bx = await tra().boundingBox();

@@ -1,9 +1,109 @@
-# Sổ chi tiêu — toàn bộ logic của app
+# Sổ chi tiêu — toàn bộ chức năng, yêu cầu và logic của app
 
-> File này là **nguồn duy nhất** mô tả cách app hoạt động. Mỗi lần sửa app phải cập nhật file này
-> (bản giống hệt nằm trong Project Claude: `claude/so-chi-tieu-v2-tong-quan.md`).
-> Mỗi lần sửa app: cập nhật file này **và** lưu tóm tắt logic vào bộ nhớ (memory) của Project.
-> Phiên bản hiện tại: **2.9.3** (versionCode 28) — cập nhật 05/12/2026.
+> **Chỉ cần đọc file này.** Đây là nguồn duy nhất mô tả app: (A) quy tắc làm việc chủ app đã đặt, (B) danh sách đầy đủ chức năng đang có,
+> (C) nhật ký **mọi yêu cầu** của chủ app (đã làm / đã huỷ), (1–9) logic chi tiết từng phần, (10) nhật ký phiên bản.
+> Mỗi lần sửa app phải cập nhật **đủ** (B), (C), phần logic liên quan và (10) trong cùng lần sửa; bản giống hệt nằm trong Project Claude
+> `claude/so-chi-tieu-v2-tong-quan.md`; tóm tắt lưu thêm vào bộ nhớ (memory) của Project.
+> Phiên bản hiện tại: **2.9.4** (versionCode 29) — cập nhật 06/12/2026. Giao diện (web) tự cập nhật theo số lần build CI.
+
+## A. Quy tắc làm việc (chủ app yêu cầu, luôn áp dụng)
+- **Miễn phí hết**: Firebase gói Spark, không dùng dịch vụ trả phí (không SMS, không Blaze).
+- **Làm và test ổn rồi mới giao**: chỉ báo xong khi CI đạt hết (Code.gs, luật Firestore, app 3 người, máy ảo Android 14).
+- **Giữ nguyên logic đang chạy ổn**: yêu cầu mới là **thêm vào**, không tự thiết kế lại phần cũ (VD: xem theo tháng vẫn là mặc định).
+- **Mỗi thay đổi**: cập nhật file này (đủ chức năng + yêu cầu), đẩy lên Project doc, lưu bộ nhớ.
+- Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu (chủ app không phải dân kỹ thuật). Máy chủ app: **Xiaomi, HyperOS, giao diện máy tiếng Anh**; cả nhà (chồng, con) dùng Android.
+- **Không** đưa link/mã của file Sheet gia đình (link Apps Script `…/exec`, mã file) vào code, repo hay APK.
+- Kho code `Luna02-png/so-chi-tieu`: chủ app muốn để **riêng tư**, nhưng hiện phải để **công khai** vì app tự cập nhật tải từ nhánh `apk` (đã báo; muốn riêng tư thì cần nơi phát bản cập nhật khác).
+- Claude **không tự nhập** khoá API / token / mật khẩu vào bất kỳ ô nào (GitHub Secrets, khoá service account…): chủ app tự dán.
+- Không tải file xuống máy của chủ app khi chưa được cho phép.
+- Có thể **bán app** sau này (xem mục 9 về Google Play).
+
+## B. Danh sách chức năng hiện có (2.9.4)
+**Tài khoản & sổ**
+- Đăng nhập Google; tự có sổ cá nhân; tạo sổ nhóm, mời bằng mã 8 ký tự, đổi mã, mời ra, tự rời, xoá sổ (chủ sổ); nhiều sổ, chọn sổ đang dùng.
+- Ghi ngoại tuyến (mất mạng vẫn ghi, có mạng tự gửi); dữ liệu chung realtime cho cả nhóm.
+- "Ai chi" = thành viên + người thêm tay (con nhỏ không dùng app).
+
+**Ghi chép** (trang đầu)
+- Chi/Thu, số tiền (tự chấm nghìn, nút +10k…+500k, ×1.000, Xoá), danh mục dạng chip, người, ngày, phương thức, ghi chú; "Còn lại tháng này".
+- **Khác** = gõ danh mục mới (bắt buộc gõ tên cụ thể), tự thêm vào sổ cho mọi người; trùng tên thì dùng cái có sẵn; "Khác" luôn ở cuối.
+- Màu danh mục cố định (8 màu); **Tiết kiệm luôn xanh lá**.
+
+**Sao chép số tiền**: **chạm vào số tiền** bất kỳ (khoản trong Sổ ghi, Còn lại / Tổng thu / Tổng chi, Thống kê theo danh mục / theo người, ô Thu · Chi · Chênh lệch của Xu hướng) → sao chép số đó (chỉ chữ số, VD `45000`), báo "Đã sao chép số tiền: 45000".
+
+**Sổ ghi** (lịch sử)
+- Mặc định xem **tháng đang xem**; ô **Khoảng thời gian**: Toàn bộ lịch sử, Hôm nay, Tuần này, Năm nay, Tự chọn từ ngày–đến ngày; tìm chữ, lọc người, lọc thu/chi; dòng tóm tắt; "Xem thêm".
+- Cây bút và thùng rác **ẩn**; **ấn giữ ~1,2 giây** mới hiện cả hai: bút = sửa nhỏ, thùng rác = xoá (có Hoàn tác). Chạm nhanh không làm gì. Sửa được khoản cũ.
+- **Chọn nhanh tháng/năm**: chạm "T12/2026" → bảng 12 tháng, ‹ › đổi năm, chạm "Năm …" → bảng 12 năm, "Về tháng này".
+
+**Thống kê**
+- **Xu hướng**: kỳ Ngày (30) / Tuần / Tháng / Quý / Năm; 3 kiểu xem **Tổng thu chi**, **Theo nhóm** (cột chồng theo danh mục, chi tiết từng kỳ), **Theo danh mục** (đường 1 danh mục); khoảng **Gần nhất** hoặc **Tự chọn từ ngày… đến ngày…**; **lọc theo người**.
+- **Theo danh mục** và **Theo người**: theo khoảng thời gian (mặc định tháng đang xem), ngân sách còn/vượt khi xem theo tháng.
+- Ngân sách theo nhóm chi, dùng chung cả sổ, vượt thì đỏ.
+
+**Cài đặt**: Ghi nhanh (bảng màn hình khoá + danh sách quyền, **thông báo ghim + trạng thái quyền**), Sổ đang dùng (tên, người thêm tay, danh mục, phương thức, ngân sách, mã mời, thành viên), Các sổ, Google Sheet & Excel (+ Nâng cao), Tài khoản (phiên bản, kiểm tra cập nhật, đăng xuất).
+
+**Bảng ghi nhanh trên màn hình khoá** (Android)
+- Tự hiện mỗi lần tắt/bật màn hình, máy vẫn khoá. Nửa trên: Chi/Thu, Danh mục (Khác → ô danh mục đổi thành ô gõ), Phương thức, Số tiền, Ghi chú, Huỷ/Lưu, biểu tượng app (mở khoá → vào app). Giữa: giờ + thứ/ngày chạy thật. Nửa dưới: **thông báo của máy** (lướt xem, vuốt ngang bỏ, **chạm → mở khoá rồi mở luôn app đó**).
+- **Vuốt nhanh lên bất kỳ đâu** (kể cả trên thông báo) → ô mật khẩu; nhiều thông báo thì kéo ngắn = cuộn, vuốt dài nhanh = mở khoá. Mở khoá xong bảng tự ẩn.
+- Chỉ cho thêm khoản, không hiện số liệu sổ.
+
+**Thông báo ghim** "Sổ chi tiêu · Chạm để ghi nhanh"
+- Luôn ghim trên màn hình khoá và thanh thông báo, không hiện số tiền, không nút; chạm → bảng ghi nhanh.
+- **Luôn còn** (từ 2.9.4): bị vuốt bỏ, máy tự gỡ sau khi chạm (HyperOS), cập nhật app, khởi động lại máy, dịch vụ bị tắt → tự ghim lại. Mặc định bật; Cài đặt › Ghi nhanh hiện trạng thái quyền Thông báo + nút Bật.
+
+**Google Sheet & Excel**
+- Google Sheet một chạm giống mẫu QUAN_LY_CHI_TIEU (DASHBOARD lọc "Xem của", 4 biểu đồ gồm tuần, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK), tự đồng bộ; sổ cá nhân 1 file/tài khoản; sổ nhóm 1 file chung do chủ sổ tạo, tự chia sẻ/gỡ quyền, khoá chỉ chủ sổ sửa.
+- Xuất Excel (tháng / năm / toàn bộ) vào thư mục Drive **A_QUẢN LÝ CHI TIÊU**; Gửi file qua Zalo/Drive/Gmail.
+- Nâng cao: đồng bộ file Sheet có sẵn qua Apps Script (nhập dữ liệu cũ, đẩy toàn bộ sổ).
+
+**Tự cập nhật**: giao diện tự tải bản mới (chỉ khi CI đạt, kiểm tra SHA-256, tự quay về bản cũ nếu lỗi); phần Android cần APK mới thì app báo và cài trong app.
+
+**Bảo mật**: luật Firestore chỉ thành viên đọc/ghi sổ; dữ liệu khoản được kiểm tra hợp lệ; chỉ chủ sổ nhóm gắn file Sheet chung.
+
+## C. Nhật ký yêu cầu của chủ app
+Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. Cột cuối là bản đã làm.
+| # | Ngày | Yêu cầu | Kết quả | Bản |
+|---|---|---|---|---|
+| 1 | 02/12 | Làm app quản lý chi tiêu cá nhân và gia đình, sau này mình, chồng, con đều dùng được | Làm app | 1.x |
+| 2 | 02/12 | Ghi chi tiêu ngay ngoài màn hình khoá, không phải mở khoá | Ghi nhanh màn hình khoá | 1.x → 2.2 |
+| 3 | 02/12 | Cả nhà dùng Android: app tải về (APK), dữ liệu ở Google Sheet | APK + Google Sheet | 1.x |
+| 4 | 02/12 | Ghi vào file QUAN_LY_CHI_TIEU có sẵn (DASHBOARD, CHI_TIEU, DANH_MUC, CHECK): giữ cái có, thêm cái thiếu | Apps Script Code.gs | 1.x |
+| 5 | 02/12 | Xem xu hướng thu chi (biểu đồ đường theo tuần, tháng, quý, năm); thêm tab theo người | Xu hướng, THEO_NGUOI | 1.x |
+| 6 | 02/12 | Chuyển sang 1 máy chủ chung cho mọi người: đăng nhập Google (số điện thoại để sau), cá nhân chỉ cần đăng nhập, nhóm/gia đình vào bằng mã mời; **làm free hết** | Firebase Spark | 2.0 |
+| 7 | 02/12 | Đưa dữ liệu Sheet gia đình cũ vào app mới, vẫn xuất ra Google Sheet | Nhập dữ liệu cũ, đồng bộ | 2.0 |
+| 8 | 02–03/12 | Làm và test ổn rồi mới trả code | Quy tắc (mục A) | — |
+| 9 | 02–03/12 | Ghi **toàn bộ logic** vào 1 file MD, sửa gì cũng cập nhật; lưu cả vào bộ nhớ | File này | — |
+| 10 | 02–03/12 | Để kho code riêng tư | Chưa làm được vì app tự cập nhật cần nhánh công khai (đã báo) | — |
+| 11 | 04/12 | Ẩn đồng bộ Apps Script vào "Nâng cao", thêm nút Xuất Excel, Google Sheet một chạm (khách không phải dán link/mã) | Làm | 2.1 |
+| 12 | 04/12 | Bảng ghi nhanh hiện trên màn hình khoá không cần mở khoá; "Khác" để thêm danh mục mới | Làm | 2.2 |
+| 13 | 04/12 | Máy Xiaomi: bảng tự hiện mỗi lần bật màn hình (theo mẫu vẽ: tiêu đề, bảng, ngày giờ) | LockService | 2.3–2.3.1 |
+| 14 | 04/12 | Google Sheet của mỗi người giống mẫu QUAN_LY_CHI_TIEU; sổ cá nhân mỗi tài khoản 1 file; sổ nhóm 1 file chung, người tạo sổ giữ quyền chính, thành viên lọc xem theo người | Làm | 2.4 |
+| 15 | 04/12 | Bỏ nút "Mở khoá máy": vuốt nhanh lên chỗ nào cũng mở (hay đi đường, không bấm chính xác được); đồng hồ chạy thật | Làm | 2.4.1 |
+| 16 | 04/12 | Lịch sử: bỏ nút X, ấn giữ mới hiện thùng rác | Làm | 2.4.2 |
+| 17 | 04/12 | Màn hình khoá: bỏ tiêu đề, khung thu chi nửa trên, giờ ở giữa, thông báo của máy ở nửa dưới (lướt xem được); biểu tượng app để mở khoá rồi vào app | Làm | 2.5 |
+| 18 | 04/12 | Giao diện chia trang bằng thanh công cụ lớn có nhánh con, không cuộn dài; lịch sử có cây bút để sửa | Làm | 2.6–2.7 |
+| 19 | 04/12 | File xuất (Sheet, Excel) vào thư mục Drive "A_QUẢN LÝ CHI TIÊU"; DASHBOARD thêm biểu đồ tuần | Làm | 2.6–2.7 |
+| 20 | 04/12 | Bảng khoá có ô Phương thức | Làm | 2.7 |
+| 21 | 04/12 | Thống kê thêm theo Ngày | Làm | 2.8 |
+| 22 | 04/12 | Sửa app xong tự lên điện thoại, không phải cài lại APK | Tự cập nhật giao diện; phần Android báo + cài trong app | 2.8 |
+| 23 | 04/12 | Giữ phần đọc thông báo trên bảng khoá (không bỏ); đọc được tin nhắn Messenger/Zalo, Gmail | Làm | 2.8.1–2.8.2 |
+| 24 | 04/12 | Chọn "Khác" thì hiện ô gõ danh mục mới (VD "Tiết kiệm"); Thống kê thêm xu hướng theo nhóm và theo danh mục | Làm | 2.9.0 |
+| 25 | 04/12 | Vuốt lên trên vùng thông báo cũng mở màn hình mật khẩu | Làm | 2.9.0 |
+| 26 | 04/12 | Chạm thông báo thì mở luôn ứng dụng đó | Làm | 2.9.1 |
+| 27 | 05/12 | Bảng khoá: chọn Khác thì có chỗ điền cụ thể, không để chữ "Khác" ("Khác là khác cái gì") | Ô danh mục đổi thành ô gõ, bắt buộc gõ | 2.9.2 |
+| 28 | 05/12 | Thông báo ghim luôn cố định nhưng không hiện số tiền, chỉ "Sổ chi tiêu · Chạm để ghi nhanh" | Làm | 2.9.3 |
+| 29 | 05/12 | Lịch sử: cây bút và thùng rác ẩn, ấn giữ vài giây mới hiện; thùng rác để xoá, bút để sửa nhỏ | Làm | 2.9.3 |
+| 30 | 05/12 | Bảng thống kê riêng cho Tiết kiệm (ngày/tuần/tháng/năm/quý) | **Chủ app huỷ** ("À thôi ko cần"), đã hoàn tác | — |
+| 31 | 05/12 | Tiết kiệm hiển thị màu xanh | Làm (xanh lá) | web |
+| 32 | 05/12 | Sổ ghi xem được toàn bộ lịch sử + chọn khoảng thời gian để lọc, sửa được khoản cũ; Thống kê tương tự | Làm, **mặc định vẫn xem theo tháng** | web |
+| 33 | 05/12 | Giữ nguyên toàn bộ logic đang ổn định, chỉ cập nhật thêm | Quy tắc (mục A) | — |
+| 34 | 05/12 | Đổi tháng nhanh, không phải bấm từng tháng; chạm "T12/2026" ra bảng 12 tháng, ‹ › đổi năm, "Về tháng này", chọn năm | Làm | web |
+| 35 | 05/12 | Xu hướng thêm "Tự chọn từ ngày… đến ngày…" | Làm | web |
+| 36 | 05/12 | Biểu đồ xu hướng thêm lọc theo người | Làm | web |
+| 37 | 06/12 | **Luôn cập nhật đủ chức năng và mọi yêu cầu vào file MD, sau này chỉ cần đọc file đó** | Mục A, B, C của file này | — |
+| 38 | 06/12 | Phần ghim cố định của cửa sổ ghi nhanh bị mất → giữ luôn ghim | Tự ghim lại ở mọi trường hợp, mặc định bật, Cài đặt hiện trạng thái quyền | 2.9.4 |
+| 39 | 06/12 | Nhấn vào số tiền thì copy được số tiền (nhớ ghi vào MD) | Chạm số tiền → sao chép chữ số | web |
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -22,7 +122,7 @@
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (117), `ParseTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (124), `ParseTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -68,6 +168,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - **Khoảng thời gian của Xu hướng** (thêm sau 2.9.3, giao diện tự cập nhật): ô chọn dưới hàng Ngày/Tuần/Tháng/Quý/Năm — *Gần nhất (12 tháng / 30 ngày…)* (**mặc định**, như trước) hoặc *Tự chọn từ ngày… đến ngày…* (2 ô ngày). Tự chọn → `DB.seriesRange(sổ, kỳ, từ, đến)`: các kỳ phủ khoảng đó, kỳ đầu/cuối cắt đúng theo từ ngày/đến ngày (`rangeBuckets`), chỉ cộng khoản có ngày trong khoảng; tối đa 120 kỳ (quá thì hiện 120 kỳ cuối và ghi rõ, nên chọn kỳ lớn hơn). Cả 3 kiểu xem (Tổng, Theo nhóm, Theo danh mục) dùng khoảng này; câu tóm tắt ghi "01/09/2026 – 05/12/2026 (4 tháng): …". Nhớ lựa chọn (`trRg`, `trRf`, `trRt`).
   - **Lọc theo người** (thêm sau 2.9.3): ô **Mọi người / từng người** cạnh ô khoảng thời gian (người = thành viên sổ + người thêm tay + tên có trong dữ liệu, "Chưa ghi tên" nếu có khoản không ghi người). Mỗi kỳ trong dữ liệu xu hướng có sẵn `who {tên: {thu, chi, count, byCat}}` (`addWho` trong `bucketize`/`rangeBuckets`) → đổi người không phải tải lại; cả 3 kiểu xem và câu tóm tắt ("12 tháng gần nhất · Bố Tuấn: …") theo người đang chọn. Nhớ lựa chọn (`trWho`). Ô khoảng gần nhất ghi gọn "12 tháng qua", "30 ngày qua"….
 - **Ngân sách**: theo nhóm chi, dùng chung cả sổ; vượt thì đỏ.
+- **Chạm vào số tiền để sao chép** (thêm sau 2.9.4, giao diện tự cập nhật): mọi số tiền có `data-amt` = số nguyên (khoản trong Sổ ghi `.tx .a`; `#bal`, `#sIn`, `#sOut` ở Ghi chép; cột số tiền `.v` ở Thống kê › Theo danh mục / Theo người; ô Thu/Chi/Chênh lệch của Xu hướng — chỉ khi ô đang hiện tiền ₫, không phải %). Một bộ nghe `click` ở pha bắt (capture) trên `document` → sao chép **chỉ chữ số** (`45000`, số âm lấy giá trị tuyệt đối) → khung số lóe viền xanh + báo "Đã sao chép số tiền: 45000". Cách sao chép: `Android.copyText` nếu APK có (chưa có ở 2.9.4) → không thì `textarea` ẩn + `document.execCommand('copy')` (chạy được trong WebView) → không được thì `navigator.clipboard.writeText`; không được hết thì báo "Chưa sao chép được số tiền". Trong Sổ ghi: **chạm nhanh** vào số tiền = sao chép (không hiện nút, không mở sửa); **ấn giữ** (kể cả lên số tiền) vẫn là hiện cây bút + thùng rác, không sao chép (`lp.fired`). Số tiền có `user-select:none` để ấn giữ không bôi đen chữ.
 - **Chọn khoảng thời gian (thêm từ 2.9.3, giao diện tự cập nhật)** — phần xem theo tháng ở thanh trên (‹ T12/2026 ›, trang Ghi chép, ngân sách, `watchMonth`) giữ nguyên:
   - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm; **chạm "Năm 2026 ▾" → bảng 12 năm** (‹ › lùi/tới 12 năm, năm hiện tại viền xanh) để chọn nhanh năm rồi quay về bảng tháng của năm đó; nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
   - **Sổ ghi** có ô **Khoảng thời gian**: *Tháng đang xem (T../....)* (**mặc định**, = tháng ở thanh trên, như trước) · *Toàn bộ lịch sử* · *Hôm nay* · *Tuần này* (thứ 2→CN) · *Năm nay* · *Tự chọn từ ngày… đến ngày…* (2 ô ngày; chọn 1 ngày thì để 2 ô bằng nhau). Dòng tóm tắt: khoảng · số khoản · thu · chi (theo cả bộ lọc người/loại/tìm). Ngày khác năm nay ghi kèm năm (VD "T4, 17/9/2025"). Nhiều khoản → hiện 300 khoản, nút **"Xem thêm (còn N khoản)"**. Khoản cũ vẫn ấn giữ → cây bút để sửa / thùng rác để xoá; sửa xong danh sách tự cập nhật.
@@ -83,7 +184,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 
 ## 6. Ghi nhanh trên màn hình khoá (Android)
 - **Bảng tự hiện mỗi khi khoá máy (từ 2.3)**: `LockService` là dịch vụ nền (foreground, loại `specialUse`, dùng chung thông báo ghim ID 7). Dịch vụ nghe `SCREEN_OFF`: tắt màn hình thì đặt sẵn `QuickAddActivity` (chế độ `lock`) lên trên màn hình khoá, nên bật màn hình lên là thấy ngay. Nghe thêm `SCREEN_ON` dự phòng (thử sau 0,3 s và 1,2 s): máy đang khoá mà bảng chưa hiện thì mở. Log tag `SoChiTieuLock`. Đang gọi điện thì không hiện.
-  - Điều kiện chạy: công tắc **"Bảng ghi nhanh trên màn hình khoá"** (`lockOn`, mặc định bật) **và** quyền **"Hiển thị trên ứng dụng khác"** (`SYSTEM_ALERT_WINDOW`, để được mở màn hình từ nền). `LockService.sync()` chạy khi mở app, khi đổi công tắc, khi khởi động máy.
+  - Điều kiện chạy: công tắc **"Bảng ghi nhanh trên màn hình khoá"** (`lockOn`, mặc định bật) **và** quyền **"Hiển thị trên ứng dụng khác"** (`SYSTEM_ALERT_WINDOW`, để được mở màn hình từ nền). `LockService.sync()` chạy khi mở app, khi đổi công tắc, khi khởi động máy và (từ 2.9.4) khi vừa cài bản cập nhật app.
   - **Xiaomi/Redmi/POCO** (MIUI/HyperOS): còn phải bật trong Quyền khác: **"Hiển thị trên màn hình khoá"** (AppOps 10020) + **"Mở cửa sổ mới khi đang chạy nền"** (10021), cộng thêm Tự khởi động và Pin "Không hạn chế". `Perms.java` đọc trạng thái 10020/10021 và mở thẳng trang quyền của Xiaomi (`com.miui.securitycenter`). Cài đặt hiện danh sách ✓ / ! / • kèm nút "Mở".
   - **Bố cục từ 2.5** (theo yêu cầu): không còn chữ "GHI NHANH CHI TIÊU"; **khung thu chi ở nửa trên** (hàng Danh mục + **Phương thức** (Tiền mặt, Ngân hàng…; mặc định phương thức đã chọn trong app; danh sách từ sổ, gửi xuống qua `setConfig.methods`); bên phải nút Chi/Thu có **biểu tượng app**: chạm → nhập mật khẩu/vân tay → mở thẳng app; nhãn chuyển thành chữ gợi ý trong ô cho gọn: Chi/Thu, Danh mục, Số tiền, nút +10k…, Ghi chú, Huỷ/Lưu); **giờ + thứ/ngày ở giữa** (chạy thật); **nửa dưới là thông báo của máy**: `NotiListener` (NotificationListenerService, quyền "Truy cập thông báo") → danh sách thẻ (biểu tượng + tên app · giờ, tiêu đề, nội dung 3 dòng; đọc được mọi kiểu: thường, chữ dài, **hội thoại** (Messenger/Zalo: tên cuộc trò chuyện + tin cuối, nhóm thì "Người gửi: tin"), **hộp thư** (3 dòng cuối), chữ phụ/chữ chạy; người dùng phải bật cả 3 loại trong "Notification read, reply & control": SMS/tin nhắn/giao tiếp, Notifications, Silent), lướt dọc để xem, vuốt ngang để bỏ (nếu xoá được), **chạm → mở khoá rồi mở luôn app của thông báo** (từ 2.9.1: gửi `contentIntent` của thông báo kèm `ActivityOptions.setPendingIntentBackgroundActivityStartMode` — Android 14+ bắt app gửi phải cho phép rõ ràng, không thì app kia bị chặn mở; thông báo không có/hết hạn lệnh mở → mở app đó từ biểu tượng (`getLaunchIntentForPackage`); thông báo loại tự xoá khi chạm thì xoá; việc "mở sau khi mở khoá" chạy đúng 1 lần dù tín hiệu đến từ hộp mở khoá hay `USER_PRESENT`, tắt màn hình thì huỷ). Chưa bật quyền → nửa dưới ghi rõ cần bật ở đâu (App info › ⋮ › Allow restricted settings nếu bị chặn); đã bật mà máy ngắt kết nối → `requestRebind` mỗi lần bảng hiện. Tôn trọng cài đặt máy: tắt thông báo trên màn hình khoá → ghi "Máy đang tắt hiển thị thông báo trên màn hình khoá"; ẩn nội dung nhạy cảm → bản công khai hoặc "Nội dung bị ẩn"; bỏ thông báo VISIBILITY_SECRET và của chính app. Vuốt lên trên danh sách thông báo cũng mở khoá (xem mục ngay dưới, từ 2.9). Máy cài ngoài (APK) trên Android 13+/HyperOS: nếu công tắc "Truy cập thông báo" bị mờ → Thông tin ứng dụng → ⋮ → Cho phép cài đặt hạn chế.
   - Giao diện chế độ khoá (2.4.1): tiêu đề "GHI NHANH CHI TIÊU" + tên sổ, khung thu chi, **giờ chạy theo thời gian thực** (TextClock) + thứ/ngày tiếng Việt cập nhật theo giờ; **không còn nút "Mở khoá máy"** — **vuốt nhanh lên ở bất kỳ đâu** (≥ 120 dp, ≥ 0,4 dp/ms; kéo chậm vẫn là cuộn) → `requestDismissKeyguard` hiện ô mật khẩu/vân tay của máy. Bản cũ (2.3.1): hình nền máy + lớp tối; trên cùng tiêu đề **"GHI NHANH CHI TIÊU"** (kèm tên sổ); thẻ trắng gọn (Chi/Thu, Danh mục, Số tiền, Ghi chú, Huỷ/Lưu); **giờ + "Thứ Sáu, 04/12/2026" nằm giữa** (ngày luôn tiếng Việt); phần dưới là **ô trống** (thấy hình nền); dưới cùng nút nhỏ "Mở khoá máy ›" (gọi `requestDismissKeyguard`). Không tự bật bàn phím. Lưu xong thì xoá ô và báo "✓ đã ghi…", giữ bảng để ghi tiếp. Huỷ thì ẩn bảng, hiện màn hình khoá thường.
@@ -92,7 +193,10 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
   - Test máy ảo: cấp quyền bằng `appops`, mở app với `--ez lockOn true`, kiểm tra dịch vụ chạy foreground → Home → tắt rồi bật màn hình → bảng hiện, `KeyguardShowing=true`; `wm dismiss-keyguard` → bảng ẩn.
 - **Thông báo ghim** kênh `quick_add_lock`, mức DEFAULT nhưng tắt âm thanh/rung/đèn, hiện công khai trên màn hình khoá. Kênh cũ `quick_add` (mức LOW) bị xoá khi chạy, vì Android 12+ ẩn thông báo "im lặng" trên màn hình khoá.
   - **Từ 2.9.3 chỉ ghi "Sổ chi tiêu" · "Chạm để ghi nhanh"**: không hiện số tiền/khoản vừa ghi, không còn nút ghi một chạm có số tiền cố định ("Ăn sáng 30k"…) và nút "Ghi khoản khác"; mục sửa 2 nút đó trong Cài đặt › Ghi nhanh cũng bỏ. Chạm vào thông báo → **bảng ghi nhanh** (`QuickAddActivity`).
-  - **Luôn ghim**: `setOngoing` + là thông báo của dịch vụ `LockService`; Android 14+ vẫn cho vuốt bỏ → `deleteIntent` (`QuickReceiver.ACT_REPOST`) ghim lại ngay (khi bảng khoá đang bật hoặc công tắc "Thông báo ghi nhanh" bật).
+  - **Luôn ghim**: `setOngoing` + là thông báo của dịch vụ `LockService`; Android 14+ vẫn cho vuốt bỏ → `deleteIntent` (`QuickReceiver.ACT_REPOST`) ghim lại ngay, rồi kiểm tra lại sau 1,5 giây và 5 giây (HyperOS có khi bỏ qua lần ghim ngay lúc đang chạy hiệu ứng vuốt).
+  - **Luôn còn (từ 2.9.4)** — sửa lỗi "phần ghim cố định bị mất": 2.9.3 bỏ việc đăng lại thông báo sau mỗi lần lưu, nên khi máy tự gỡ thông báo (HyperOS gỡ sau khi chạm; cập nhật app hay dịch vụ bị máy tắt cũng gỡ) thì không còn gì ghim lại. Nay có `QuickNotify.ensure()`: cần ghim (`wanted()` = công tắc "Thông báo ghi nhanh" bật **hoặc** bảng màn hình khoá đang bật/đủ quyền) mà thông báo ID 7 không còn trong `getActiveNotifications()` → đăng lại (log `ghim lai thong bao`), bảng khoá bật mà dịch vụ chưa chạy → bật lại dịch vụ. Gọi ở: bảng ghi nhanh mở/ẩn/đóng (`onResume`, `onPause`, `onDestroy`), sau mỗi lần lưu, mỗi lần tắt/bật màn hình và mở khoá (`SCREEN_OFF`/`SCREEN_ON`/`USER_PRESENT` trong `LockService`), dịch vụ khởi động, mở app, **khởi động lại máy** và **cài bản cập nhật app** (`BootReceiver` nghe thêm `MY_PACKAGE_REPLACED` → bật lại bảng khoá + ghim lại, không cần mở app).
+  - Công tắc **"Thông báo ghi nhanh"** (`notify`) **mặc định bật** từ 2.9.4 (trước là tắt; ai đã tự tắt thì giữ tắt). Tắt công tắc mà bảng màn hình khoá vẫn bật thì thông báo vẫn còn (Android bắt dịch vụ nền phải có thông báo) — app báo rõ khi tắt.
+  - Quyền: Android 13+ cần quyền **Thông báo**; mở app mà chưa có thì hỏi **1 lần** (`askedNoti`). Cài đặt › Ghi nhanh có khung trạng thái (`drawPin`, số liệu từ `Perms.status`: `pinOn`, `pinPost` = quyền Thông báo, `pinChan` = kênh "Ghi nhanh trên màn hình khoá" không bị tắt, `pinShown` = đang hiện): ✓/! **Cho phép thông báo**, ✓/! **Kênh … đang bật**, nút **Bật** mở trang Thông báo của app (`openPerm('notif')`), dòng "Thông báo ghim đang hiện…" hoặc "Bật 2 mục trên…", máy Xiaomi nhắc bật thêm "Màn hình khoá" trong cài đặt thông báo của app. APK cũ (chưa có số liệu) thì không hiện khung này.
 - **Bảng ghi nhanh `QuickAddActivity`**: `showWhenLocked` + `turnScreenOn`, hiện đè lên màn hình khoá, máy vẫn khoá. Task riêng (`taskAffinity vn.sochitieu.quickadd`), không hiện trong Gần đây.
   - Chọn **− Khoản chi / + Khoản thu** (bạn tự chọn). Danh sách danh mục đổi theo loại.
   - Ô **Danh mục**: danh mục của sổ đang dùng (`catsOut`/`catsIn` app lưu khi mở sổ; chưa có thì mặc định), **"Khác" luôn ở cuối**. Chọn **"Khác"** → **chính ô danh mục đổi thành ô gõ "Gõ danh mục mới"** (từ 2.9.2: không còn để chữ "Khác"; bàn phím tự bật; nút **▾** bên cạnh để quay lại danh sách và mở luôn danh sách chọn). Gõ tên mới → `QuickAdd.normCat` chuẩn hoá → khoản ghi vào danh mục đó, danh mục được thêm vào sổ (`arrayUnion` lên `books/{bookId}`) và vào máy, lưu xong ô danh mục trở lại danh sách và **chọn sẵn danh mục vừa gõ**; trùng tên có sẵn → dùng cái có sẵn; **để trống → không lưu**, báo "Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.".
@@ -101,7 +205,7 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - `QuickAdd.write` (dùng chung cho bảng và 2 nút): ghi `books/{bookId}/tx/{id}` gồm type, amount, cat, note, who, method, date, month, by, at, updatedAt. Chờ tối đa 6 giây; quá thì báo "Có mạng sẽ tự gửi lên" (Firestore tự gửi sau). Bật đồng bộ Apps Script thì gửi thêm dòng. Chưa đăng nhập/chưa mở sổ thì báo "Mở app và đăng nhập Google trước đã".
 - Cài đặt → Ghi nhanh: nút **"Thử bảng ghi nhanh"** và **"Cài đặt hiện trên màn hình khoá"** (mở cài đặt kênh thông báo; máy OPPO/Realme/Xiaomi có thể phải bật "Màn hình khoá" cho app).
 - `Parse.java` (hiểu `45k`, `1tr2`, `+15tr lương`…) vẫn giữ cho bộ test, nhưng thông báo không còn ô gõ chữ (RemoteInput), vì nhiều hãng bắt mở khoá khi gõ ở đó.
-- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, chọn "Khác" thì ô danh mục đổi thành ô gõ (danh sách ẩn, có nút ▾), bấm Lưu khi chưa gõ tên thì nhắc gõ và không lưu, gõ được tên, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash. Thông báo ghim chỉ có "Sổ chi tiêu" + "Chạm để ghi nhanh" (không số tiền, không nút), có `deleteIntent`. Vuốt lên ngay trên dòng thông báo → mở khoá; 18 thông báo: kéo ngắn → danh sách cuộn, bảng vẫn còn; vuốt dài nhanh → mở khoá. Chạm thông báo có lệnh mở (app phụ `testnoti` chỉ dùng khi test, đăng thông báo "BamDeMoAppThu") → mở khoá rồi màn hình của app đó hiện lên. Máy ảo Android 14 từ 2.9.1.
+- Test máy ảo (`smoke.sh`): khoá máy → mở bảng → kiểm tra bảng hiện, `KeyguardShowing=true`, `Occluded=true`, số tự chấm `45.000`, chọn Thu thì đổi sang danh mục thu, chọn "Khác" thì ô danh mục đổi thành ô gõ (danh sách ẩn, có nút ▾), bấm Lưu khi chưa gõ tên thì nhắc gõ và không lưu, gõ được tên, bấm Lưu khi chưa đăng nhập thì báo đúng và không crash. Thông báo ghim chỉ có "Sổ chi tiêu" + "Chạm để ghi nhanh" (không số tiền, không nút), có `deleteIntent`. Từ 2.9.4: sau khi mở/đóng bảng nhiều lần thông báo vẫn còn; kéo thanh thông báo xuống, **vuốt ngang bỏ** thông báo ghim → tự ghim lại; **cài đè bản cập nhật** (`adb install -r`) → không mở app mà thông báo tự ghim lại, dịch vụ bảng khoá chạy lại, khoá máy thì bảng vẫn tự hiện (kiểm tra bằng `cmd notification list`, thông báo số 7 của app). Lưu ý: máy ảo Android 14 không cho vuốt bỏ thông báo của dịch vụ nền (log `MAY_KHONG_CHO_VUOT_BO_THONG_BAO_GHIM`), nên bài đó chỉ xác nhận thông báo vẫn còn; trường hợp máy tự gỡ rồi app ghim lại được kiểm tra qua bài cài bản cập nhật (log `ghim lai thong bao`). Vuốt lên ngay trên dòng thông báo → mở khoá; 18 thông báo: kéo ngắn → danh sách cuộn, bảng vẫn còn; vuốt dài nhanh → mở khoá. Chạm thông báo có lệnh mở (app phụ `testnoti` chỉ dùng khi test, đăng thông báo "BamDeMoAppThu") → mở khoá rồi màn hình của app đó hiện lên. Máy ảo Android 14 từ 2.9.1.
 
 ## 7. Google Sheet & Excel (Cài đặt → "Google Sheet & Excel")
 ### 7.1 Google Sheet một chạm (khuyên dùng, không cần link/mã) — giống mẫu QUAN_LY_CHI_TIEU (từ 2.4)
@@ -148,6 +252,8 @@ books/{b}/tx/{txId}    { type: chi|thu, amount, cat, note, who, method,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **Sau 2.9.4** (06/12/2026, tự cập nhật giao diện): chạm vào số tiền để sao chép (chỉ chữ số).
+- **2.9.4** (06/12/2026): thông báo ghim "Sổ chi tiêu · Chạm để ghi nhanh" **luôn còn**: tự ghim lại khi bị vuốt bỏ, khi máy tự gỡ sau khi chạm, sau khi lưu, khi tắt/bật màn hình, khi cài bản cập nhật app hoặc khởi động lại máy (không cần mở app); công tắc "Thông báo ghi nhanh" mặc định bật; hỏi quyền Thông báo 1 lần; Cài đặt › Ghi nhanh hiện trạng thái quyền + nút Bật. File MD thêm quy tắc làm việc, danh sách chức năng và nhật ký mọi yêu cầu.
 - **Sau 2.9.3** (05–06/12/2026, tự cập nhật giao diện): Xu hướng thêm khoảng "Tự chọn từ ngày… đến ngày…" và lọc theo người.
 - **2.9.3** (05/12/2026): chạm "T12/2026" để chọn nhanh tháng/năm; Sổ ghi và Thống kê (Theo danh mục, Theo người) có ô chọn khoảng thời gian (tháng đang xem — mặc định, toàn bộ lịch sử, hôm nay, tuần này, năm nay, tự chọn từ ngày–đến ngày), sửa được khoản cũ; Tiết kiệm luôn màu xanh lá (chấm, biểu đồ, số tiền trong lịch sử); lịch sử ghi nhận ẩn cây bút và thùng rác, ấn giữ ~1,2 giây mới hiện cả hai cạnh nhau, chạm nhanh không mở sửa; thông báo ghim gọn "Sổ chi tiêu · Chạm để ghi nhanh" (bỏ dòng số tiền vừa ghi và các nút số tiền cố định), lỡ vuốt bỏ thì tự ghim lại.
 - **2.9.2** (05/12/2026): chọn "Khác" bắt buộc gõ rõ danh mục (bảng khoá: ô danh mục đổi thành ô gõ, nút ▾ quay lại danh sách, lưu xong chọn sẵn danh mục mới; trong app: để trống thì nhắc, không lưu).
