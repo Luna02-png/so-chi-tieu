@@ -55,6 +55,7 @@ public class QuickAddActivity extends Activity {
     private TextView tvMsg;
     private boolean formatting = false;
     private int decPos = -1;   // vị trí dấu "." hoặc "," vừa gõ trong ô số tiền
+    private String pasted = null;   // chữ vừa dán vào ô số tiền (ấn giữ → Paste)
     private boolean lockMode = false;
     private BroadcastReceiver rx;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -292,10 +293,17 @@ public class QuickAddActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 decPos = -1;
+                if (!formatting && count > 1) pasted = s.subSequence(start, start + count).toString();
                 if (!formatting && before == 0 && count == 1 && start < s.length() && (s.charAt(start) == '.' || s.charAt(start) == ',')) decPos = start;
             }
             @Override public void afterTextChanged(Editable s) {
                 if (formatting) return;
+                // dán số từ nơi khác (tin nhắn ngân hàng, Zalo…): hiểu 45,000 · 1.234,5 · 45k · 1tr2 · "GD: -150,000VND" → thay cả ô bằng số đó
+                if (pasted != null) {
+                    double pv = QuickAdd.pasteAmt(pasted);
+                    pasted = null;
+                    if (pv > 0) { setAmt(pv); return; }
+                }
                 formatting = true;
                 String v = s.toString();
                 // vừa gõ "." hoặc "," = dấu thập phân; đã có phần lẻ thì bỏ dấu gõ thêm
@@ -316,6 +324,7 @@ public class QuickAddActivity extends Activity {
         for (long v : add) chips.addView(chip("+" + Store.shortMoney(v), () -> setAmt(amt() + v)));
         chips.addView(chip("×1.000", () -> setAmt(amt() * 1000)));
         chips.addView(chip("Xoá", () -> setAmt(0)));
+        chips.addView(chip("Dán", this::pasteAmtFromClipboard));
         hs.addView(chips);
         col.addView(hs);
 
@@ -603,10 +612,26 @@ public class QuickAddActivity extends Activity {
 
     private double amt() { return QuickAdd.parseAmt(etAmt.getText().toString()); }
 
+    /** Nút "Dán": lấy số tiền trong chỗ vừa sao chép (tin nhắn ngân hàng, Zalo, Excel…). */
+    private void pasteAmtFromClipboard() {
+        String t = "";
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            android.content.ClipData cd = cm == null ? null : cm.getPrimaryClip();
+            if (cd != null && cd.getItemCount() > 0) { CharSequence x = cd.getItemAt(0).coerceToText(this); if (x != null) t = x.toString(); }
+        } catch (Exception ignored) { }
+        double v = QuickAdd.pasteAmt(t);
+        if (v > 0) { setAmt(v); tvMsg.setTextColor(MUTE); tvMsg.setText("Đã dán " + QuickAdd.money(v) + " ₫"); }
+        else { tvMsg.setTextColor(MUTE); tvMsg.setText(t.isEmpty() ? "Chưa có gì được sao chép" : "Chỗ vừa sao chép không có số tiền"); }
+    }
+
     private void setAmt(double n) {
         if (n > 9_999_999_999_999d) n = 9_999_999_999_999d;
+        boolean was = formatting;
+        formatting = true;   // tự đặt số: không coi là gõ/dán
         etAmt.setText(n > 0 ? QuickAdd.money(n) : "");
         etAmt.setSelection(etAmt.getText().length());
+        formatting = was;
     }
 
     private void setType(boolean isThu) {

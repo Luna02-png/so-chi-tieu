@@ -66,6 +66,48 @@ final class QuickAdd {
         return dots(ip.isEmpty() ? 0 : Long.parseLong(ip)) + (i >= 0 ? "," + dp : "");
     }
 
+    /** Một cụm số: "45.000"/"45,000" → 45000; "1.234,5"/"1,234.50" → 1234.5; "12.5"/"0,5" → số lẻ. */
+    static double numTok(String s) {
+        String ip = s, dec = "";
+        int dots = s.length() - s.replace(".", "").length(), commas = s.length() - s.replace(",", "").length();
+        if (dots > 0 && commas > 0) { int k = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')); ip = s.substring(0, k); dec = s.substring(k + 1); }
+        else if (dots + commas == 1) { int k = Math.max(s.indexOf('.'), s.indexOf(',')); String after = s.substring(k + 1); if (after.length() != 3) { ip = s.substring(0, k); dec = after; } }
+        ip = ip.replaceAll("[^0-9]", ""); dec = dec.replaceAll("[^0-9]", "");
+        if (ip.length() > 13) ip = ip.substring(0, 13);
+        if (dec.length() > 6) dec = dec.substring(0, 6);
+        try { return Double.parseDouble((ip.isEmpty() ? "0" : ip) + "." + (dec.isEmpty() ? "0" : dec)); } catch (Exception e) { return 0; }
+    }
+
+    private static final java.util.regex.Pattern PASTE = java.util.regex.Pattern.compile(
+            "(\\d(?:[\\d.,]*\\d)?)\\s*(triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k|vnđ|vnd|đ|₫|d(?![a-zA-Zà-ỹ]))?\\s*(\\d{1,3}(?![\\d.,]))?",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+
+    /**
+     * Số tiền dán từ nơi khác (tin nhắn ngân hàng, Zalo, Excel…) — cùng cách hiểu với app (pasteNum trong index.html):
+     * 45.000 · 45,000 · 1.234,5 · 1,234.50 · 45000đ · 3.045.228 VND · 45k · 1,5tr · 1tr2. Nhiều số → ưu tiên số có đ/₫/VND/k/tr,
+     * rồi số có dấu ngăn nghìn, rồi số đầu tiên. Không có số → 0.
+     */
+    static double pasteAmt(String t) {
+        if (t == null) return 0;
+        java.util.regex.Matcher m = PASTE.matcher(t.replace('\u00a0', ' '));
+        double first = 0, sep = 0, cur = 0;
+        while (m.find()) {
+            double v = numTok(m.group(1));
+            String u = m.group(2) == null ? "" : m.group(2).toLowerCase(Locale.ROOT);
+            if (u.startsWith("tr")) {
+                String r = m.group(3);
+                v = v * 1e6 + (r == null ? 0 : Double.parseDouble((r + "00").substring(0, 3)) * 1e3);
+            } else if (u.startsWith("k") || u.startsWith("ngh") || u.startsWith("ng")) v *= 1e3;
+            v = Math.round(v * 100) / 100.0;
+            if (v <= 0) continue;
+            if (first == 0) first = v;
+            if (sep == 0 && (m.group(1).indexOf('.') >= 0 || m.group(1).indexOf(',') >= 0)) sep = v;
+            if (cur == 0 && !u.isEmpty()) { cur = v; break; }
+        }
+        double v = cur > 0 ? cur : sep > 0 ? sep : first;
+        return Math.min(v, 9_999_999_999_999d);
+    }
+
     /** 45000 → "45.000"; 12.5 → "12,5"; 1234.05 → "1.234,05". */
     static String money(double v) {
         double r = Math.round(v * 100) / 100.0, a = Math.abs(r);

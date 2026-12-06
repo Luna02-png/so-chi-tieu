@@ -358,6 +358,20 @@ try {
   await A.waitForTimeout(2500);
   ok(await sole().count() === 0 && Math.abs(money(await text(A, '#sOut')) - chi0) < 0.001 && Math.abs(money(await text(A, '#bal')) - bal0) < 0.001, 'xoá xong (chờ máy chủ 2,5 giây): khoản không quay lại, Tổng chi và Còn lại về đúng số trước khi ghi');
 
+  console.log('F2c. Dán số tiền sao chép từ nơi khác');
+  const pn = await A.evaluate(() => ['45,000', '1.234,5', '1,234.50', '3.045.228 VND', '22,467,764', '45k', '1,5tr', '1tr2', 'TK 0123456789 GD: -150,000VND 06/12/26 16:30 SD: 3,045,228VND', 'So du: 3.045.228đ', 'abc'].map(pasteNum).join('|'));
+  ok(pn === '45000|1234.5|1234.5|3045228|22467764|45000|1500000|1200000|150000|3045228|0', 'hiểu số dán vào: 45,000 · 1.234,5 · 1,234.50 · 3.045.228 VND · 22,467,764 · 45k · 1,5tr · 1tr2 · tin nhắn ngân hàng (lấy số tiền giao dịch, bỏ số tài khoản/ngày giờ) → ' + pn);
+  await A.showFor('#amt'); await A.fill('#amt', '');
+  await A.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'GD: -150,000VND luc 16:30'); document.getElementById('amt').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  ok((await A.inputValue('#amt')) === '150.000', 'ấn giữ ô số tiền → Dán "GD: -150,000VND…" → ô hiện 150.000');
+  await A.evaluate(() => { window.__clip = 'So du: 3.045.228,5đ'; });
+  await A.click('#quick [data-q="paste"]');
+  ok((await A.inputValue('#amt')) === '3.045.228,5' && /Đã dán số tiền 3\.045\.228,5 ₫/.test(await text(A, '#tMsg')), 'nút "Dán" cạnh Xoá → lấy số trong chỗ vừa sao chép (3.045.228,5)');
+  await A.evaluate(() => { window.__clip = 'không có số'; });
+  await A.click('#quick [data-q="paste"]');
+  ok((await A.inputValue('#amt')) === '3.045.228,5' && /không có số tiền/.test(await text(A, '#tMsg')), 'chỗ vừa sao chép không có số → báo, giữ nguyên số đang có');
+  await A.fill('#amt', '');
+
   console.log('F3. Xuất Excel');
   await A.selectOption('#xlScope', 'all');
   await A.click('#xlBtn');

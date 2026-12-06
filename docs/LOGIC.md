@@ -4,7 +4,7 @@
 > (C) nhật ký **mọi yêu cầu** của chủ app (đã làm / đã huỷ), (1–9) logic chi tiết từng phần, (10) nhật ký phiên bản.
 > Mỗi lần sửa app phải cập nhật **đủ** (B), (C), phần logic liên quan và (10) trong cùng lần sửa; bản giống hệt nằm trong Project Claude
 > `claude/so-chi-tieu-v2-tong-quan.md`; tóm tắt lưu thêm vào bộ nhớ (memory) của Project.
-> Phiên bản hiện tại: **2.9.5** (versionCode 30) — cập nhật 06/12/2026. Giao diện (web) tự cập nhật theo số lần build CI.
+> Phiên bản hiện tại: **2.9.6** (versionCode 31) — cập nhật 06/12/2026. Giao diện (web) tự cập nhật theo số lần build CI.
 
 ## A. Quy tắc làm việc (chủ app yêu cầu, luôn áp dụng)
 - **Miễn phí hết**: Firebase gói Spark, không dùng dịch vụ trả phí (không SMS, không Blaze).
@@ -20,7 +20,7 @@
 - Không tải file xuống máy của chủ app khi chưa được cho phép.
 - Có thể **bán app** sau này (xem mục 9 về Google Play).
 
-## B. Danh sách chức năng hiện có (2.9.5)
+## B. Danh sách chức năng hiện có (2.9.6)
 **Tài khoản & sổ**
 - Đăng nhập Google; tự có sổ cá nhân; tạo sổ nhóm, mời bằng mã 8 ký tự, đổi mã, mời ra, tự rời, xoá sổ (chủ sổ); nhiều sổ, chọn sổ đang dùng.
 - Ghi ngoại tuyến (mất mạng vẫn ghi, có mạng tự gửi); dữ liệu chung realtime cho cả nhóm.
@@ -32,6 +32,8 @@
 - Màu danh mục cố định (8 màu); **Tiết kiệm luôn xanh lá**.
 
 **Số dư** (thêm sau 2.9.5, giao diện tự cập nhật): 2 quỹ **Tiền chi tiêu** và **Tiết kiệm**. Nhập số tiền thật 1 lần (Cài đặt › Số dư) → từ đó tự tính: **Thu cộng vào Tiền chi tiêu**, **Chi trừ Tiền chi tiêu**, **Chi "Tiết kiệm" chuyển từ Tiền chi tiêu sang Tiết kiệm**; Tiết kiệm chỉ tăng khi chủ app bỏ tiền vào. **Chuyển quỹ** (VD rút tiết kiệm ra tiêu, không tính thu/chi), **Chỉnh số dư** (nhập lại số thật khi lệch, không ảnh hưởng thống kê). Số dư hiện ở đầu Ghi chép và Sổ ghi kèm "mỗi ngày tiêu tối đa khoảng X ₫" đến hết tháng; dùng chung cả sổ.
+
+**Dán số tiền** (sao chép từ tin nhắn ngân hàng, Zalo, Excel…): ấn giữ ô số tiền → **Dán**, hoặc nút **Dán** cạnh Xoá (trang Ghi chép và bảng màn hình khoá). Hiểu 45.000 · 45,000 · 1.234,5 · 1,234.50 · 3.045.228 VND · 45k · 1,5tr · 1tr2; tin nhắn có nhiều số thì lấy số tiền (bỏ số tài khoản, ngày giờ). Dán được cả vào ô Số dư, Chuyển quỹ, Ngân sách.
 
 **Sao chép số tiền**: **chạm vào số tiền** bất kỳ (khoản trong Sổ ghi, Còn lại / Tổng thu / Tổng chi, Thống kê theo danh mục / theo người, ô Thu · Chi · Chênh lệch của Xu hướng) → sao chép số đó (chỉ chữ số, VD `45000`; số lẻ `12,5`), báo "Đã sao chép số tiền: 45000".
 
@@ -48,7 +50,7 @@
 **Cài đặt**: Ghi nhanh (bảng màn hình khoá + danh sách quyền, **thông báo ghim + trạng thái quyền**), Sổ đang dùng (tên, người thêm tay, danh mục, phương thức, ngân sách, mã mời, thành viên), Các sổ, Google Sheet & Excel (+ Nâng cao), Tài khoản (phiên bản, kiểm tra cập nhật, đăng xuất).
 
 **Bảng ghi nhanh trên màn hình khoá** (Android)
-- Tự hiện mỗi lần tắt/bật màn hình, máy vẫn khoá. Nửa trên: Chi/Thu, Danh mục (Khác → ô danh mục đổi thành ô gõ), Phương thức, Số tiền (có số lẻ từ 2.9.5), Ghi chú, Huỷ/Lưu, biểu tượng app (mở khoá → vào app). Giữa: giờ + thứ/ngày chạy thật. Nửa dưới: **thông báo của máy** (lướt xem, vuốt ngang bỏ, **chạm → mở khoá rồi mở luôn app đó**).
+- Tự hiện mỗi lần tắt/bật màn hình, máy vẫn khoá. Nửa trên: Chi/Thu, Danh mục (Khác → ô danh mục đổi thành ô gõ), Phương thức, Số tiền (có số lẻ từ 2.9.5; dán số + nút "Dán" từ 2.9.6), Ghi chú, Huỷ/Lưu, biểu tượng app (mở khoá → vào app). Giữa: giờ + thứ/ngày chạy thật. Nửa dưới: **thông báo của máy** (lướt xem, vuốt ngang bỏ, **chạm → mở khoá rồi mở luôn app đó**).
 - **Vuốt nhanh lên bất kỳ đâu** (kể cả trên thông báo) → ô mật khẩu; nhiều thông báo thì kéo ngắn = cuộn, vuốt dài nhanh = mở khoá. Mở khoá xong bảng tự ẩn.
 - Chỉ cho thêm khoản, không hiện số liệu sổ.
 
@@ -115,6 +117,8 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | 44 | 06/12 | Không cần câu báo "tổng chi giảm, còn lại tăng theo" khi xoá, chỉ cần số cập nhật đúng | Bỏ câu đó, giữ "Đã xoá X ₫" + Hoàn tác như cũ | web |
 | 45 | 06/12 | Hỏi nên điều chỉnh thu chi thế nào khi tiết kiệm còn 22.467.764 ₫ và 3.045.228 ₫ để chi tiêu; ghi vào app thế nào cho **khớp số liệu** (2 số này là số dư thật, đã gồm mọi khoản đã ghi, kể cả khoản Tiết kiệm 1 triệu) | Thêm mục **Số dư** (không ghi thành Thu/Chi để khỏi sai thống kê) | web |
 | 46 | 06/12 | Tiết kiệm là tiền để dành: **thu nhập không tự cộng vào Tiết kiệm**, chỉ khi chủ app quyết định tiết kiệm mới cộng; 3.045.228 ₫ để chi tiêu nằm ở ngân hàng | Thu/Chi vào Tiền chi tiêu; Chi "Tiết kiệm" chuyển sang Tiết kiệm; Chuyển quỹ; Chỉnh số dư | web |
+| 47 | 06/12 | Làm thêm mục **Quỹ (số dư)**, số copy/paste được; copy số ở nơi khác rồi dán vào app. Đặt ở **cả hai chỗ** | Số dư do yêu cầu #45–46 làm (hiện ở Ghi chép + Sổ ghi, chỉnh ở Cài đặt › Số dư; chạm số = sao chép); thêm **dán số** | web + 2.9.6 |
+| 48 | 06/12 | Có 1 session khác đang làm Số dư: kiểm tra xem hợp lý chưa, thêm chức năng paste số | Đã rà Số dư (ghi chú ở mục 5); thêm dán số trong app + bảng màn hình khoá | web + 2.9.6 |
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -133,7 +137,7 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (146), `ParseTest` + `MoneyTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (150), `ParseTest` + `MoneyTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -190,8 +194,15 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
   - **Chỉnh số dư**: sửa 2 ô (đã điền sẵn số hiện tại) → chốt lại (`since` mới, `moves` rỗng). Dùng khi số trên app lệch số thật (quên ghi, phí ngân hàng…). Không ảnh hưởng Tổng thu/chi, thống kê.
   - **Hiện ở đâu**: đầu trang **Ghi chép** (trên "Còn lại tháng này") và đầu **Sổ ghi**: "Số dư hiện có" — Tiền chi tiêu, Tiết kiệm (xanh lá), "Còn N ngày đến hết tháng · mỗi ngày tiêu tối đa khoảng X ₫" (= Tiền chi tiêu ÷ số ngày còn lại kể cả hôm nay; âm/hết thì nhắc). Chạm số = sao chép. "Chuyển · Chỉnh ›" mở Cài đặt › Số dư. Chưa nhập: Ghi chép có ô "Nhập số dư ›", Sổ ghi không hiện.
   - Dùng chung cả sổ (sổ nhóm: cả nhà thấy cùng số dư). Thống kê thu chi giữ nguyên như cũ (khoản Tiết kiệm vẫn tính là Chi trong thống kê).
+  - **Rà soát (06/12, yêu cầu #48)** — cách làm hợp lý: không biến số dư thành khoản Thu/Chi (thống kê giữ đúng); chỉ đọc khoản ghi sau lúc chốt (`at > since`, ít lượt đọc); sửa khoản giữ `at` nên không bị tính lại; xoá khoản ghi sau lúc chốt thì số dư tự trả lại. Lưu ý khi dùng: (1) khoản **Thu** danh mục "Tiết kiệm" (rút tiết kiệm ra) chỉ cộng vào Tiền chi tiêu, **không trừ Tiết kiệm** → rút tiết kiệm thì dùng **Chuyển quỹ**; (2) lúc chốt và lúc tạo khoản lấy theo giờ của từng điện thoại — máy chạy sai giờ nhiều thì khoản ghi sát lúc chốt có thể tính lệch, khi đó bấm Chỉnh số dư; (3) Tiền chi tiêu gộp mọi phương thức (tiền mặt, ngân hàng…), không tách theo từng nơi.
 - **Số tiền có số lẻ** (thêm sau 2.9.4; bảng màn hình khoá cần APK 2.9.5): dạng Việt Nam — "." ngăn nghìn (tự chèn), **"," là dấu thập phân**, tối đa 2 chữ số lẻ. Ô số tiền `inputmode="decimal"`; gõ "." (bàn phím máy tiếng Anh) hoặc "," đều thành dấu thập phân (so với chữ trước đó `amtPrev` để biết ký tự vừa gõ); đã có phần lẻ thì dấu gõ thêm bị bỏ; xoá lùi bình thường ("1.234,57" → "1.234,5" → "1.234," → "1.234" → "123"). `amtParse` / `amtVal` đọc số, `fmt` hiện tối đa 2 chữ số lẻ (12,5 · 1.234,05; số chẵn như cũ 45.000). `fb.js cleanTx` làm tròn 2 chữ số (trước làm tròn số nguyên). Nút +10k, ×1.000 cộng/nhân trên số lẻ. Excel xuất số lẻ dạng `#,##0.##`. **Lưu ý**: file Google Sheet một chạm vẫn định dạng `#,##0` nên ô hiện số làm tròn nhưng giá trị và tổng vẫn đúng số lẻ; đồng bộ Apps Script (mục Nâng cao, `Code.gs`) làm tròn về số nguyên.
 - **Xoá khoản**: xoá ngay trên máy (danh sách, Tổng thu/chi, Còn lại, Thống kê, Sổ ghi theo khoảng) rồi xoá trên máy chủ; Xu hướng tải lại sau 0,7 giây. Báo gọn "Đã xoá X ₫" kèm "Hoàn tác" (chủ app không muốn câu giải thích dài, chỉ cần số cập nhật đúng). Xoá khoản chi thì **Còn lại tăng** là đúng.
+- **Dán số tiền** (thêm 06/12, yêu cầu #47–48; bảng màn hình khoá cần APK 2.9.6): `pasteNum(text)` trong `index.html` (cùng cách hiểu với `QuickAdd.pasteAmt` bên Android, test `MoneyTest`):
+  - Tách từng cụm số `\d[\d.,]*\d` kèm đơn vị phía sau (đ, ₫, vnđ, vnd, d, k, nghìn/ngàn, tr/triệu). Một cụm: có cả "." và "," → dấu đứng sau cùng là dấu thập phân (1,234.50 · 1.234,5); chỉ 1 dấu và sau nó đúng 3 chữ số → ngăn nghìn (45,000 · 45.000), còn lại là số lẻ (12.5 · 0,5); nhiều dấu cùng loại → ngăn nghìn (22,467,764). k/nghìn ×1.000; tr/triệu ×1.000.000, "1tr2" = 1.200.000, "1tr25" = 1.250.000. Làm tròn 2 chữ số lẻ, bỏ dấu âm.
+  - Nhiều số (tin nhắn ngân hàng "TK 0123456789 GD: -150,000VND 06/12/26 16:30 SD: 3,045,228VND") → lấy số **có đơn vị tiền** đầu tiên (150.000); không có thì số có dấu ngăn nghìn đầu tiên; không có nữa thì số đầu tiên. Không có số → báo "Chỗ vừa sao chép không có số tiền", giữ nguyên ô.
+  - **Ấn giữ → Dán** vào ô `#amt`, `#fdSpend`, `#fdSave`, `#mvAmt`, ô ngân sách `[data-b]` (ngân sách làm tròn số nguyên): bắt sự kiện `paste` ở pha bắt trên `document`, thay cả ô bằng số đã hiểu rồi phát lại `input` (các ô tự định dạng như cũ). Dán chữ không có số thì để trình duyệt dán bình thường.
+  - Nút **Dán** (cuối hàng +10k…×1.000·Xoá ở Ghi chép): đọc chỗ vừa sao chép qua `Android.readClipboard()` (có sẵn trong APK), không có thì `navigator.clipboard.readText()` → báo "Đã dán số tiền X ₫".
+  - Bảng màn hình khoá (2.9.6): ô số tiền nhận dán (ấn giữ → Paste; `TextWatcher` thấy chèn > 1 ký tự → `QuickAdd.pasteAmt` → thay cả ô) và nút **Dán** cuối hàng nút nhanh (đọc `ClipboardManager`). `setAmt` đánh dấu `formatting` để việc tự đặt số không bị coi là dán.
 - **Chạm vào số tiền để sao chép** (thêm sau 2.9.4, giao diện tự cập nhật): mọi số tiền có `data-amt` = số tiền (có thể có số lẻ) (khoản trong Sổ ghi `.tx .a`; `#bal`, `#sIn`, `#sOut` ở Ghi chép; cột số tiền `.v` ở Thống kê › Theo danh mục / Theo người; ô Thu/Chi/Chênh lệch của Xu hướng — chỉ khi ô đang hiện tiền ₫, không phải %). Một bộ nghe `click` ở pha bắt (capture) trên `document` → sao chép **chỉ chữ số** (`45000`, số âm lấy giá trị tuyệt đối; số lẻ thì `12,5`) → khung số lóe viền xanh + báo "Đã sao chép số tiền: 45000". Cách sao chép: `Android.copyText` nếu APK có (chưa có ở 2.9.4) → không thì `textarea` ẩn + `document.execCommand('copy')` (chạy được trong WebView) → không được thì `navigator.clipboard.writeText`; không được hết thì báo "Chưa sao chép được số tiền". Trong Sổ ghi: **chạm nhanh** vào số tiền = sao chép (không hiện nút, không mở sửa); **ấn giữ** (kể cả lên số tiền) vẫn là hiện cây bút + thùng rác, không sao chép (`lp.fired`). Số tiền có `user-select:none` để ấn giữ không bôi đen chữ.
 - **Chọn khoảng thời gian (thêm từ 2.9.3, giao diện tự cập nhật)** — phần xem theo tháng ở thanh trên (‹ T12/2026 ›, trang Ghi chép, ngân sách, `watchMonth`) giữ nguyên:
   - **Chọn nhanh tháng**: chạm vào nhãn **T12/2026** ở thanh trên → bảng 12 tháng (T1…T12, tháng đang xem tô xanh, tháng hiện tại viền xanh), ‹ › đổi năm; **chạm "Năm 2026 ▾" → bảng 12 năm** (‹ › lùi/tới 12 năm, năm hiện tại viền xanh) để chọn nhanh năm rồi quay về bảng tháng của năm đó; nút "Về tháng này" / "Đóng" — nhảy thẳng tới tháng bất kỳ, không phải bấm ‹ từng tháng (‹ › vẫn dùng được như cũ).
@@ -224,7 +235,7 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
 - **Bảng ghi nhanh `QuickAddActivity`**: `showWhenLocked` + `turnScreenOn`, hiện đè lên màn hình khoá, máy vẫn khoá. Task riêng (`taskAffinity vn.sochitieu.quickadd`), không hiện trong Gần đây.
   - Chọn **− Khoản chi / + Khoản thu** (bạn tự chọn). Danh sách danh mục đổi theo loại.
   - Ô **Danh mục**: danh mục của sổ đang dùng (`catsOut`/`catsIn` app lưu khi mở sổ; chưa có thì mặc định), **"Khác" luôn ở cuối**. Chọn **"Khác"** → **chính ô danh mục đổi thành ô gõ "Gõ danh mục mới"** (từ 2.9.2: không còn để chữ "Khác"; bàn phím tự bật; nút **▾** bên cạnh để quay lại danh sách và mở luôn danh sách chọn). Gõ tên mới → `QuickAdd.normCat` chuẩn hoá → khoản ghi vào danh mục đó, danh mục được thêm vào sổ (`arrayUnion` lên `books/{bookId}`) và vào máy, lưu xong ô danh mục trở lại danh sách và **chọn sẵn danh mục vừa gõ**; trùng tên có sẵn → dùng cái có sẵn; **để trống → không lưu**, báo "Gõ tên danh mục cụ thể (VD: Tiết kiệm) rồi bấm Lưu.".
-  - Ô **Số tiền**: bàn phím số, tự chấm hàng nghìn, nút +10k…+500k, ×1.000, Xoá. Ghi chú không bắt buộc. **Từ 2.9.5 có số lẻ**: bàn phím số có dấu thập phân (`TYPE_NUMBER_FLAG_DECIMAL`, nhận "." và ","), gõ "." hay "," đều thành ","; tối đa 2 chữ số lẻ (`QuickAdd.parseAmt`, `amtText`, `money`; unit test `MoneyTest`). Ghi lên sổ: số chẵn vẫn lưu kiểu số nguyên như trước, số lẻ lưu số thực.
+  - Ô **Số tiền**: bàn phím số, tự chấm hàng nghìn, nút +10k…+500k, ×1.000, Xoá, **Dán** (từ 2.9.6; ấn giữ ô → Paste cũng được). Ghi chú không bắt buộc. **Từ 2.9.5 có số lẻ**: bàn phím số có dấu thập phân (`TYPE_NUMBER_FLAG_DECIMAL`, nhận "." và ","), gõ "." hay "," đều thành ","; tối đa 2 chữ số lẻ (`QuickAdd.parseAmt`, `amtText`, `money`; unit test `MoneyTest`). Ghi lên sổ: số chẵn vẫn lưu kiểu số nguyên như trước, số lẻ lưu số thực.
   - Chỉ cho THÊM khoản, **không hiện số liệu sổ**.
 - `QuickAdd.write` (dùng chung cho bảng và 2 nút): ghi `books/{bookId}/tx/{id}` gồm type, amount, cat, note, who, method, date, month, by, at, updatedAt. Chờ tối đa 6 giây; quá thì báo "Có mạng sẽ tự gửi lên" (Firestore tự gửi sau). Bật đồng bộ Apps Script thì gửi thêm dòng. Chưa đăng nhập/chưa mở sổ thì báo "Mở app và đăng nhập Google trước đã".
 - Cài đặt → Ghi nhanh: nút **"Thử bảng ghi nhanh"** và **"Cài đặt hiện trên màn hình khoá"** (mở cài đặt kênh thông báo; máy OPPO/Realme/Xiaomi có thể phải bật "Màn hình khoá" cho app).
@@ -277,6 +288,7 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **2.9.6** (06/12/2026): dán số tiền sao chép từ nơi khác — trong app (ấn giữ → Dán vào ô số tiền, Số dư, Chuyển quỹ, Ngân sách; nút "Dán" cạnh Xoá) và trên bảng màn hình khoá (ấn giữ → Paste, nút "Dán"); hiểu 45,000 · 1.234,5 · 45k · 1tr2 · tin nhắn ngân hàng.
 - **Sau 2.9.5** (06/12/2026, tự cập nhật giao diện): thêm **Số dư** (Tiền chi tiêu + Tiết kiệm): nhập 1 lần, tự cộng trừ theo khoản ghi sau đó, Chi "Tiết kiệm" chuyển sang Tiết kiệm, Chuyển quỹ, Chỉnh số dư, mức tiêu mỗi ngày đến hết tháng; sửa khoản giữ nguyên lúc tạo (`at`).
 - **2.9.5** (06/12/2026): bảng màn hình khoá gõ được số tiền có số lẻ. Giao diện (tự cập nhật): số tiền có số lẻ trong app; nút **Huỷ** cạnh thùng rác khi ấn giữ; thêm bài test xoá cập nhật đúng số.
 - **Sau 2.9.4** (06/12/2026, tự cập nhật giao diện): chạm vào số tiền để sao chép (chỉ chữ số; số lẻ thì kèm ",").

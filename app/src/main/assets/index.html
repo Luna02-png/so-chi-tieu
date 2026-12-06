@@ -509,7 +509,7 @@ function drawForm(){
   $('save').textContent=S.editId?'Cập nhật':(S.type==='chi'?'Lưu khoản chi':'Lưu khoản thu');
   $('cancel').hidden=!S.editId;
 }
-$('quick').innerHTML=[10e3,20e3,50e3,100e3,200e3,500e3].map(v=>`<button type="button" class="chip sm" data-q="${v}">+${short(v)}</button>`).join('')+'<button type="button" class="chip sm" data-q="x">×1.000</button><button type="button" class="chip sm" data-q="0">Xoá</button>';
+$('quick').innerHTML=[10e3,20e3,50e3,100e3,200e3,500e3].map(v=>`<button type="button" class="chip sm" data-q="${v}">+${short(v)}</button>`).join('')+'<button type="button" class="chip sm" data-q="x">×1.000</button><button type="button" class="chip sm" data-q="0">Xoá</button><button type="button" class="chip sm" data-q="paste" aria-label="Dán số tiền đã sao chép">Dán</button>';
 /* Số tiền có số lẻ (từ sau 2.9.4): dấu "," là dấu thập phân (tối đa 2 chữ số), "." tự chèn ngăn nghìn.
    Gõ "." (bàn phím máy tiếng Anh) hay "," đều thành dấu thập phân; đã có phần lẻ thì bỏ dấu gõ thêm. */
 const amtParse=s=>{s=String(s||'');const i=s.indexOf(',');return{ip:(i<0?s:s.slice(0,i)).replace(/\D/g,''),dp:i<0?'':s.slice(i+1).replace(/\D/g,'').slice(0,2),sep:i>=0}};
@@ -520,7 +520,29 @@ $('amt').addEventListener('input',()=>{const el=$('amt');let v=el.value;
   if(v.length===amtPrev.length+1){let k=0;while(k<amtPrev.length&&v[k]===amtPrev[k])k++;const c=v[k];
     if(c==='.'||c===','){const rest=v.slice(0,k)+v.slice(k+1);v=rest.includes(',')?rest:v.slice(0,k)+','+v.slice(k+1)}}
   const q=amtParse(v);el.value=amtPrev=(q.ip||q.sep)?fmt(Number(q.ip||0))+(q.sep?','+q.dp:''):''});
-$('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;setAmt(q==='x'?amtVal()*1000:q==='0'?0:amtVal()+Number(q))};
+$('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;
+  if(q==='paste'){readClip().then(t=>{const v=pasteNum(t);if(v>0){setAmt(v);toast('Đã dán số tiền '+vnd(v))}else toast(t?'Chỗ vừa sao chép không có số tiền':'Chưa có gì được sao chép')});return}
+  setAmt(q==='x'?amtVal()*1000:q==='0'?0:amtVal()+Number(q))};
+/* ===== Dán số tiền sao chép từ nơi khác (tin nhắn ngân hàng, Zalo, Excel, máy tính…) =====
+   Hiểu 45.000 · 45,000 · 1.234,5 · 1,234.50 · 45000đ · 3.045.228 VND · 45k · 1,5tr · 1tr2.
+   Có nhiều số (VD tin nhắn ngân hàng có số tài khoản, ngày giờ) → lấy số có đ/₫/VND/k/tr; không có thì số có dấu ngăn nghìn; không có nữa thì số đầu tiên. */
+function numTok(s){let ip=s,dec='';
+  if(s.includes('.')&&s.includes(',')){const k=Math.max(s.lastIndexOf('.'),s.lastIndexOf(','));ip=s.slice(0,k);dec=s.slice(k+1)}
+  else{const m=s.match(/[.,]/g)||[];if(m.length===1){const k=s.search(/[.,]/),after=s.slice(k+1);if(after.length!==3){ip=s.slice(0,k);dec=after}}}
+  return Number((ip.replace(/\D/g,'')||'0')+'.'+(dec.replace(/\D/g,'')||'0'))}
+function pasteNum(t){t=String(t||'').replace(/\u00a0/g,' ');
+  const re=/(\d(?:[\d.,]*\d)?)\s*(triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k|vnđ|vnd|đ|₫|d(?![a-zA-Zà-ỹ]))?\s*(\d{1,3}(?![\d.,]))?/gi;
+  const c=[];let m;
+  while((m=re.exec(t))){let v=numTok(m[1]);const u=(m[2]||'').toLowerCase();
+    if(/^tr/.test(u))v=v*1e6+(m[3]?Number(m[3].padEnd(3,'0'))*1e3:0);else if(/^(k|ngh|ng)/.test(u))v*=1e3;
+    if(v>0)c.push({v:Math.round(v*100)/100,cur:!!u,sep:/[.,]/.test(m[1])})}
+  const p=c.find(x=>x.cur)||c.find(x=>x.sep)||c[0];return p?Math.min(9999999999999,p.v):0}
+async function readClip(){try{if(A&&A.readClipboard)return A.readClipboard()||''}catch(e){}
+  try{return await navigator.clipboard.readText()}catch(e){return ''}}
+// Dán (ấn giữ → Dán) vào ô số tiền nào cũng được: ô Ghi chép, Số dư, Chuyển quỹ, Ngân sách
+document.addEventListener('paste',e=>{const el=e.target;if(!el||!el.matches||!el.matches('#amt,#fdSpend,#fdSave,#mvAmt,[data-b]'))return;
+  const t=(e.clipboardData||window.clipboardData).getData('text'),v=pasteNum(t);if(!(v>0))return;
+  e.preventDefault();el.value=fmt(el.matches('[data-b]')?Math.round(v):v);if(el.id==='amt')amtPrev='';el.dispatchEvent(new Event('input',{bubbles:true}))},true);
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;drawForm();if(S.cat===OTHER)$('newCat').focus()}};
 $('tOut').onclick=()=>{S.type='chi';drawForm()};$('tIn').onclick=()=>{S.type='thu';drawForm()};
 function resetForm(){S.editId=null;S.editAt='';S.editCat='';S.editOrig='';setAmt(0);$('note').value='';$('newCat').value='';$('date').value=today();$('method').value=CFG.method||$('method').value;drawForm()}
