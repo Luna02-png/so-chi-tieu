@@ -647,13 +647,40 @@ try {
     const all = (await g().allTextContents()).join(' | ');
     ok(await g().count() === 2 && /Ăn uống.*Chia \d\/2 của 1\.000\.000 ₫.*600\.000/.test(all) && /Quà tặng.*Chia \d\/2 của 1\.000\.000 ₫.*400\.000/.test(all), 'Sổ ghi có 2 khoản riêng: Ăn uống 600.000 và Quà tặng 400.000, ghi "Chia …/2 của 1.000.000 ₫": ' + all.slice(0, 140));
     ok(await A.locator('#cats [data-c="Quà tặng"]').count() === 1 && Math.abs(m2(await text(A, '#sOut')) - chi0 - 1000000) < 1, 'danh mục mới "Quà tặng" thêm vào sổ; Tổng chi tăng đúng 1.000.000');
-    // chia chưa đủ → không lưu
+    // #53 chia chưa đủ → vẫn lưu: phần thiếu thành khoản "Chưa chia" cùng nhóm; lọc "Chưa chia đủ" để chia tiếp
     await A.showFor('#amt'); await A.fill('#amt', '500000'); await A.click('#spOn');
-    await A.selectOption(row(2) + ' .spCat', 'Ăn uống'); await A.locator(row(2) + ' .spAmt').pressSequentially('100000');
+    await A.selectOption(row(2) + ' .spCat', 'Quà tặng'); await A.locator(row(2) + ' .spAmt').pressSequentially('100000');
     await A.fill(row(1) + ' .spAmt', ''); await A.locator(row(1) + ' .spAmt').pressSequentially('300000');
-    ok(/Còn 100\.000 ₫ chưa chia/.test(await text(A, '#spLeft')), 'tự sửa phần 1 = 300.000 → báo "Còn 100.000 ₫ chưa chia"');
+    ok(/Còn 100\.000 ₫ chưa chia · vẫn lưu được/.test(await text(A, '#spLeft')), 'tự sửa phần 1 = 300.000 → báo "Còn 100.000 ₫ chưa chia · vẫn lưu được"');
+    const chi1 = m2(await text(A, '#sOut'));
     await A.fill('#note', 'chia thieu'); await A.click('#save'); await A.waitForTimeout(600);
-    ok(/Còn 100\.000 ₫ chưa chia/.test(await text(A, '#tMsg')) && await A.isVisible('#spBox') && !(await text(A, '#list')).includes('chia thieu'), 'chia chưa đủ mà bấm Lưu → nhắc, không lưu khoản nào');
+    ok(/Đã lưu 500\.000 ₫ · còn 100\.000 ₫ chưa chia đủ/.test(await text(A, '#tMsg')) && await A.isHidden('#spBox'), 'chia chưa đủ mà bấm Lưu → vẫn lưu, báo "còn 100.000 ₫ chưa chia đủ"');
+    const t = () => A.locator('#list .tx', { hasText: 'chia thieu' });
+    await A.showFor('#list'); await t().nth(2).waitFor({ timeout: 8000 });
+    const all2 = (await t().allTextContents()).join(' | ');
+    ok(await t().count() === 3 && /Chưa chia\s*Chia 3\/3 của 500\.000 ₫ · chưa chọn danh mục/.test(all2) && /Ăn uống\s*Chia 1\/3/.test(all2) && /Quà tặng\s*Chia 2\/3/.test(all2) && Math.abs(m2(await text(A, '#sOut')) - chi1 - 500000) < 1,
+      'lưu 3 khoản: Ăn uống 300.000, Quà tặng 100.000, "⚠ Chưa chia" 100.000 (3/3); Tổng chi tăng đủ 500.000: ' + all2.slice(0, 160));
+    ok(await A.isVisible('#hLeft') && /1 khoản chưa chia đủ/.test(await text(A, '#hLeft')), 'Sổ ghi hiện nút "⚠ 1 khoản chưa chia đủ · Xem"');
+    await A.click('#hLeft'); await A.waitForTimeout(300);
+    ok((await A.inputValue('#fType')) === '__left' && await A.locator('#list .tx').count() === 3 && await t().count() === 3 && await A.isHidden('#hLeft'), 'bấm nút → bộ lọc "Chưa chia đủ": chỉ hiện 3 phần của khoản đó');
+    const lr = () => A.locator('#list .tx', { hasText: 'chưa chọn danh mục' });
+    await lr().evaluate(e => e.scrollIntoView({ block: 'center' })); await A.waitForTimeout(300);
+    const lb = await lr().boundingBox();
+    await A.mouse.move(lb.x + 40, lb.y + lb.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up(); await A.waitForTimeout(300);
+    await lr().locator('[data-edit]').click(); await A.waitForTimeout(300);
+    ok((await A.locator('#save').textContent()) === 'Cập nhật' && await A.isVisible('#spOn') && (await A.inputValue('#amt')) === '100.000', 'sửa phần "Chưa chia" → mở 100.000, có nút "Chia cho nhiều danh mục"');
+    await A.click('#spOn');
+    await A.selectOption(row(1) + ' .spCat', 'Ăn uống'); await A.selectOption(row(2) + ' .spCat', 'Quà tặng'); await A.locator(row(2) + ' .spAmt').pressSequentially('40000');
+    ok((await A.inputValue(row(1) + ' .spAmt')) === '60.000' && /Đã chia đủ 100\.000/.test(await text(A, '#spLeft')), 'chia tiếp 100.000: Quà tặng 40.000 → Ăn uống tự còn 60.000');
+    await A.click('#save'); await A.waitForTimeout(600);
+    ok(/Đã chia xong: Ăn uống 60\.000 ₫ · Quà tặng 40\.000 ₫/.test(await text(A, '#tMsg')), 'lưu → báo "Đã chia xong"');
+    await A.showFor('#list'); await waitText(A, '#list', /Không còn khoản nào chưa chia đủ/, 8000);
+    ok(await A.isHidden('#hLeft'), 'lọc "Chưa chia đủ" giờ trống, nút ⚠ biến mất');
+    await A.selectOption('#fType', ''); await t().nth(3).waitFor({ timeout: 8000 });
+    const all3 = (await t().allTextContents()).join(' | ');
+    ok(await t().count() === 4 && (all3.match(/Chia \d\/4 của 500\.000 ₫/g) || []).length === 4 && !/chưa chọn danh mục/.test(all3) && Math.abs(m2(await text(A, '#sOut')) - chi1 - 500000) < 1,
+      'nhóm thành 4 phần "Chia …/4 của 500.000 ₫", không còn "Chưa chia"; Tổng chi vẫn đúng 500.000: ' + all3.slice(0, 160));
+    await A.showFor('#amt'); await A.fill('#amt', '200000'); await A.click('#spOn');
     await A.click('#spOff');
     ok(await A.isHidden('#spBox') && await A.isVisible('#cats'), '"Bỏ chia, về 1 danh mục" → trở lại chọn 1 danh mục như cũ');
     await A.fill('#amt', ''); await A.fill('#note', '');
