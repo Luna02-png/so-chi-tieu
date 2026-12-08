@@ -632,6 +632,11 @@ try {
       'chạm "bo tiet kiem sd" (trước đó 1 khoản) → bỏ thêm khoản chi 30.000 và lần Chuyển quỹ 200.000 Tiết kiệm → Chi tiêu ở giữa (dù đã Chỉnh số dư sau đó): Tiền chi tiêu −170.000, Tiết kiệm +200.000; chỉ mở 1 khoản: ' + b2.t);
     await tr('bo tiet kiem sd').locator('.t').click(); await A.waitForTimeout(300);
     ok(await A.locator('#list .balat').count() === 0, 'chạm lại khoản đó → ẩn số dư');
+    // #58 số dư sau từng khoản hiện nhỏ dưới số tiền (khớp với khung chạm ở trên)
+    await tr('sau chinh sd').locator('.rb').first().waitFor({ timeout: 8000 });
+    const rb1 = (await tr('sau chinh sd').locator('.rb').allTextContents()).join(' | '), rb2 = (await tr('bo tiet kiem sd').locator('.rb').allTextContents()).join(' | ');
+    ok(num(rb1) === b1.sp && /^còn /.test(rb1) && /^còn /.test(rb2) && num(rb2.split('|')[0]) === b2.sp && /TK /.test(rb2) && num(rb2.split('|')[1]) === b2.sv,
+      'dưới số tiền mỗi khoản có số nhỏ "còn …" = Tiền chi tiêu ngay sau khoản đó (khớp khung chạm); khoản Tiết kiệm có thêm "TK …": ' + rb1 + ' / ' + rb2);
     const ba = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString();
       return DB.balanceAfter({ since: L(2026, 1, 1), spend: 0, save: 0, moves: [{ from: 'save', amount: 100, at: L(2026, 3, 5, 10) }], hist: [{ from: 'spend', amount: 10, at: L(2026, 3, 5, 11) }, { from: 'interest', amount: 7, at: L(2026, 3, 6) }, { from: 'spend', amount: 999, at: L(2026, 3, 5, 8) }] }, { spend: 1000, save: 500 },
         [{ id: 'a', type: 'chi', amount: 50, cat: 'Ăn uống', date: '2026-03-05', at: L(2026, 3, 5, 9) }, { id: 'b', type: 'chi', amount: 30, cat: 'Tiết kiệm', date: '2026-03-06', at: L(2026, 3, 6, 9) }, { id: 'c', type: 'thu', amount: 200, cat: 'Lương', date: '2026-03-04', at: L(2026, 3, 7, 9) }],
@@ -648,14 +653,15 @@ try {
     ok(await A.isVisible('#rtBox') && /Chưa tính lãi/.test(await text(A, '#rtInfo')), 'Cài đặt › Số dư có ô "Lãi suất (%/năm)", chưa tính lãi');
     await A.fill('#rtVal', '4,5'); await A.click('#rtSet');
     await waitText(A, '#rtInfo', /Đang tính 4,5%\/năm/, 8000);
-    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')), 'lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; chưa qua 0 giờ nên Tiết kiệm chưa đổi (23.267.764)');
+    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')), 'lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; chưa đủ 24 tiếng nên Tiết kiệm chưa đổi (23.267.764)');
     const it = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 4, 12).getTime();
       const f = { since: L(2026, 1, 1, 12), spend: 0, save: 1000000, rates: [{ at: L(2026, 1, 1, 12), r: 3.65 }] };
       const dep = { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-01-02', at: L(2026, 1, 2, 5) };
       const a = DB.fundBalances(f, [], now), c = DB.fundBalances({ ...f, rates: [...f.rates, { at: L(2026, 1, 3, 6), r: 0 }] }, [], now), b = DB.fundBalances(f, [dep], now);
-      return { a: [a.save, a.interest, a.ev.length], c: c.interest, b: [b.save, b.interest], ba: DB.balanceAfter(f, b, [dep], dep) }; });
-    ok(JSON.stringify(it.a) === '[1000300,300,3]' && it.c === 200 && JSON.stringify(it.b) === '[2000500,500]' && it.ba.save === 2000100 && it.ba.interest === 400,
-      'tính lãi: 1.000.000 × 3,65%/năm → mỗi 0 giờ +100 (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% thì dừng; bỏ thêm 1.000.000 → lãi tính trên số mới; số dư ngay sau khoản bỏ vào không gồm lãi về sau: ' + JSON.stringify(it));
+      const w = DB.fundBalances({ ...f, moves: [{ from: 'save', amount: 500000, at: L(2026, 1, 2, 13) }] }, [dep], now);
+      return { a: [a.save, a.interest, a.ev.length], c: c.interest, b: [b.save, b.interest], ba: DB.balanceAfter(f, b, [dep], dep), w: [w.save, w.interest] }; });
+    ok(JSON.stringify(it.a) === '[1000300,300,3]' && it.c === 100 && JSON.stringify(it.b) === '[2000500,500]' && it.ba.save === 2000000 && it.ba.interest === 500 && JSON.stringify(it.w) === '[1500400,400]',
+      'tính lãi theo năm, mỗi khoản đủ 24 tiếng từ lúc bỏ vào: 1.000.000 × 3,65% → +100/ngày (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% thì các lần sau không cộng; bỏ thêm 1.000.000 lúc 5 giờ → khoản đó có lãi riêng lúc 5 giờ các ngày sau (tổng 500); số dư ngay sau khoản bỏ vào = 2.000.000 (chưa có lãi); rút 500.000 → trừ khoản bỏ vào gần nhất (tổng lãi 400): ' + JSON.stringify(it));
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
   }
 
