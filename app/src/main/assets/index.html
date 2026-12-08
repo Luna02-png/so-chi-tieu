@@ -793,7 +793,8 @@ $('fdSet').onclick=()=>{const sp=numIn($('fdSpend').value),sv=numIn($('fdSave').
   if(!isFinite(sp)){$('fdSpend').focus();toast('Nhập số Tiền chi tiêu đang có');return}
   if(!isFinite(sv)){$('fdSave').focus();toast('Nhập số Tiết kiệm đang có (không có thì nhập 0)');return}
   if(!BOOK||!BOOK.id)return;const had=!!(BOOK.funds&&BOOK.funds.since);
-  DB.setFunds(BOOK.id,sp,sv,BOOK.funds&&BOOK.funds.rates).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)));
+  const f0=BOOK.funds,b0=fundNow(),hist=f0&&f0.since?[...(f0.hist||[]),...(f0.moves||[]),...(b0&&b0.ev||[]).map(e=>({from:'interest',amount:e.amount,at:e.at}))]:[];   // giữ lịch sử để tính lùi số dư (#56)
+  DB.setFunds(BOOK.id,sp,sv,f0&&f0.rates,hist).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)));
   FD.typed=false;document.activeElement.blur();toast((had?'Đã chỉnh số dư: ':'Đã lưu số dư: ')+'Tiền chi tiêu '+vnd(sp)+' · Tiết kiệm '+vnd(sv))};
 $('rtSet').onclick=()=>{const f=BOOK&&BOOK.funds;if(!f||!f.since)return;
   const v=String($('rtVal').value||'').trim().replace(/\s|%/g,'').replace(',','.'),r=v===''?0:Number(v);
