@@ -618,12 +618,44 @@ try {
     await add('chi', '30000', 'Ăn uống', 'sau chinh sd');
     await waitText(A, '#fdSpendG', /^970\.000/);
     ok(true, 'sau khi chỉnh, khoản chi mới 30.000 → Tiền chi tiêu 970.000 (khoản cũ không tính lại)');
+    // #56 Sổ ghi: chạm 1 khoản → "Số dư ngay sau khoản này" (tính lùi từ số dư hiện tại: bỏ các khoản + chuyển quỹ đứng sau nó)
+    await A.showFor('#list'); await A.waitForTimeout(400);
+    const tr = n => A.locator('#list .tx', { hasText: n }).first();
+    const balOf = async () => { await waitText(A, '#list .balat', /Tổng/, 8000); const t = await text(A, '#list .balat'), g = re => num((t.match(re) || [])[1]);
+      return { t, sp: g(/Tiền chi tiêu\s*([−-]?[\d.,]+)/), sv: g(/Tiết kiệm\s*([−-]?[\d.,]+)/), tot: g(/Tổng\s*([−-]?[\d.,]+)/) }; };
+    await tr('sau chinh sd').locator('.t').click();
+    const b1 = await balOf();
+    ok(b1.sp === 970000 && b1.sv === 23267764 && b1.tot === 24237764 && await A.locator('#list .balat').count() === 1, 'chạm khoản mới nhất "sau chinh sd" → "Số dư ngay sau khoản này" = số dư hiện tại (970.000 · 23.267.764 · Tổng 24.237.764): ' + b1.t);
+    await tr('bo tiet kiem sd').locator('.t').click(); await A.waitForTimeout(300);
+    const b2 = await balOf();
+    ok(b2.sp === 800000 && b2.sv === 23467764 && b2.tot === 24267764 && await A.locator('#list .balat').count() === 1 && /bo tiet kiem sd/.test(await text(A, '#list .tx.balon')),
+      'chạm "bo tiet kiem sd" → bỏ khoản chi 30.000 + Chuyển quỹ 200.000 sau nó: Tiền chi tiêu 800.000, Tiết kiệm 23.467.764 (chỉ mở 1 khoản): ' + b2.t);
+    await tr('bo tiet kiem sd').locator('.t').click(); await A.waitForTimeout(300);
+    ok(await A.locator('#list .balat').count() === 0, 'chạm lại khoản đó → ẩn số dư');
+    const ba = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString();
+      return DB.balanceAfter({ since: L(2026, 1, 1), spend: 0, save: 0, moves: [{ from: 'save', amount: 100, at: L(2026, 3, 5, 10) }] }, { spend: 1000, save: 500 },
+        [{ id: 'a', type: 'chi', amount: 50, cat: 'Ăn uống', date: '2026-03-05', at: L(2026, 3, 5, 9) }, { id: 'b', type: 'chi', amount: 30, cat: 'Tiết kiệm', date: '2026-03-06', at: L(2026, 3, 6, 9) }, { id: 'c', type: 'thu', amount: 200, cat: 'Lương', date: '2026-03-04', at: L(2026, 3, 7, 9) }],
+        { id: 'a', date: '2026-03-05', at: L(2026, 3, 5, 9) }); });
+    ok(ba.spend === 930 && ba.save === 570 && ba.total === 1500, 'tính lùi theo ngày + lúc tạo: khoản ngày sau (bỏ tiết kiệm 30) và chuyển quỹ sau đó bị bỏ, khoản ghi sau nhưng ngày trước (thu 200) giữ: ' + JSON.stringify(ba));
     // "Còn lại tháng này" khớp Tiền chi tiêu khi đã nhập Số dư (yêu cầu #49); xem tháng khác vẫn là Thu − Chi như cũ
     await A.click('#mLbl'); await A.click('#mpNow'); await A.showFor('#bal'); await A.waitForTimeout(500);
     ok(/^970\.000/.test(await text(A, '#bal')) && /Thu − Chi trong tháng/.test(await text(A, '#balNet')), '"Còn lại tháng này" = Tiền chi tiêu 970.000 (khớp Số dư); dòng nhỏ vẫn ghi Thu − Chi trong tháng: ' + (await text(A, '#balNet')));
     await A.click('#mPrev'); await A.waitForTimeout(800);
     ok(await A.isHidden('#balNet') && !/^970\.000/.test(await text(A, '#bal')), 'xem tháng trước → "Còn lại" là Thu − Chi của tháng đó như cũ (' + (await text(A, '#bal')) + ')');
     await A.click('#mNext'); await A.waitForTimeout(500);
+    // #57 lãi tiết kiệm hằng ngày: ô lãi suất %/năm ở Cài đặt › Số dư
+    await A.showFor('#fundG'); await A.locator('#fundG [data-fund]').click(); await A.showFor('#rtBox');
+    ok(await A.isVisible('#rtBox') && /Chưa tính lãi/.test(await text(A, '#rtInfo')), 'Cài đặt › Số dư có ô "Lãi suất (%/năm)", chưa tính lãi');
+    await A.fill('#rtVal', '4,5'); await A.click('#rtSet');
+    await waitText(A, '#rtInfo', /Đang tính 4,5%\/năm/, 8000);
+    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')), 'lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; chưa qua 0 giờ nên Tiết kiệm chưa đổi (23.267.764)');
+    const it = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 4, 12).getTime();
+      const f = { since: L(2026, 1, 1, 12), spend: 0, save: 1000000, rates: [{ at: L(2026, 1, 1, 12), r: 3.65 }] };
+      const dep = { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-01-02', at: L(2026, 1, 2, 5) };
+      const a = DB.fundBalances(f, [], now), c = DB.fundBalances({ ...f, rates: [...f.rates, { at: L(2026, 1, 3, 6), r: 0 }] }, [], now), b = DB.fundBalances(f, [dep], now);
+      return { a: [a.save, a.interest, a.ev.length], c: c.interest, b: [b.save, b.interest], ba: DB.balanceAfter(f, b, [dep], dep) }; });
+    ok(JSON.stringify(it.a) === '[1000300,300,3]' && it.c === 200 && JSON.stringify(it.b) === '[2000500,500]' && it.ba.save === 2000100 && it.ba.interest === 400,
+      'tính lãi: 1.000.000 × 3,65%/năm → mỗi 0 giờ +100 (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% thì dừng; bỏ thêm 1.000.000 → lãi tính trên số mới; số dư ngay sau khoản bỏ vào không gồm lãi về sau: ' + JSON.stringify(it));
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
   }
 
