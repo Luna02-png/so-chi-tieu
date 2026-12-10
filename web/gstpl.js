@@ -405,8 +405,9 @@ export function mergeSheet(app, sheet, base, { now = Date.now(), recentMs = 1200
     const fresh = () => ({ date: x.date, type: x.type, cat: x.cat || 'Khác', note: x.note, amount: x.amount, method: x.method, who: x.who, line: x.line });
     if (x.id && byId.has(x.id) && !seen.has(x.id)) {
       seen.add(x.id);
-      if (!valid) { bad.push(x.line); continue; }
-      const a = byId.get(x.id), sx = sheetSig({ ...x, cat: x.cat || a.cat });
+      const a = byId.get(x.id);
+      if (!valid) { if (a.date && Number(a.amount) > 0) bad.push(x.line); continue; }   // khoản trong sổ vốn thiếu ngày (nhập từ Sheet cũ) → không báo
+      const sx = sheetSig({ ...x, cat: x.cat || a.cat });
       if (sx === sheetSig(a)) continue;
       const changed = base ? base[x.id] !== sx : !(a.updatedAt && now - Date.parse(a.updatedAt) < recentMs);
       if (!changed) continue;   // app vừa sửa, file còn bản cũ → giữ app

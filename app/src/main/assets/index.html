@@ -756,7 +756,8 @@ async function balShow(r){const now=fundNow(),f=BOOK&&BOOK.funds;
   if(!now){S.bal={id:r.id,st:'none',fp:''};drawList();return}
   const fp=balFp(now);S.bal={id:r.id,st:'load',fp};drawList();
   try{const got=await DB.rangeTx(BOOK.id,r.date,'9999-12-31');
-    if(!S.bal||S.bal.id!==r.id||S.bal.fp!==fp)return;
+    if(!S.bal||S.bal.id!==r.id)return;
+    const n2=fundNow();if(balFp(n2)!==fp){S.bal.st='';balShow(r);return}   // số dư vừa đổi trong lúc tính → tính lại (không kẹt ở "Đang tính…")
     S.bal={id:r.id,st:'ok',fp,...DB.balanceAfter(f,now,[...S.rows.filter(x=>x.date>=r.date),...got],r)}}   // khoản vừa ghi trên máy đứng trước
   catch(e){if(!S.bal||S.bal.id!==r.id)return;S.bal={id:r.id,st:'err',fp,msg:e.code||e.message}}
   drawList()}

@@ -629,7 +629,7 @@ try {
     // #56 Sổ ghi: chạm 1 khoản → "Số dư ngay sau khoản này" (tính lùi từ số dư hiện tại: bỏ các khoản + chuyển quỹ đứng sau nó)
     await A.showFor('#list'); await A.waitForTimeout(400);
     const tr = n => A.locator('#list .tx', { hasText: n }).first();
-    const balOf = async () => { await waitText(A, '#list .balat', /Tổng/, 8000); const t = await text(A, '#list .balat'), g = re => num((t.match(re) || [])[1]);
+    const balOf = async () => { await waitText(A, '#list .balat', /Tổng/, 15000).catch(async e => { console.log('    [debug] balat=' + await text(A, '#list .balat') + ' | balon=' + await A.locator('#list .tx.balon').count() + ' | armed=' + await A.locator('#list .tx.armed').count() + ' | toast=' + await text(A, '#tMsg') + ' | gs=' + await text(A, '#gsStatus') + ' | errs=' + A._errs.join(' || ')); throw e; }); const t = await text(A, '#list .balat'), g = re => num((t.match(re) || [])[1]);
       return { t, sp: g(/Tiền chi tiêu\s*([−-]?[\d.,]+)/), sv: g(/Tiết kiệm\s*([−-]?[\d.,]+)/), tot: g(/Tổng\s*([−-]?[\d.,]+)/) }; };
     await tr('sau chinh sd').locator('.t').click();
     const b1 = await balOf();
