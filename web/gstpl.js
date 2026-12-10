@@ -164,7 +164,7 @@ function theoNguoi() {
 function chiTieuHead() {
   return {
     A1: 'Ngày', B1: 'Loại', C1: 'Nhóm', D1: 'Nội dung', E1: 'Số tiền', F1: 'Phương thức', G1: 'Ghi chú', H1: 'Người',
-    J1: '📝 File này do app Sổ chi tiêu tự cập nhật. Muốn thêm/sửa/xoá khoản, hãy làm trong app (sửa trực tiếp ở đây sẽ bị ghi đè ở lần cập nhật sau).',
+    J1: NOTE_J1,
     Z1: 'Mã dòng (app)'
   };
 }
@@ -318,7 +318,8 @@ export function setupRequests(ids, { title, today, group = false, ownerEmail = '
   return q;
 }
 
-/* ---------- dữ liệu (ghi đè mỗi lần đồng bộ) ---------- */
+/* ---------- dữ liệu (ghi đè mỗi lần đồng bộ, sau khi đã lấy thay đổi trong file về app — xem mergeSheet) ---------- */
+export const NOTE_J1 = '📝 Sửa, thêm dòng hoặc xoá dòng ở tab này rồi bấm "Đồng bộ ngay" trong app (Cài đặt › Google Sheet & Excel): app lấy thay đổi về sổ rồi cập nhật lại file. Dòng mới để trống cột Z; không sửa cột Z (mã dòng của app).';
 const uniq = a => { const o = []; for (const x of a) { const s = String(x || '').trim(); if (s && !o.includes(s)) o.push(s); } return o; };
 export const serialOf = s => { const [y, m, d] = String(s).split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5); };
 
@@ -338,8 +339,85 @@ export function dataRanges(rows, { catsOut = [], catsIn = [], methods = [], peop
     { range: 'DANH_MUC!I2', values: colv(['Tất cả'].concat(ppl)) }
   ];
   if (main.length) data.push({ range: 'CHI_TIEU!A2', values: main }, { range: 'CHI_TIEU!Z2', values: idsCol });
+  data.push({ range: 'CHI_TIEU!J1', values: [[NOTE_J1]] });   // file cũ cũng đổi lời nhắc (trước: "sửa ở đây sẽ bị ghi đè")
   return {
     clear: [`CHI_TIEU!A2:H${N}`, `CHI_TIEU!Z2:Z${N}`, 'DANH_MUC!A2:A300', 'DANH_MUC!C2:C300', 'DANH_MUC!E2:E300', 'DANH_MUC!G2:G300', 'DANH_MUC!I2:I300'],
     data, count: main.length, people: ppl
   };
+}
+
+/* ---------- đọc thay đổi trong file về app (#60) ---------- */
+const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+const noDia = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const p2 = n => String(n).padStart(2, '0');
+export const ymdOfSerial = n => { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 864e5); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); };
+function dateCell(v) {
+  if (typeof v === 'number' && isFinite(v)) return v > 20000 && v < 80000 ? ymdOfSerial(v) : '';
+  const t = String(v == null ? '' : v).trim(); let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + p2(+m[2]) + '-' + p2(+m[3]);
+  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);   // dd/mm/yyyy (kiểu Việt Nam)
+  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return m[3] + '-' + p2(+m[2]) + '-' + p2(+m[1]);
+  return '';
+}
+function amtCell(v) {
+  if (typeof v === 'number') return r2(v);
+  let t = String(v == null ? '' : v).replace(/[^\d.,-]/g, '');
+  if (!t) return NaN;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');                 // 1.234,5 (Việt Nam)
+  else if ((t.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(t)) t = t.replace(/\./g, '');   // 1.234.000 / 50.000
+  const n = Number(t); return isFinite(n) ? r2(n) : NaN;
+}
+const txt = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+/** Các dòng tab CHI_TIEU (A2:Z, giá trị thô) → [{ line, id, date, type, cat, note, amount, method, who }]; bỏ dòng trống. */
+export function sheetRowsOf(values) {
+  const out = [];
+  (values || []).forEach((v, i) => {
+    v = v || [];
+    if (!v.slice(0, 8).some(x => String(x == null ? '' : x).trim() !== '')) return;
+    out.push({
+      line: i + 2, id: txt(v[25], 80), date: dateCell(v[0]), type: noDia(v[1]).trim().startsWith('thu') ? 'thu' : 'chi',
+      cat: txt(v[2], 60), note: [txt(v[3], 300), txt(v[6], 300)].filter(Boolean).join(' · ').slice(0, 300),
+      amount: amtCell(v[4]), method: txt(v[5], 40), who: txt(v[7], 60)
+    });
+  });
+  return out;
+}
+/** Dấu vân tay 1 khoản đúng như app ghi ra file (để biết dòng trong file có bị sửa không). */
+export function sheetSig(r) {
+  const s = [serialOf(r.date), r.type === 'thu' ? 'Thu' : 'Chi', txt(r.cat, 60), txt(r.note, 300), r2(r.amount), txt(r.method, 40), txt(r.who, 60)].join('\u0001');
+  let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }   // FNV-1a (cất gọn trong máy)
+  return (h >>> 0).toString(36) + s.length.toString(36);
+}
+/**
+ * So file với app (#60). base = { id: sheetSig } lúc app ghi file lần trước (trên máy này); chưa có (lần đầu) → null.
+ * - Dòng có mã app, khác app: file đổi so với lần ghi trước (hoặc chưa có base và khoản trong app không vừa sửa trong `recentMs`) → lấy theo file.
+ * - Dòng không có mã (hoặc mã trùng dòng trên — dòng chép): khoản mới. Dòng có mã lạ (không có trong app) → bỏ qua (khoản app đã xoá).
+ * - Mã có trong base, có trong app (app không sửa từ lần ghi trước) mà file không còn → người dùng xoá dòng → xoá trong app.
+ * - Dòng hỏng (không có ngày hoặc số tiền ≤ 0) → bỏ qua, báo số dòng; lần ghi sau app viết lại từ dữ liệu app.
+ * Trả { upd: [khoản đã sửa], add: [khoản mới (chưa có mã)], del: [mã], bad: [số dòng], rows: số dòng hợp lệ }.
+ */
+export function mergeSheet(app, sheet, base, { now = Date.now(), recentMs = 120000 } = {}) {
+  const byId = new Map((app || []).map(r => [r.id, r])), seen = new Set(), upd = [], add = [], bad = [];
+  let rows = 0;
+  for (const x of sheet || []) {
+    const valid = !!x.date && x.amount > 0;
+    if (valid) rows++;
+    const fresh = () => ({ date: x.date, type: x.type, cat: x.cat || 'Khác', note: x.note, amount: x.amount, method: x.method, who: x.who, line: x.line });
+    if (x.id && byId.has(x.id) && !seen.has(x.id)) {
+      seen.add(x.id);
+      if (!valid) { bad.push(x.line); continue; }
+      const a = byId.get(x.id), sx = sheetSig({ ...x, cat: x.cat || a.cat });
+      if (sx === sheetSig(a)) continue;
+      const changed = base ? base[x.id] !== sx : !(a.updatedAt && now - Date.parse(a.updatedAt) < recentMs);
+      if (!changed) continue;   // app vừa sửa, file còn bản cũ → giữ app
+      const n = { ...a, date: x.date, type: x.type, cat: x.cat || a.cat, note: x.note, amount: x.amount, method: x.method, who: x.who };
+      if (n.cat !== a.cat) delete n.mix;
+      upd.push(n);
+    } else if (!x.id || seen.has(x.id)) {
+      if (valid) add.push(fresh()); else bad.push(x.line);
+    }
+  }
+  const del = [];
+  if (base) for (const id of Object.keys(base)) { const a = byId.get(id); if (a && !seen.has(id) && sheetSig(a) === base[id]) del.push(id); }
+  return { upd, add, del, bad, rows };
 }

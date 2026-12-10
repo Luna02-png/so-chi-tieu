@@ -1159,8 +1159,8 @@ function drawGs(){
     $('gsInfo').textContent=isGroup()?'App tạo 1 file Google Sheet chung cho cả sổ (giống mẫu QUẢN LÝ CHI TIÊU: DASHBOARD, THEO_NGUOI, CHI_TIEU…) trong Drive của bạn và tự chia sẻ cho các thành viên. Bạn giữ quyền chính; thành viên xem và lọc "Xem của" theo từng người.':'App tạo file Google Sheet riêng của bạn (giống mẫu QUẢN LÝ CHI TIÊU: DASHBOARD xem theo Ngày/Tuần/Tháng/Năm, biểu đồ, THEO_NGUOI, CHI_TIEU…) và tự cập nhật mỗi khi sổ có thay đổi. Không cần link hay mã gì cả.';
     box.innerHTML='<button class="btn" id="gsCreate" type="button">Tạo Google Sheet cho sổ này</button>';return}
   if(gsMine()){const n=(g.shared||[]).length;
-    $('gsInfo').textContent='Sổ này đang tự cập nhật vào file "'+(g.title||'Sổ chi tiêu')+'" trong thư mục A_QUẢN LÝ CHI TIÊU (Google Drive của bạn).'+(isGroup()?(n?' Đã chia sẻ cho '+n+' thành viên (họ chỉ đổi được ô chọn ở DASHBOARD, dữ liệu do app ghi).':' Thành viên có email Google sẽ được chia sẻ tự động.'):'')+' Thay đổi của mọi người được cập nhật khi app trên máy này đang mở.';
-    box.innerHTML='<button class="btn" id="gsOpen" type="button">Mở Google Sheet</button><button class="btn ghost" id="gsNow" type="button">Cập nhật ngay</button><button class="btn ghost" id="gsStop" type="button">Ngừng tự cập nhật</button>';return}
+    $('gsInfo').textContent='Sổ này đang tự cập nhật vào file "'+(g.title||'Sổ chi tiêu')+'" trong thư mục A_QUẢN LÝ CHI TIÊU (Google Drive của bạn).'+(isGroup()?(n?' Đã chia sẻ cho '+n+' thành viên (họ chỉ đổi được ô chọn ở DASHBOARD, dữ liệu do app ghi).':' Thành viên có email Google sẽ được chia sẻ tự động.'):'')+' Thay đổi của mọi người được cập nhật khi app trên máy này đang mở. Sửa / thêm dòng / xoá dòng ngay trong file (tab CHI_TIEU) rồi bấm "Đồng bộ ngay": app lấy thay đổi về sổ rồi cập nhật lại file, không cần link hay mã.';
+    box.innerHTML='<button class="btn" id="gsOpen" type="button">Mở Google Sheet</button><button class="btn ghost" id="gsNow" type="button">Đồng bộ ngay</button><button class="btn ghost" id="gsStop" type="button">Ngừng tự cập nhật</button>';return}
   const mail=ME&&ME.email?' ('+ME.email+')':'';
   $('gsInfo').textContent='File Google Sheet chung của sổ do '+(g.ownerName||'chủ sổ')+' quản lý, đã chia sẻ vào email Google của bạn'+mail+'. Mở file, ở tab DASHBOARD chọn "Xem của" để xem riêng từng người.';
   box.innerHTML='<button class="btn ghost" id="gsOpen" type="button">Mở Google Sheet</button>';
@@ -1194,23 +1194,42 @@ async function gsCreateFlow(){
     toast('Đã tạo Google Sheet. Bấm "Mở Google Sheet" để xem.');
   }catch(e){setGs('Chưa tạo được: '+(e.message||e));if(btn)btn.disabled=false}
 }
+/* #60 Đồng bộ 2 chiều với file Google Sheet một chạm: trước khi ghi đè file, đọc tab CHI_TIEU và lấy về app những gì người dùng
+   sửa / thêm / xoá trong file (so với bản app ghi lần trước, cất ở máy: localStorage gsBase:<id file> = {mã khoản: dấu vân tay}). */
+let gsDelAsk=0;
 async function gsSyncNow(interactive){
   if(!gsMine())return;
   if(gsBusy){gsAgain=true;return}
-  gsBusy=true;const id=BOOK.id;
+  gsBusy=true;const id=BOOK.id,g=BOOK.gsheet,bk='gsBase:'+g.id;
   try{
     const tok=await gsToken(interactive);
-    if(!tok){setGs('Cần cấp lại quyền Google Drive: bấm "Cập nhật ngay".');return}
+    if(!tok){setGs('Cần cấp lại quyền Google Drive: bấm "Đồng bộ ngay".');return}
+    setGs('Đang lấy thay đổi trong Google Sheet…');
+    let rows=await DB.allTx(id);
+    const sheet=await EXP.gsRead(tok,g),m=EXP.mergeSheet(rows,sheet,ls.get(bk,null));
+    if(BOOK.id!==id)return;
+    let del=m.del,held='';
+    if(!m.rows&&del.length){del=[];held='Tab CHI_TIEU trong file đang trống nên app không xoá gì, ghi lại toàn bộ sổ vào file. '}
+    else if(del.length>3&&!interactive){setGs('Trong Google Sheet đã xoá '+del.length+' dòng. Bấm "Đồng bộ ngay" để xoá các khoản đó trong app (app tạm chưa ghi đè file).');return}
+    else if(del.length>10&&del.length*2>rows.length&&Date.now()-gsDelAsk>60e3){gsDelAsk=Date.now();setGs('Trong Google Sheet đã xoá '+del.length+' dòng (hơn nửa sổ). Bấm "Đồng bộ ngay" lần nữa trong 1 phút để xoá các khoản đó trong app.');return}
+    gsDelAsk=0;
+    const put=n=>{const r=DB.putTx(id,n);r.synced.catch(e=>toast('Chưa lưu được khoản từ Google Sheet: '+(e.code||e.message)));return r.row};
+    for(const n of m.upd){const r=put(n);rows=rows.map(x=>x.id===n.id?r:x)}
+    for(const n of m.add){const {line,...x}=n;void line;rows.push(put({...x,who:x.who||myName()}))}
+    for(const d of del){DB.delTx(id,d).catch(e=>toast('Chưa xoá được: '+(e.code||e.message)));rows=rows.filter(x=>x.id!==d)}
+    const got=[m.upd.length&&m.upd.length+' sửa',m.add.length&&m.add.length+' thêm',del.length&&del.length+' xoá'].filter(Boolean).join(' · ');
+    if(got)toast('Đã lấy từ Google Sheet về sổ: '+got);
     setGs('Đang cập nhật Google Sheet…');
-    const rows=await DB.allTx(id);
     const r=await EXP.gsSync(tok,BOOK.gsheet,rows,gsOpts());
+    ls.set(bk,Object.fromEntries(rows.map(x=>[x.id,EXP.sheetSig(x)])));   // bản app vừa ghi → lần sau so để biết dòng nào bị sửa trong file
     if(BOOK.id!==id)return;
     if(r.gs.folder)ls.set('gFolder',r.gs.folder);
     if(JSON.stringify(r.gs)!==JSON.stringify(BOOK.gsheet)){BOOK.gsheet=r.gs;DB.saveBook(id,{gsheet:r.gs}).catch(()=>{});drawGs()}
-    setGs('Đã cập nhật '+r.count+' khoản lên Google Sheet lúc '+hhmm()+'.'+(isGroup()&&(r.gs.shared||[]).length?' Đã chia sẻ cho '+r.gs.shared.length+' thành viên.':''));
+    setGs((got?'Đã lấy từ Google Sheet về sổ: '+got+'. ':'')+(m.bad.length?'Bỏ qua dòng '+m.bad.slice(0,5).join(', ')+(m.bad.length>5?'…':'')+' (thiếu ngày hoặc số tiền, app ghi lại bản trong sổ). ':'')+held
+      +'Đã cập nhật '+r.count+' khoản lên Google Sheet lúc '+hhmm()+'.'+(isGroup()&&(r.gs.shared||[]).length?' Đã chia sẻ cho '+r.gs.shared.length+' thành viên.':''));
   }catch(e){
     if(e.status===401){gsTok=null;gsExp=0}
-    setGs(e.status===404?'Không thấy file Google Sheet (có thể đã bị xoá). Bấm "Ngừng tự cập nhật" rồi tạo lại.':'Chưa cập nhật được Google Sheet: '+(e.message||e));
+    setGs(e.status===404?'Không thấy file Google Sheet (có thể đã bị xoá). Bấm "Ngừng tự cập nhật" rồi tạo lại.':'Chưa đồng bộ được Google Sheet: '+(e.message||e));
   }finally{gsBusy=false;if(gsAgain){gsAgain=false;gsSchedule()}}
 }
 function gsSchedule(){if(!gsMine())return;clearTimeout(gsTimer);gsTimer=setTimeout(()=>gsSyncNow(false),3000)}

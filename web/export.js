@@ -66,7 +66,8 @@ export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', 
 export const parseXlsx = b64 => XLSX.read(b64, { type: 'base64', cellDates: true });
 
 /* ---------------- Google Sheet một chạm ---------------- */
-import { TABS, setupRequests, dataRanges, serialOf, weeklyChart } from './gstpl.js';
+import { TABS, N, setupRequests, dataRanges, serialOf, weeklyChart, sheetRowsOf } from './gstpl.js';
+export { mergeSheet, sheetSig } from './gstpl.js';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 async function gapi(token, url, body, method = 'POST') {
   const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -79,6 +80,14 @@ async function gapi(token, url, body, method = 'POST') {
   return j;
 }
 
+/** Đọc tab CHI_TIEU của file (giá trị thô: ngày là số ngày, số tiền là số) → các dòng để so với app (#60).
+ *  File bản cũ chưa có tab CHI_TIEU → []. */
+export async function gsRead(token, gs) {
+  try {
+    const j = await gapi(token, `${API}/${gs.id}/values/${encodeURIComponent('CHI_TIEU!A2:Z' + N)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`, null, 'GET');
+    return sheetRowsOf(j.values || []);
+  } catch (e) { if (e.status === 400) return []; throw e; }
+}
 /** Tạo file Google Sheet mới (5 tab giống mẫu QUAN_LY_CHI_TIEU) trong Drive của người dùng. */
 export async function gsCreate(token, title) {
   const j = await gapi(token, API, {

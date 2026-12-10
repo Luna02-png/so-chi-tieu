@@ -72,6 +72,14 @@ async function fakeSheets(route) {
   m = path.match(/^\/v4\/spreadsheets\/([^/:]+)$/);
   if (m && req.method() === 'GET') { const g = GS[m[1]]; if (!g) return reply(404, { error: { message: 'Requested entity was not found.' } });
     return reply(200, { sheets: Object.entries(g.sheets).map(([t, id]) => ({ properties: { title: t, sheetId: id } })), namedRanges: g.named.map(n => ({ name: n })) }); }
+  m = path.match(/^\/v4\/spreadsheets\/([^/:]+)\/values\/([^/:]+)$/);
+  if (m && req.method() === 'GET') { const g = GS[m[1]]; if (!g) return reply(404, { error: { message: 'Requested entity was not found.' } });
+    const rng = decodeURIComponent(m[2]); if (!rng.startsWith('CHI_TIEU!') || !('CHI_TIEU' in g.sheets)) return reply(400, { error: { message: 'Unable to parse range: ' + rng } });
+    if (url.searchParams.get('valueRenderOption') !== 'UNFORMATTED_VALUE') return reply(400, { error: { message: 'cần valueRenderOption=UNFORMATTED_VALUE' } });
+    const va = g.vals['CHI_TIEU!A2'] || [], vz = g.vals['CHI_TIEU!Z2'] || [], values = [];
+    for (let i = 0; i < Math.max(va.length, vz.length); i++) { const row = (va[i] || []).slice(); if (vz[i] && vz[i][0]) { while (row.length < 25) row.push(''); row[25] = vz[i][0]; } values.push(row); }
+    g.reads = (g.reads || 0) + 1;
+    return reply(200, { range: rng, values }); }
   m = path.match(/^\/v4\/spreadsheets\/([^/:]+)\/values:batchClear$/);
   if (m) { const g = GS[m[1]]; if (!g) return reply(404, { error: { message: 'Requested entity was not found.' } });
     for (const r of body.ranges) { const t = r.split('!')[0]; if (!(t in g.sheets)) return reply(400, { error: { message: 'Unable to parse range: ' + r } }); delete g.vals[r.split(':')[0]]; }
@@ -775,6 +783,36 @@ try {
     await A.click('#spOff');
     ok(await A.isHidden('#spBox') && await A.isVisible('#cats'), '"Bỏ chia, về 1 danh mục" → trở lại chọn 1 danh mục như cũ');
     await A.fill('#amt', ''); await A.fill('#note', '');
+  }
+
+  console.log('G11. Sửa trong file Google Sheet → "Đồng bộ ngay" lấy về app (không cần dán link)');
+  {
+    const ssid = Object.keys(GS)[0], CT = () => tab(GS[ssid], 'CHI_TIEU!A2'), CZ = () => tab(GS[ssid], 'CHI_TIEU!Z2');
+    await A.showFor('#amt'); await addTx(A, '31000', 'Ăn uống', 'gs sua', 'Mẹ Na'); await A.waitForTimeout(300); await addTx(A, '32000', 'Ăn uống', 'gs xoa', 'Mẹ Na');
+    let up = false; for (let i = 0; i < 40 && !up; i++) { await A.waitForTimeout(500); up = CT().some(r => r[4] === 31000) && CT().some(r => r[4] === 32000); }
+    await A.waitForTimeout(4000);   // để lượt tự cập nhật xong
+    ok(up && (GS[ssid].reads || 0) > 0, 'app tự cập nhật file như cũ (mỗi lần đều đọc file trước để không ghi đè chỗ đã sửa)');
+    ok((await text(A, '#gsActions')).includes('Đồng bộ ngay') && /Sửa \/ thêm dòng \/ xoá dòng ngay trong file/.test(await text(A, '#gsInfo')), 'nút "Đồng bộ ngay" + hướng dẫn sửa thẳng trong file, không cần link hay mã');
+    // người dùng sửa trong file: đổi số tiền + ghi chú (cột G), xoá 1 dòng, thêm 1 dòng mới (trống cột Z)
+    const va = GS[ssid].vals['CHI_TIEU!A2'], vz = GS[ssid].vals['CHI_TIEU!Z2'];
+    const iS = va.findIndex(r => r[4] === 31000), iX = va.findIndex(r => r[4] === 32000);
+    va[iS][4] = 33000; va[iS][6] = 'sua tren sheet';
+    va.splice(iX, 1); vz.splice(iX, 1);
+    const td = new Date(), dmy = String(td.getDate()).padStart(2, '0') + '/' + String(td.getMonth() + 1).padStart(2, '0') + '/' + td.getFullYear();
+    va.push([dmy, 'Chi', 'Đi lại', 'gs moi', '34.000', 'Tiền mặt', '', 'Mẹ Na']);
+    va.push([dmy, 'Chi', 'Đi lại', 'gs hong', '', '', '', '']);
+    await A.showFor('#gsNow'); await A.click('#gsNow');
+    await waitText(A, '#gsStatus', /Đã lấy từ Google Sheet về sổ: 1 sửa · 1 thêm · 1 xoá\..*Bỏ qua dòng \d+ \(thiếu ngày hoặc số tiền.*Đã cập nhật \d+ khoản lên Google Sheet/, 20000);
+    ok(true, 'bấm "Đồng bộ ngay" → "Đã lấy từ Google Sheet về sổ: 1 sửa · 1 thêm · 1 xoá", báo bỏ qua dòng thiếu số tiền, rồi cập nhật lại file');
+    await A.showFor('#list'); await waitText(A, '#list', /gs moi/, 10000);
+    const L = await text(A, '#list');
+    ok(/gs sua · sua tren sheet/.test(L) && /33\.000/.test(L) && /gs moi/.test(L) && /34\.000/.test(L) && !/gs xoa/.test(L) && !/gs hong/.test(L), 'Sổ ghi đổi theo file: 31.000 → 33.000 kèm ghi chú, có khoản mới 34.000 "gs moi" (Đi lại), khoản "gs xoa" đã xoá');
+    let fileOk = false; for (let i = 0; i < 30 && !fileOk; i++) { fileOk = CT().some(r => r[4] === 33000 && r[3] === 'gs sua · sua tren sheet' && r[6] === '') && CT().some(r => r[4] === 34000) && !CT().some(r => r[4] === 32000 || r[3] === 'gs hong') && CZ().length === CT().length && CZ().every(z => z[0]); if (!fileOk) await A.waitForTimeout(500); }
+    ok(fileOk, 'file Google Sheet được ghi lại khớp sổ: dòng mới có mã app ở cột Z, dòng hỏng bị bỏ, ghi chú gộp vào cột Nội dung');
+    // sửa trong app sau đó: lượt tự cập nhật không lấy bản cũ trong file đè lên
+    await A.showFor('#amt'); await addTx(A, '35000', 'Ăn uống', 'gs app', 'Mẹ Na');
+    let app2 = false; for (let i = 0; i < 40 && !app2; i++) { await A.waitForTimeout(500); app2 = CT().some(r => r[4] === 35000) && CT().some(r => r[4] === 33000); }
+    ok(app2 && /33\.000/.test(await text(A, '#list')), 'ghi thêm trong app → file có thêm khoản mới, các sửa đổi từ file vẫn giữ (không bị ghi đè ngược)');
   }
 
   console.log('H. Mời ra, đăng xuất');

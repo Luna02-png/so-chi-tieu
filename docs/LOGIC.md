@@ -60,7 +60,7 @@
 - **Luôn còn** (từ 2.9.4): bị vuốt bỏ, máy tự gỡ sau khi chạm (HyperOS), cập nhật app, khởi động lại máy, dịch vụ bị tắt → tự ghim lại. Mặc định bật; Cài đặt › Ghi nhanh hiện trạng thái quyền Thông báo + nút Bật.
 
 **Google Sheet & Excel**
-- Google Sheet một chạm giống mẫu QUAN_LY_CHI_TIEU (DASHBOARD lọc "Xem của", 4 biểu đồ gồm tuần, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK), tự đồng bộ; sổ cá nhân 1 file/tài khoản; sổ nhóm 1 file chung do chủ sổ tạo, tự chia sẻ/gỡ quyền, khoá chỉ chủ sổ sửa.
+- Google Sheet một chạm giống mẫu QUAN_LY_CHI_TIEU (DASHBOARD lọc "Xem của", 4 biểu đồ gồm tuần, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK), tự đồng bộ; **đồng bộ 2 chiều**: sửa / thêm dòng / xoá dòng ngay trong file (tab CHI_TIEU) rồi bấm **"Đồng bộ ngay"** → app lấy về sổ (không cần dán link — app biết file của mình), tự cập nhật cũng không ghi đè chỗ đã sửa; sổ cá nhân 1 file/tài khoản; sổ nhóm 1 file chung do chủ sổ tạo, tự chia sẻ/gỡ quyền, khoá chỉ chủ sổ sửa.
 - Xuất Excel (tháng / năm / toàn bộ) vào thư mục Drive **A_QUẢN LÝ CHI TIÊU**; Gửi file qua Zalo/Drive/Gmail.
 - Nâng cao: đồng bộ file Sheet có sẵn qua Apps Script (nhập dữ liệu cũ, đẩy toàn bộ sổ).
 
@@ -131,6 +131,7 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | 57 | 08/12 | Tiết kiệm gửi có lãi mỗi ngày → thêm ô điền lãi suất để app tính lãi cho khớp số tiền | Cài đặt › Số dư › **Lãi tiết kiệm**: lãi suất %/năm, mỗi 0 giờ cộng lãi nhập gốc vào Tiết kiệm | web |
 | 58 | 08/12 | Sổ ghi hiển thị số dư lúc đó ở góc nhỏ phía dưới số tiền cho dễ xem | Dưới số tiền mỗi khoản: "còn …" (Tiền chi tiêu ngay sau khoản đó), khoản tiết kiệm thêm "TK …" | web |
 | 59 | 08/12 | Lãi: mỗi lần nhập (bỏ tiền vào) thì tính đúng lãi trong 24 tiếng của từng khoản, vì ngân hàng không tính theo giờ cố định; lãi suất theo **năm** | Mỗi khoản tiết kiệm có đồng hồ 24 tiếng riêng từ lúc bỏ vào (thay cho cộng lúc 0 giờ) | web |
+| 60 | 10/12 | Sửa thông tin trong file Google Sheet xuất cá nhân rồi nhấn nút đồng bộ thì đồng bộ lên app luôn, không cần dán link (link do app xuất ra) | Đồng bộ 2 chiều với file Google Sheet một chạm: nút "Đồng bộ ngay" đọc tab CHI_TIEU → lấy sửa / thêm / xoá về sổ → ghi lại file; tự cập nhật cũng đọc file trước | web |
 
 ## 1. Tổng quan
 - App Android **"Sổ chi tiêu"** (`vn.sochitieu.giadinh`), ghi thu chi cá nhân và gia đình. Miễn phí cho người dùng và cho chủ app.
@@ -149,7 +150,7 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`) |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (192), `ParseTest` + `MoneyTest` (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (198), `ParseTest` + `MoneyTest` (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
@@ -282,15 +283,21 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
 - Bấm "Tạo Google Sheet cho sổ này" → Android `AuthorizationClient` xin quyền **`drive.file`** (chỉ file do app tạo; non-sensitive; Sheets API đã bật) → tạo file "Sổ chi tiêu – <tên sổ>" (vi_VN, giờ VN) với 5 tab:
   - **DASHBOARD** (giống mẫu): B1 tiêu đề ("QUẢN LÝ CHI TIÊU CÁ NHÂN – <tên>" hoặc "QUẢN LÝ CHI TIÊU – <tên sổ>"); C3 **Xem theo** Ngày/Tuần/Tháng/Năm; C4 **Chọn ngày** (mặc định ngày tạo); C5/C6 từ–đến; D6 "Kiểm tra số liệu: PASS (7/7)"; **C7 "Xem của"** (Tất cả / từng người, danh sách từ DANH_MUC!I) — mọi bảng lọc theo người qua ô ẩn Z7 (`"<>#ALL#"` khi Tất cả); Tổng quan (thu, chi, còn lại, số giao dịch, chi TB/ngày); Chi theo nhóm (15 dòng, dòng cuối gom "Các nhóm khác" nếu > 15 nhóm); theo ngày trong tháng; theo tuần (thứ 2→CN); theo tháng trong năm; 4 biểu đồ (thanh theo nhóm, cột thu–chi theo ngày, **cột thu–chi theo tuần** (từ 2.7), cột theo tháng). File tạo từ 2.4–2.6 (`gsheet.v = 2`) được bổ sung biểu đồ tuần ở lần đồng bộ sau rồi lên `v = 3`.
   - **THEO_NGUOI**: tổng quan theo người (thu, chi, %, số khoản, khoản lớn nhất, chưa ghi tên, tên khác), người × nhóm chi, chi theo tháng của từng người (tối đa 12 người, lấy từ DANH_MUC!G).
-  - **CHI_TIEU**: A Ngày (số ngày thật), B Loại (Thu/Chi), C Nhóm, D Nội dung, E Số tiền, F Phương thức, G Ghi chú, H Người, Z Mã dòng app. Ghi chú J1: dữ liệu do app ghi, sửa trực tiếp sẽ bị ghi đè.
+  - **CHI_TIEU**: A Ngày (số ngày thật), B Loại (Thu/Chi), C Nhóm, D Nội dung, E Số tiền, F Phương thức, G Ghi chú, H Người, Z Mã dòng app. Ghi chú J1 (từ #60): sửa / thêm / xoá dòng ở đây rồi bấm "Đồng bộ ngay" trong app (trước #60: "sửa trực tiếp sẽ bị ghi đè").
   - **DANH_MUC**: A nhóm chi, C nhóm thu, E phương thức, G người, I danh sách "Xem của" (Tất cả + người). Danh mục = của sổ + danh mục có trong dữ liệu (kể cả danh mục mới).
   - **CHECK**: 7 phép kiểm tra tự tính lại bằng SUMPRODUCT (cũng theo "Xem của").
 - Công thức dùng **vùng có tên** CT_NGAY, CT_LOAI, CT_NHOM, CT_TIEN, CT_NGUOI (CHI_TIEU dòng 2..19000), viết theo vi_VN (dấu `;`, `0,5`). Mỗi bảng ghi 1 dòng mẫu rồi `copyPaste` (dùng `ROW()`/`COLUMN()`), cả mẫu ~57 KB, gửi 1 lần. Đã chạy thử trên Google Sheet thật (04/12/2026): dữ liệu 3 người + khoản chưa ghi tên + danh mục mới → Tổng thu 15.000.000, chi 627.000, CHECK PASS 7/7; lọc "Bố Tuấn" → thu 15.000.000, chi 200.000, PASS; THEO_NGUOI chia đúng; định dạng, 3 biểu đồ, ô chọn, khoá đều được API nhận.
 - **Khoá**: sổ nhóm → cả 5 tab khoá, chỉ email chủ sổ sửa được; DASHBOARD chừa ô C3:C4 và C7 để thành viên đổi kỳ xem và lọc người (lưu ý: file chung nên ô chọn cũng dùng chung). Sổ cá nhân → khoá dạng cảnh báo.
 - **Chia sẻ** (sổ nhóm, `gsShare`): máy chủ sổ so danh sách email thành viên với `gsheet.shared`; thiếu thì thêm quyền `writer` qua Drive API (có thư báo), ai bị mời ra thì gỡ quyền. Thành viên thấy: "File Google Sheet chung… đã chia sẻ vào email Google của bạn (<email>)".
 - Lưu `books/{b}.gsheet = { id, url, ids{tab: sheetId}, v: 2, formatted, title, ownerUid, ownerName, shared[] }`.
-- **Đồng bộ**: máy chủ file theo dõi mọi khoản; có thay đổi → gom 3 giây → `ensureTemplate` (chỉ dựng mẫu 1 lần; file bản cũ CHI_TIET/TONG_HOP được nâng cấp tại chỗ) → xoá rồi ghi lại CHI_TIEU + DANH_MUC (công thức tự tính phần còn lại) → chia sẻ nếu danh sách thành viên đổi. Danh mục / người / thành viên đổi cũng tự cập nhật.
-- Token Drive giữ 50 phút; hết hạn thì xin lại im lặng, cần hộp thoại thì báo bấm "Cập nhật ngay". File bị xoá (404) → báo "Ngừng tự cập nhật" rồi tạo lại.
+- **Đồng bộ 2 chiều** (yêu cầu #60 — trước đây chỉ app → file, sửa trong file bị ghi đè): mỗi lượt đồng bộ (tự động hoặc bấm **"Đồng bộ ngay"**, trước là "Cập nhật ngay") **đọc tab CHI_TIEU trước** (`EXP.gsRead`: `values/CHI_TIEU!A2:Z19000`, giá trị thô — ngày là số ngày, số tiền là số; file cũ chưa có tab → coi như trống) rồi so với sổ (`gstpl.js mergeSheet`, thuần):
+  - Máy giữ "bản app ghi lần trước": localStorage `gsBase:<id file>` = {mã khoản: dấu vân tay `sheetSig` (ngày, Thu/Chi, nhóm, nội dung, số tiền, phương thức, người)}. Dòng có mã app (cột Z) mà khác sổ: nếu khác bản ghi lần trước → **người dùng sửa trong file → lấy theo file** (sửa cả khi app cũng vừa sửa); nếu giống bản ghi lần trước → app mới đổi, file còn bản cũ → giữ app. Chưa có bản ghi lần trước (lần đầu sau khi cập nhật, máy khác) → lấy theo file trừ khi khoản đó vừa sửa trong app < 2 phút.
+  - Dòng **không có mã** ở cột Z (dòng người dùng thêm) hoặc mã trùng dòng phía trên (dòng chép) → **khoản mới** (người trống → tên mình, nhóm trống → "Khác", lúc ghi = bây giờ). Dòng có mã lạ (khoản app đã xoá) → bỏ qua.
+  - Mã có trong bản ghi lần trước, sổ còn và app không sửa từ đó, mà file không còn dòng đó → **người dùng xoá dòng → xoá trong app**. An toàn: tab CHI_TIEU trống hẳn → không xoá gì, ghi lại cả sổ; tự cập nhật thấy xoá > 3 dòng → **không ghi đè file**, báo bấm "Đồng bộ ngay" để xoá; bấm tay mà xoá > 10 dòng và hơn nửa sổ → bấm lần nữa trong 1 phút mới xoá.
+  - Đọc ô: ngày là số ngày hoặc chữ dd/mm/yyyy, yyyy-mm-dd; số tiền là số hoặc chữ "50.000", "1.234,5"; Loại bắt đầu "thu" → Thu, còn lại Chi; cột G "Ghi chú" (nếu gõ) gộp vào Nội dung "D · G"; cắt độ dài như app (nhóm 60, nội dung 300, người 60, phương thức 40). Dòng thiếu ngày hoặc số tiền ≤ 0 → bỏ qua, báo "Bỏ qua dòng N (thiếu ngày hoặc số tiền, app ghi lại bản trong sổ)". Sửa nhóm của khoản ghi chung → bỏ `mix`; sửa 1 phần của khoản chia → giữ nhóm chia.
+  - Lấy xong: ghi vào sổ (`putTx` giữ mã + lúc tạo; khoản mới có mã mới), báo "Đã lấy từ Google Sheet về sổ: 1 sửa · 1 thêm · 1 xoá", rồi ghi lại cả file (dòng mới có mã ở cột Z) và cất bản ghi mới vào `gsBase`. Ô J1 tab CHI_TIEU ghi lời nhắc mới mỗi lần đồng bộ: "Sửa, thêm dòng hoặc xoá dòng ở tab này rồi bấm 'Đồng bộ ngay' trong app… Dòng mới để trống cột Z; không sửa cột Z". Sổ cá nhân: file khoá dạng cảnh báo (sửa được sau khi bấm OK); sổ nhóm: chỉ chủ sổ sửa được file.
+- **Tự cập nhật**: máy chủ file theo dõi mọi khoản; có thay đổi → gom 3 giây → (đọc file, lấy thay đổi như trên) → `ensureTemplate` (chỉ dựng mẫu 1 lần; file bản cũ CHI_TIET/TONG_HOP được nâng cấp tại chỗ) → xoá rồi ghi lại CHI_TIEU + DANH_MUC (công thức tự tính phần còn lại) → chia sẻ nếu danh sách thành viên đổi. Danh mục / người / thành viên đổi cũng tự cập nhật.
+- Token Drive giữ 50 phút; hết hạn thì xin lại im lặng, cần hộp thoại thì báo bấm "Đồng bộ ngay". File bị xoá (404) → báo "Ngừng tự cập nhật" rồi tạo lại.
 ### 7.2 Thư mục "A_QUẢN LÝ CHI TIÊU" và Xuất Excel (từ 2.6)
 - Mọi file app xuất ra nằm trong thư mục **A_QUẢN LÝ CHI TIÊU** ở Google Drive của người dùng. Quyền `drive.file` chỉ ghi được vào thư mục **do app tạo**, nên app tự tạo thư mục cùng tên (hoặc dùng lại thư mục app đã tạo trước đó: tìm theo tên, lưu id trong localStorage `gFolder` và `gsheet.folder`). Thư mục cùng tên do người dùng tự tạo trước đó app không thấy được → có thể có 2 thư mục trùng tên; người dùng tự kéo file cũ sang thư mục của app.
 - File Google Sheet một chạm: lần đồng bộ đầu (hoặc file tạo trước 2.6) → chuyển vào thư mục (`moveToFolder`: thêm thư mục, bỏ chỗ cũ).
@@ -322,6 +329,7 @@ books/{b}.funds        { since: ISO lúc chốt, spend, save, by,
 - Bán trên Google Play: phí 25 USD một lần; tài khoản cá nhân mới phải thử kín ≥12 người trong 14 ngày; xác minh nhà phát triển cho app cài ngoài sẽ mở rộng toàn cầu từ 2027.
 
 ## 10. Nhật ký thay đổi
+- **Sau 2.9.6** (10/12/2026, tự cập nhật giao diện): Google Sheet một chạm đồng bộ 2 chiều — sửa / thêm / xoá dòng trong file rồi bấm "Đồng bộ ngay" → app lấy về sổ (không cần link); tự cập nhật không ghi đè chỗ đã sửa trong file.
 - **Sau 2.9.6** (08/12/2026, tự cập nhật giao diện): Sổ ghi hiện số nhỏ "còn …" (Tiền chi tiêu sau từng khoản) dưới số tiền; lãi tiết kiệm tính riêng từng khoản, đủ 24 tiếng từ lúc bỏ vào thì cộng (thay cho cộng lúc 0 giờ).
 - **Sau 2.9.6** (08/12/2026, tự cập nhật giao diện): Sổ ghi chạm 1 khoản → "Số dư ngay sau khoản này" (Tiền chi tiêu · Tiết kiệm · Tổng) để đối chiếu; lãi tiết kiệm hằng ngày theo lãi suất %/năm (Cài đặt › Số dư).
 - **Sau 2.9.6** (07/12/2026, tự cập nhật giao diện): mua chung không nhớ giá từng phần → tích "Không nhớ số tiền từng phần" để ghi chung 1 khoản cho nhiều danh mục ("A + B"); lọc "Ghi chung nhiều danh mục"; nhớ ra thì sửa → chia cụ thể.
