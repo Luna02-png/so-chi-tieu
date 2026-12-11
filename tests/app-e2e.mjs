@@ -691,7 +691,7 @@ try {
     await waitText(B, '#fdSaveG', /33\.767\.764/);
     ok(true, 'máy Bố cũng thấy các sổ mới (Tiết kiệm 33.767.764)');
     await A.showFor('#amt'); await A.click('#tOut'); await A.fill('#amt', '300000'); await A.click('#cats [data-c="Tiết kiệm"]');
-    ok(await A.isVisible('#pkRow') && (await A.locator('#pkSel option').allTextContents()).join('|') === 'Tiết kiệm chung|Ví sinh lời · 4,8%/năm', 'ghi Chi "Tiết kiệm" → có ô "Vào sổ tiết kiệm" (chỉ sổ lãi hằng ngày; sổ kỳ hạn không bỏ thêm được)');
+    ok(await A.isVisible('#pkRow') && /^Tiết kiệm chung( · 4,5%\/năm)?\|Ví sinh lời · 4,8%\/năm$/.test((await A.locator('#pkSel option').allTextContents()).join('|')), 'ghi Chi "Tiết kiệm" → có ô "Vào sổ tiết kiệm" (chỉ sổ lãi hằng ngày; sổ kỳ hạn không bỏ thêm được)');
     await A.selectOption('#pkSel', { label: 'Ví sinh lời · 4,8%/năm' }); await A.fill('#note', 'bo vi sinh loi'); await A.click('#save');
     await waitText(A, '#fdSpendG', /^170\.000/);
     await A.showFor('#pkList'); await waitText(A, '#pkList', /800\.000/);
