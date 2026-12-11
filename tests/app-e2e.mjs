@@ -572,6 +572,24 @@ try {
   ok((await A.inputValue('#hRng select')) === 'custom' && (await text(A, '#hSum')).includes('01/09/2026 – 30/09/2026') && (await text(A, '#list')).includes('45.000'), '"Mở trong Sổ ghi ›" → Sổ ghi lọc đúng 01/09–30/09, có khoản 45.000 để sửa/xoá: ' + await text(A, '#hSum'));
   await A.selectOption('#hRng select', 'month'); await A.showFor('#trend');
   await A.selectOption('#trRg', 'recent');
+  // #64 Tổng thu chi: chạm ô Chi → "Các khoản" chỉ khoản chi, chạm lần nữa → tất cả; ô Thu tương tự; ấn giữ ô = sao chép số
+  await A.waitForTimeout(1000);
+  { const cnt = async () => [await A.locator('#trTx .tx').count(), await A.locator('#trTx .tx .a.in').count()];
+    const [all, thuN] = await cnt();
+    await A.click('#tipChi'); await A.waitForTimeout(300);
+    const [c, ci] = await cnt(), tc = await text(A, '#trTx');
+    ok(all > 0 && c === all - thuN && ci === 0 && (c ? /chỉ khoản chi \(chạm ô Chi lần nữa/.test(tc) : /chưa có khoản chi nào/.test(tc)) && await A.evaluate(() => document.querySelector('#tipBox>div:nth-child(2)').classList.contains('on')),
+      `Xu hướng: chạm ô Chi → Các khoản chỉ còn khoản chi (${c}/${all}), ô Chi được tô viền`);
+    await A.click('#tipChi'); await A.waitForTimeout(300);
+    ok((await cnt())[0] === all && !/chỉ khoản/.test(await text(A, '#trTx')), 'chạm ô Chi lần nữa → hiện lại tất cả các khoản');
+    await A.click('#tipThu'); await A.waitForTimeout(300);
+    const [t, ti] = await cnt(), tt = await text(A, '#trTx');
+    ok(t === thuN && ti === thuN && (t ? /chỉ khoản thu/.test(tt) : /chưa có khoản thu nào/.test(tt)), `chạm ô Thu → chỉ khoản thu (${t})`);
+    await A.evaluate(() => { window.Android.copyText = x => { window.__copied = x; }; window.__copied = null; });
+    const bx = await A.locator('#tipThu').boundingBox(); await A.mouse.move(bx.x + 8, bx.y + 4); await A.mouse.down(); await A.waitForTimeout(900); await A.mouse.up(); await A.waitForTimeout(200);
+    ok(await A.evaluate(() => window.__copied) === (await text(A, '#tipThu')).replace(/\D/g, '') && (await cnt())[0] === t, 'ấn giữ ô Thu → sao chép số tiền, không đổi bộ lọc');
+    await A.click('#tipThu'); await A.waitForTimeout(300);
+    ok((await cnt())[0] === all, 'chạm ô Thu lần nữa → tất cả'); }
   // Xu hướng lọc theo người (Bố Tuấn ghi 200k Đi lại + 77k Mua sắm tháng này)
   await A.waitForTimeout(800);
   ok((await A.inputValue('#trWho')) === '' && await A.locator('#trWho option', { hasText: 'Bố Tuấn' }).count() === 1, 'Xu hướng có ô lọc theo người, mặc định "Mọi người"');

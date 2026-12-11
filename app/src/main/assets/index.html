@@ -142,7 +142,7 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 #newCatBox{margin:-2px 0 6px}
 .chart{position:relative;height:230px;touch-action:pan-y}.chart svg{position:absolute;inset:0;width:100%;height:100%}
 .tip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.tip div{background:var(--zone);border-radius:10px;padding:8px 10px}.tip b{display:block;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip div{background:var(--zone);border-radius:10px;padding:8px 10px}.tip.flt>div:not(:last-child){cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.tip.flt>div.on:nth-child(1){box-shadow:inset 0 0 0 2px var(--grn)}.tip.flt>div.on:nth-child(2){box-shadow:inset 0 0 0 2px var(--red)}.tip b{display:block;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tiph{font-weight:600;margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .bookbtn{flex:1;background:none;border:0;color:#fff;font:700 18px Roboto,sans-serif;text-align:left;min-height:44px;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .code{font:700 30px/1.2 Roboto,monospace;letter-spacing:4px;background:var(--zone);border-radius:12px;padding:12px;text-align:center;margin-top:4px;user-select:all}
@@ -1047,9 +1047,10 @@ function copyText(t){
   if(ok)return Promise.resolve(true);
   if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true,()=>false);
   return Promise.resolve(false)}
+function copyAmt(el){const v=el.dataset.amt!=null?el.dataset.amt:el.dataset.hold,a=Math.round(Math.abs(+v||0)*100)/100,n=Number.isInteger(a)?String(a):String(a).replace('.',',');   // 45000 · số lẻ: 12,5
+  copyText(n).then(ok=>{if(ok){el.classList.add('copied');setTimeout(()=>el.classList.remove('copied'),700);toast('Đã sao chép số tiền: '+n)}else toast('Chưa sao chép được số tiền')})}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-amt]');if(!el||el.dataset.amt===''||(lp.fired&&el.closest('#list')))return;   // vừa ấn giữ trong Sổ ghi → không sao chép
-  e.stopPropagation();const a=Math.round(Math.abs(+el.dataset.amt||0)*100)/100,n=Number.isInteger(a)?String(a):String(a).replace('.',',');   // 45000 · số lẻ: 12,5
-  copyText(n).then(ok=>{if(ok){el.classList.add('copied');setTimeout(()=>el.classList.remove('copied'),700);toast('Đã sao chép số tiền: '+n)}else toast('Chưa sao chép được số tiền')})},true);
+  e.stopPropagation();copyAmt(el)},true);
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 /* Ấn giữ ~1,2 giây vào một khoản → hiện nút thùng rác (tránh lỡ tay xoá). Chạm nhanh = sửa. */
 let lp={t:0,x:0,y:0,id:'',fired:false};
@@ -1374,7 +1375,7 @@ $('shPushAll').onclick=async()=>{if(!sheetOn()){toast('Bật đồng bộ Google
 /* ===== Xu hướng: Tổng thu chi (2 đường) · Theo nhóm (cột chồng theo danh mục của nhóm chi hoặc nhóm thu) · Theo danh mục (đường của 1 danh mục) =====
    Dữ liệu tải 1 lần cho mỗi kiểu kỳ (ngày/tuần/tháng/quý/năm), mỗi kỳ có sẵn số tiền từng danh mục (byCat) → đổi kiểu xem không phải tải lại. */
 const UN={day:['ngày',30],week:['tuần',12],month:['tháng',12],quarter:['quý',8],year:['năm',5]};
-const T={who:ls.get('trWho',''),rg:ls.get('trRg','recent')==='custom'?'custom':'recent',rf:ls.get('trRf',today().slice(0,4)+'-01-01'),rt:ls.get('trRt',today()),trunc:false,unit:ls.get('trUnit','month'),mode:ls.get('trMode','tong'),grp:ls.get('trGrp','chi'),dm:ls.get('trDm',''),data:[],sel:-1,thu:true,chi:true,req:0,geo:null,G:null};
+const T={tf:'',who:ls.get('trWho',''),rg:ls.get('trRg','recent')==='custom'?'custom':'recent',rf:ls.get('trRf',today().slice(0,4)+'-01-01'),rt:ls.get('trRt',today()),trunc:false,unit:ls.get('trUnit','month'),mode:ls.get('trMode','tong'),grp:ls.get('trGrp','chi'),dm:ls.get('trDm',''),data:[],sel:-1,thu:true,chi:true,req:0,geo:null,G:null};
 if(!['tong','nhom','dm'].includes(T.mode))T.mode='tong';
 if(T.grp!=='thu')T.grp='chi';
 const REST='Còn lại';
@@ -1479,13 +1480,27 @@ const trPre0=(D,nm)=>{if(T.rg!=='custom')return D.length+' '+nm+' gần nhất';
   return (T.trunc?D[0].from.split('-').reverse().join('/'):f.split('-').reverse().join('/'))+' – '+t.split('-').reverse().join('/')+' ('+D.length+' '+nm+(T.trunc?', chỉ hiện 120 '+nm+' cuối — chọn kỳ lớn hơn để xem cả khoảng':'')+')'};
 function perLbl(b){return T.unit==='day'?'Ngày '+vi(b.from):T.unit==='year'?'Năm '+b.label:T.unit==='quarter'?'Quý '+b.label.slice(1).replace('/','/20'):T.unit==='month'?'Tháng '+b.label.slice(1).replace('/','/20'):'Tuần '+vi(b.from)+' – '+vi(b.to)}
 function tile(i,cap,val,col){$('tc'+i).textContent=cap;const e=$(['','tipThu','tipChi','tipBal'][i]);e.textContent=val;e.style.color=col||'';
-  if(/₫/.test(val))e.dataset.amt=numOf(val);else delete e.dataset.amt}
+  const flt=T.mode==='tong'&&i<3;delete e.dataset.amt;delete e.dataset.hold;   // Tổng thu chi: ô Thu / Chi chạm = lọc Các khoản (#64), ấn giữ = sao chép
+  if(/₫/.test(val))e.dataset[flt?'hold':'amt']=numOf(val)}
+/* #64 Xu hướng › Tổng thu chi: chạm ô Thu → "Các khoản" chỉ khoản thu, chạm lần nữa → tất cả; ô Chi tương tự. */
+function tfMark(){const on=T.mode==='tong',box=$('tipBox');box.classList.toggle('flt',on);
+  [...box.children].forEach((d,i)=>{const k=['thu','chi'][i];if(!k)return;d.classList.toggle('on',on&&T.tf===k);
+    if(on){d.setAttribute('role','button');d.setAttribute('aria-pressed',T.tf===k)}else{d.removeAttribute('role');d.removeAttribute('aria-pressed')}})}
+const TF={t:0,fired:false};
+$('tipBox').addEventListener('pointerdown',e=>{const d=e.target.closest('#tipBox>div');TF.fired=false;clearTimeout(TF.t);if(!d||T.mode!=='tong')return;
+  const el=d.querySelector('[data-hold]');if(el)TF.t=setTimeout(()=>{TF.fired=true;copyAmt(el)},600)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('tipBox').addEventListener(ev,()=>clearTimeout(TF.t)));
+$('tipBox').addEventListener('contextmenu',e=>{if(T.mode==='tong')e.preventDefault()});
+$('tipBox').addEventListener('click',e=>{if(T.mode!=='tong')return;const d=e.target.closest('#tipBox>div');if(!d)return;
+  if(TF.fired){TF.fired=false;return}
+  const k=['thu','chi'][[...$('tipBox').children].indexOf(d)];if(!k)return;
+  T.tf=T.tf===k?'':k;tfMark();TX.lim=100;trTxShow(TX.b)});
 function showTip(){
   const D=TV(),b=D[T.sel],pv=D[T.sel-1],nm=UN[T.unit][0];
   if(!TX.b||!b||TX.b.from!==b.from||TX.b.to!==b.to)TX.lim=100;
   trTxShow(b);
   if(!b){$('tipLbl').textContent='Chưa có dữ liệu';$('tipCmp').textContent='';['tipThu','tipChi','tipBal'].forEach(i=>$(i).textContent='–');$('trBreak').innerHTML='';$('trSum').textContent='';return}
-  $('tipLbl').textContent=perLbl(b);
+  $('tipLbl').textContent=perLbl(b);tfMark();
   if(T.mode==='tong'){
     const bal=b.thu-b.chi;
     tile(1,'Thu',vnd(b.thu),'var(--grn)');tile(2,'Chi',vnd(b.chi),'var(--red)');tile(3,'Chênh lệch',(bal<0?'−':'')+vnd(Math.abs(bal)),bal<0?'var(--red)':'');
@@ -1515,13 +1530,14 @@ function showTip(){
 function trTxRows(rows){let a=rows||[];
   if(T.who)a=a.filter(r=>T.who===NOWHO?!r.who:r.who===T.who);
   if(T.mode==='nhom')a=a.filter(r=>r.type===T.grp);
+  else if(T.mode==='tong'&&T.tf)a=a.filter(r=>T.tf==='thu'?r.type==='thu':r.type!=='thu');
   else if(T.mode==='dm'){const d=dmParse();a=a.filter(r=>r.type===d.g&&r.cat===d.c)}
   return a.slice().sort((x,y)=>(String(y.date)+(y.at||'')).localeCompare(String(x.date)+(x.at||'')))}
 function trTxDraw(b,rows){const box=$('trTx');if(!box)return;const a=trTxRows(rows),lbl=perLbl(b),curY=today().slice(0,4);
   let h=`<div class="trh"><b>Các khoản · ${esc(lbl)}</b><button class="lnk" type="button" data-trh>Mở trong Sổ ghi ›</button></div>`;
-  if(!a.length){box.innerHTML=h+`<div class="empty">${esc(lbl)} chưa có khoản nào${T.mode==='nhom'?(T.grp==='thu'?' thu':' chi'):T.mode==='dm'?' của danh mục này':''}${T.who?(T.who===NOWHO?' chưa ghi tên':' của '+esc(T.who)):''}.</div>`;return}
+  if(!a.length){box.innerHTML=h+`<div class="empty">${esc(lbl)} chưa có khoản ${T.mode==='nhom'?(T.grp==='thu'?'thu ':'chi '):T.mode==='tong'&&T.tf?T.tf+' ':''}nào${T.mode==='dm'?' của danh mục này':''}${T.who?(T.who===NOWHO?' chưa ghi tên':' của '+esc(T.who)):''}.${T.mode==='tong'&&T.tf?` Chạm ô ${T.tf==='thu'?'Thu':'Chi'} lần nữa để xem tất cả.`:''}</div>`;return}
   const tt=a.reduce((x,r)=>x+(r.type==='thu'?+r.amount||0:0),0),tc=a.reduce((x,r)=>x+(r.type!=='thu'?+r.amount||0:0),0);
-  h+=`<p class="cap" style="margin:4px 0 0">${a.length} khoản${tt?' · thu '+vnd(tt):''}${tc?' · chi '+vnd(tc):''}</p>`;
+  h+=`<p class="cap" style="margin:4px 0 0">${a.length} khoản${tt?` · thu <span data-amt="${tt}">${vnd(tt)}</span>`:''}${tc?` · chi <span data-amt="${tc}">${vnd(tc)}</span>`:''}${T.mode==='tong'&&T.tf?` · <b>chỉ khoản ${T.tf}</b> (chạm ô ${T.tf==='thu'?'Thu':'Chi'} lần nữa để xem tất cả)`:''}</p>`;
   const days={};a.slice(0,TX.lim).forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   h+=Object.entries(days).map(([d,rs])=>{const sum=rs.reduce((x,r)=>x+(r.type==='thu'?1:-1)*(+r.amount||0),0),dt=new Date(d+'T00:00');
     return `<div class="day"><h3><span>${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]||''}, ${dt.getDate()}/${dt.getMonth()+1}${String(dt.getFullYear())!==curY?'/'+dt.getFullYear():''}</span><span>${sum<0?'−':'+'}${vnd(Math.abs(sum))}</span></h3>`+rs.map(r=>
