@@ -274,7 +274,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="actions"><button class="btn" id="fdSet" type="button">Lưu số dư</button></div>
     <div id="rtBox" hidden>
       <b style="display:block;margin-top:18px">Lãi tiết kiệm</b>
-      <p class="note">Tiết kiệm gửi có lãi hằng ngày thì nhập lãi suất <b>%/năm</b> (như ngân hàng / ví ghi). Mỗi khoản tính lãi <b>riêng theo giờ bỏ vào</b> (số chốt ban đầu tính từ lúc chốt; mỗi lần bỏ thêm tính từ lúc ghi): cứ đủ 24 tiếng thì cộng lãi = số tiền khoản đó × lãi suất ÷ 365, làm tròn tới đồng, lãi cộng luôn vào khoản đó (lãi nhập gốc). Rút ra thì trừ vào khoản bỏ vào gần nhất trước. Lãi suất nhập lần đầu tính từ lúc chốt số dư; đổi lãi suất thì áp dụng cho các lần cộng lãi sau đó. Nhập 0 = thôi tính lãi. Lệch vài đồng với số thật thì bấm "Chỉnh số dư".</p>
+      <p class="note">Tiết kiệm gửi có lãi hằng ngày thì nhập lãi suất <b>%/năm</b> (như ngân hàng / ví ghi). Tính theo <b>số tiền thật từng ngày</b> như ví / ngân hàng: lãi của 1 ngày = (Tiết kiệm lúc 0 giờ ngày đó − tiền rút ra trong ngày) × lãi suất ÷ 365, làm tròn tới đồng, cộng vào Tiết kiệm khoảng 3 giờ sáng hôm sau (lãi nhập gốc). Bỏ tiền vào hôm nay → có lãi từ ngày mai (nhận sáng ngày kia); rút ra trong ngày → ngày đó mất lãi phần rút. Lãi suất nhập lần đầu tính từ lúc chốt số dư; đổi lãi suất thì áp dụng từ ngày đổi. Nhập 0 = thôi tính lãi. Lệch vài đồng với số thật thì bấm "Chỉnh số dư".</p>
       <div class="two"><div><label for="rtVal">Lãi suất (%/năm)</label><input id="rtVal" inputmode="decimal" placeholder="VD 4,5"></div><div class="rtbtn"><button class="btn ghost" id="rtSet" type="button">Lưu lãi suất</button></div></div>
       <p class="note" id="rtInfo"></p>
     </div>

@@ -661,15 +661,19 @@ try {
     ok(await A.isVisible('#rtBox') && /Chưa tính lãi/.test(await text(A, '#rtInfo')), 'Cài đặt › Số dư có ô "Lãi suất (%/năm)", chưa tính lãi');
     await A.fill('#rtVal', '4,5'); await A.click('#rtSet');
     await waitText(A, '#rtInfo', /Đang tính 4,5%\/năm/, 8000);
-    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')), 'lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; chưa đủ 24 tiếng nên Tiết kiệm chưa đổi (23.267.764)');
+    ok(/23\.267\.764/.test(await text(A, '#fdSaveG')), 'lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; lãi hôm nay trả sáng mai nên Tiết kiệm chưa đổi (23.267.764)');
     const it = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 4, 12).getTime();
       const f = { since: L(2026, 1, 1, 12), spend: 0, save: 1000000, rates: [{ at: L(2026, 1, 1, 12), r: 3.65 }] };
       const dep = { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-01-02', at: L(2026, 1, 2, 5) };
       const a = DB.fundBalances(f, [], now), c = DB.fundBalances({ ...f, rates: [...f.rates, { at: L(2026, 1, 3, 6), r: 0 }] }, [], now), b = DB.fundBalances(f, [dep], now);
       const w = DB.fundBalances({ ...f, moves: [{ from: 'save', amount: 500000, at: L(2026, 1, 2, 13) }] }, [dep], now);
       return { a: [a.save, a.interest, a.ev.length], c: c.interest, b: [b.save, b.interest], ba: DB.balanceAfter(f, b, [dep], dep), w: [w.save, w.interest] }; });
-    ok(JSON.stringify(it.a) === '[1000300,300,3]' && it.c === 100 && JSON.stringify(it.b) === '[2000500,500]' && it.ba.save === 2000000 && it.ba.interest === 500 && JSON.stringify(it.w) === '[1500400,400]',
-      'tính lãi theo năm, mỗi khoản đủ 24 tiếng từ lúc bỏ vào: 1.000.000 × 3,65% → +100/ngày (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% thì các lần sau không cộng; bỏ thêm 1.000.000 lúc 5 giờ → khoản đó có lãi riêng lúc 5 giờ các ngày sau (tổng 500); số dư ngay sau khoản bỏ vào = 2.000.000 (chưa có lãi); rút 500.000 → trừ khoản bỏ vào gần nhất (tổng lãi 400): ' + JSON.stringify(it));
+    ok(JSON.stringify(it.a) === '[1000300,300,3]' && it.c === 200 && JSON.stringify(it.b) === '[2000400,400]' && it.ba.save === 2000100 && it.ba.interest === 300 && JSON.stringify(it.w) === '[1500300,300]',
+      'tính lãi theo ngày lịch: 1.000.000 × 3,65%/năm → +100/ngày trả 3 giờ sáng hôm sau (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% từ ngày 3 thì ngày đó không lãi (200); bỏ thêm 1.000.000 ngày 2 → có lãi từ ngày 3 (tổng 400); rút 500.000 trong ngày 2 → ngày 2 chỉ lãi trên 500.000 (tổng 300): ' + JSON.stringify(it));
+    const real = await A.evaluate(() => { const L = (y, m, d, h = 0, mi = 0) => new Date(y, m - 1, d, h, mi).toISOString();
+      const b = DB.fundBalances({ since: L(2026, 12, 7), spend: 0, save: 3840800, rates: [{ at: L(2026, 12, 7), r: 4.8 }], moves: [{ from: 'spend', amount: 11000000, at: L(2026, 12, 8, 9, 24) }, { from: 'spend', amount: 1500000, at: L(2026, 12, 9, 0, 23) }, { from: 'spend', amount: 4088024, at: L(2026, 12, 9, 13, 33) }, { from: 'save', amount: 4069800, at: L(2026, 12, 9, 14, 53) }, { from: 'spend', amount: 44988, at: L(2026, 12, 10, 8, 38) }] }, [], new Date(2026, 11, 11, 14, 23).getTime());
+      return { lai: b.ev.map(e => e.amount), save: b.save }; });
+    ok(JSON.stringify(real.lai) === '[505,505,1417,2151]' && real.save === 16408590, 'khớp "Tiền lời hằng ngày" thật của ví (4,8%/năm): nạp 11tr, 1,5tr, 4.088.024, rút 4.069.800, nạp 44.988 → lãi 505 · 505 · 1.417 · 2.151 đúng từng đồng: ' + JSON.stringify(real));
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
   }
 

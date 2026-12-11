@@ -251,8 +251,8 @@ export async function importTx(bookId, rows, onProgress) {
 /* ---------------- Số dư: Tiền chi tiêu + Tiết kiệm ----------------
  * books/{b}.funds = { since: ISO lúc chốt, spend, save, moves: [{id, from:'save'|'spend', amount, note, at}], rates: [{at, r: %/năm}],
  *   hist: [{from:'save'|'spend'|'interest', amount, at}] (chuyển quỹ + lãi trước lần chốt gần nhất, chỉ để tính lùi #56), by }
- * Lãi tiết kiệm (#57, #59): xem savingInterest — mỗi khoản bỏ vào tính lãi riêng, đủ 24 tiếng kể từ lúc bỏ vào thì cộng × r/100/365 (nhập gốc).
- *   Lãi suất đầu tiên tính từ lúc chốt; đổi lãi suất → các lần cộng lãi sau lúc đổi dùng lãi suất mới. r = 0 → thôi tính lãi.
+ * Lãi tiết kiệm (#57, #61): xem savingInterest — theo ngày lịch: lãi ngày d = (số dư 0 giờ ngày d − tiền rút trong ngày d) × r/100/365, trả 3 giờ sáng d+1.
+ *   Lãi suất đầu tiên tính từ lúc chốt; đổi lãi suất → áp dụng từ ngày đổi. r = 0 → thôi tính lãi.
  * Số dư = số chốt + các khoản GHI SAU lúc chốt (theo `at` = lúc tạo khoản, sửa không đổi):
  *   Thu → cộng Tiền chi tiêu · Chi → trừ Tiền chi tiêu · Chi danh mục "Tiết kiệm" → trừ Tiền chi tiêu, cộng Tiết kiệm
  *   Chuyển quỹ (moves) → chuyển giữa 2 quỹ, không tính thu/chi. "Chỉnh số dư" = chốt lại (since mới, moves rỗng). */
@@ -276,10 +276,13 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
 }
 const sameMix = r => Array.isArray(r.mix) && r.mix.length > 1;
 const DAY = 864e5;
-/** Lãi tiết kiệm từ lúc chốt đến `nowMs` (#57, #59): mỗi khoản tiết kiệm tính lãi RIÊNG theo giờ của nó — số chốt ban đầu (từ lúc chốt)
- *  và mỗi lần bỏ thêm (Chi "Tiết kiệm", Chuyển quỹ vào) — cứ đủ 24 tiếng kể từ lúc bỏ vào thì cộng 1 lần: số tiền khoản đó × r/100/365,
- *  làm tròn tới đồng, cộng luôn vào khoản đó (lãi nhập gốc). Rút ra (Chuyển quỹ Tiết kiệm → Chi tiêu) trừ vào khoản bỏ vào gần nhất trước.
- *  Trả { total, ev: [{at: ISO lúc cộng lãi, amount}], rate: lãi suất đang dùng }. */
+const midnightOf = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+/** Lãi tiết kiệm từ lúc chốt đến `nowMs` (#57, #61 — dò từ lịch sử "Tiền lời hằng ngày" thật của chủ app, khớp từng đồng ở 4,8%/năm):
+ *  theo NGÀY LỊCH (giờ điện thoại): lãi của ngày d = (số dư lúc 0 giờ ngày d − tiền rút ra trong ngày d, không âm) × r/100/365,
+ *  làm tròn tới đồng, trả lúc ~3 giờ sáng ngày d+1 và cộng vào Tiết kiệm (lãi nhập gốc: có lãi từ ngày d+2).
+ *  → Bỏ tiền vào ngày d: có lãi từ ngày d+1 (nhận sáng d+2). Rút ra ngày d: ngày d mất lãi phần rút. Ngày chốt: lấy số chốt làm số đầu ngày.
+ *  (Bản #59 cũ: mỗi khoản đủ 24 tiếng — không khớp số thật, đã thay.)
+ *  Trả { total, ev: [{at: ISO lúc trả lãi, amount}], rate: lãi suất đang dùng }. */
 export function savingInterest(f, rows, nowMs = Date.now()) {
   const rates = (Array.isArray(f && f.rates) ? f.rates : []).filter(x => x && isFinite(Date.parse(x.at))).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const start = Date.parse(f && f.since);
@@ -293,24 +296,19 @@ export function savingInterest(f, rows, nowMs = Date.now()) {
   }
   for (const m of f.moves || []) { const v = Number(m.amount) || 0; evs.push({ t: Date.parse(m.at), d: m.from === 'save' ? -v : v }); }
   evs.sort((a, b) => a.t - b.t);
-  const tr = [{ amt: Number(f.save) || 0, next: start + DAY }], ev = [];
-  let i = 0, total = 0, guard = 0;
-  while (guard++ < 200000) {
-    let j = -1;
-    for (let k = 0; k < tr.length; k++) if (tr[k].amt > 0 && (j < 0 || tr[k].next < tr[j].next)) j = k;
-    const tInt = j < 0 ? Infinity : tr[j].next, tEv = i < evs.length ? evs[i].t : Infinity;
-    if (Math.min(tInt, tEv) > nowMs) break;
-    if (tEv <= tInt) {   // bỏ vào → khoản mới, đồng hồ 24 tiếng riêng; rút ra → trừ khoản mới nhất trước
-      const e = evs[i++];
-      if (e.d > 0) tr.push({ amt: e.d, next: e.t + DAY });
-      else { let x = -e.d; for (let k = tr.length - 1; k >= 0 && x > 0; k--) { const take = Math.min(Math.max(tr[k].amt, 0), x); tr[k].amt = r2(tr[k].amt - take); x = r2(x - take); } }
-      continue;
-    }
-    const r = rateAt(tInt), x = r > 0 ? Math.round(tr[j].amt * r / 100 / 365) : 0;
-    if (x > 0) { tr[j].amt += x; total += x; ev.push({ at: new Date(tInt).toISOString(), amount: x }); }
-    tr[j].next += DAY;
+  let bal = Number(f.save) || 0, i = 0, total = 0, guard = 0, paid = null;   // paid = lãi hôm trước, trả lúc 3 giờ sáng hôm nay
+  const ev = [];
+  for (let d = midnightOf(start); guard++ < 20000; d = midnightOf(d + DAY + 3 * 36e5)) {
+    const e = midnightOf(d + DAY + 3 * 36e5), pay = e + 3 * 36e5;
+    if (pay > nowMs) break;
+    const open = bal;   // số dư lúc 0 giờ (ngày chốt: số chốt)
+    let out = 0;
+    if (paid) bal += paid;   // lãi hôm trước vào lúc 3 giờ sáng hôm nay → tính lãi từ ngày mai
+    while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d < 0) out -= x.d; }
+    const r = rateAt(e - 1), x = r > 0 ? Math.round(Math.max(0, open - out) * r / 100 / 365) : 0;
+    paid = x > 0 ? x : null;
+    if (x > 0) { total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
   }
-  ev.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return { total, ev, rate: rateAt(nowMs) };
 }
 /** Thứ tự thời gian của khoản giống Sổ ghi: ngày + lúc tạo (trùng thì theo mã). afterTx(x, t) = x đứng sau (mới hơn) t. */
