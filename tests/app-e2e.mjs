@@ -703,11 +703,24 @@ try {
     await waitText(A, '#pkList', /700\.000/);
     ok(/\(Ví sinh lời\)/.test(await text(A, '#mvList')) && /Mở sổ Ví sinh lời/.test(await text(A, '#mvList')), 'Chuyển quỹ 100.000 từ Ví sinh lời → Tiền chi tiêu 270.000, sổ còn 700.000; lịch sử ghi tên sổ + dòng "Mở sổ"');
     const tid = await A.evaluate(() => [...document.querySelectorAll('#pkList .pkr')].find(r => /VCB/.test(r.textContent)).dataset.pk);
+    // #63 rút tiết kiệm phải chọn sổ rút: Chuyển quỹ "Rút từ sổ" có cả sổ kỳ hạn (rút bớt); nút "Rút bớt" ở từng sổ
+    await A.selectOption('#mvDir', 'spend');
+    ok(!(await A.locator('#mvPk option').allTextContents()).some(t => /VCB/.test(t)) && (await text(A, '#mvPkL')) === 'Bỏ vào sổ', 'Chuyển quỹ chiều bỏ vào: ô "Bỏ vào sổ" chỉ có sổ lãi hằng ngày');
+    await A.click(`[data-pk-out="${tid}"]`); await A.waitForTimeout(500);
+    ok((await A.inputValue('#mvDir')) === 'save' && (await A.inputValue('#mvPk')) === tid && (await text(A, '#mvPkL')) === 'Rút từ sổ' && await A.isVisible('#mvPkHint') && /phần còn lại vẫn gửi tiếp/.test(await text(A, '#mvPkHint')),
+      'bấm "Rút bớt" ở sổ VCB → Chuyển quỹ tự chọn "Tiết kiệm → Tiền chi tiêu" + "Rút từ sổ: Sổ VCB…" + nhắc phần còn lại vẫn gửi kỳ hạn');
+    await A.fill('#mvAmt', '20000000'); await A.click('#mvBtn');
+    ok(/chỉ có 10\.000\.000/.test(await text(A, '#tMsg')), 'rút quá số trong sổ → nhắc, không chuyển');
+    await A.fill('#mvAmt', '1000000'); await A.click('#mvBtn');
+    await waitText(A, '#fdSpendG', /^1\.270\.000/);
+    await waitText(A, '#pkList', /9\.000\.000/);
+    ok(/32\.967\.764/.test(await text(A, '#fdSaveG')) && /lãi đến hạn ≈ \+\d{3}\.\d{3}/.test(await text(A, '#pkList')) && /\(Sổ VCB 6 tháng\)/.test(await text(A, '#mvList')),
+      'rút bớt 1.000.000 từ sổ VCB → sổ còn 9.000.000 (vẫn kỳ hạn, lãi tính trên gốc còn lại), Tiền chi tiêu 1.270.000, Tiết kiệm 32.967.764; lịch sử ghi tên sổ');
     await A.click(`[data-pk-close="${tid}"]`);
-    ok((await A.inputValue('#pkGot')) === '10.000.000', 'bấm "Rút & đóng sổ" → ô số tiền nhận về điền sẵn số trong sổ');
-    await A.fill('#pkGot', '10.010.000'); await A.click(`[data-pk-ok="${tid}"]`);
+    ok((await A.inputValue('#pkGot')) === '9.000.000', 'bấm "Rút & đóng sổ" → ô số tiền nhận về điền sẵn số trong sổ');
+    await A.fill('#pkGot', '9.010.000'); await A.click(`[data-pk-ok="${tid}"]`);
     await waitText(A, '#fdSpendG', /^10\.280\.000/);
-    ok(/23\.967\.764/.test(await text(A, '#fdSaveG')) && /Đã đóng: Sổ VCB 6 tháng/.test(await text(A, '#pkList')) && /2 sổ/.test(await text(A, '#fundG')), 'đóng sổ VCB nhận về 10.010.000 → cộng vào Tiền chi tiêu 10.280.000, Tiết kiệm còn 23.967.764 (sổ chung + Ví 700.000), sổ hiện ở "Đã đóng"');
+    ok(/23\.967\.764/.test(await text(A, '#fdSaveG')) && /Đã đóng: Sổ VCB 6 tháng/.test(await text(A, '#pkList')) && /2 sổ/.test(await text(A, '#fundG')), 'rút bớt 1.000.000 rồi đóng sổ VCB nhận về 9.010.000 → Tiền chi tiêu 10.280.000, Tiết kiệm còn 23.967.764 (sổ chung + Ví 700.000), sổ hiện ở "Đã đóng"');
     const vid2 = await A.evaluate(() => [...document.querySelectorAll('#pkList .pkr')].find(r => /Ví sinh lời/.test(r.textContent)).dataset.pk);
     await A.click(`[data-pk-edit="${vid2}"]`); ok(await A.isHidden('#pkKindW') && (await A.inputValue('#pkRate')) === '4,8', 'Sửa sổ → chỉ đổi tên + lãi suất');
     await A.fill('#pkRate', '5'); await A.click('#pkSave'); await waitText(A, '#pkList', /5%\/năm/);
@@ -722,6 +735,13 @@ try {
       return { ev: b.ev.map(e => e.amount), save: b.save, start: p.start, mat: p.maturity, renewed: p.renewed }; });
     ok(JSON.stringify(tm.ev) === '[147945,151802]' && tm.save === 10299747 && tm.start === '2026-07-15' && tm.mat === '2026-10-15' && tm.renewed === 2,
       'sổ kỳ hạn 3 tháng 6%/năm 10.000.000 gửi 15/01: đến hạn 15/04 lãi 147.945 (90 ngày) tự gửi tiếp cả gốc lẫn lãi → 15/07 lãi 151.802 (91 ngày) → đang gửi kỳ 15/07–15/10: ' + JSON.stringify(tm));
+    const tw = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 6, 20, 12).getTime();
+      const f = { since: L(2026, 1, 1), spend: 0, save: 0, pockets: [{ id: 'v', name: 'VCB', kind: 'term', since: L(2026, 1, 1), bal: 10000000, start: '2026-01-15', termM: 3, rates: [{ at: L(2026, 1, 1), r: 6 }] }] };
+      const a = DB.fundBalances({ ...f, moves: [{ id: 'm', from: 'save', pk: 'v', amount: 2000000, at: L(2026, 2, 10, 9) }] }, [], now);
+      const c = DB.fundBalances({ ...f, moves: [{ id: 'm', from: 'save', pk: 'v', amount: 1000000, at: L(2026, 7, 18, 9) }] }, [], now);
+      return { a: [a.ev.map(e => e.amount), a.save, a.spend, a.pockets[0].bal], c: [c.ev.map(e => e.amount), c.pockets[1].cur, c.pockets[1].atMaturity] }; });
+    ok(JSON.stringify(tw.a) === '[[118356,121442],8239798,2000000,0]' && JSON.stringify(tw.c) === '[[147945,151802],9299747,140643]',
+      'rút bớt sổ kỳ hạn: rút 2.000.000 ngày 10/02 → kỳ đó lãi trên 8.000.000 (118.356), kỳ sau 121.442, sổ chung không bị trừ; rút 1.000.000 trong kỳ đang gửi → gốc còn 9.299.747, lãi đến hạn 140.643: ' + JSON.stringify(tw));
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
   }
 

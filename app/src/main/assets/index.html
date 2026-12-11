@@ -300,7 +300,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
       <b style="display:block;margin-top:18px">Chuyển quỹ</b>
       <p class="note">Chuyển tiền giữa 2 quỹ, không tính là thu hay chi. VD: rút tiết kiệm ra để tiêu.</p>
       <label for="mvDir">Chuyển</label><select id="mvDir"><option value="save">Tiết kiệm → Tiền chi tiêu (rút ra tiêu)</option><option value="spend">Tiền chi tiêu → Tiết kiệm</option></select>
-      <div id="mvPkW" hidden><label for="mvPk">Sổ tiết kiệm</label><select id="mvPk"></select></div>
+      <div id="mvPkW" hidden><label for="mvPk" id="mvPkL">Rút từ sổ</label><select id="mvPk"></select><p class="note" id="mvPkHint" hidden></p></div>
       <div class="two"><div><label for="mvAmt">Số tiền</label><input id="mvAmt" inputmode="decimal" placeholder="0"></div><div><label for="mvNote">Ghi chú</label><input id="mvNote" maxlength="100" placeholder="Không bắt buộc"></div></div>
       <div class="actions"><button class="btn ghost" id="mvBtn" type="button">Chuyển</button></div>
       <div class="mvl" id="mvList"></div>
@@ -844,12 +844,19 @@ function drawPockets(b){$('pkBox').hidden=!b;if(!b){$('pkForm').hidden=true;retu
       ?'Có kỳ hạn '+(p.termM||'?')+' tháng · '+pctY(p.rate)+' · kỳ này '+dmy(p.start)+' → đến hạn <b>'+dmy(p.maturity)+'</b> · lãi đến hạn ≈ +'+vnd(p.atMaturity)+(p.renewed?' · đã tự gửi tiếp '+p.renewed+' kỳ (lãi nhập gốc +'+vnd(p.interest)+')':'')+' · đến hạn tự gửi tiếp cả gốc lẫn lãi'
       :'Lãi hằng ngày · '+pctY(p.rate)+(p.interest>0?' · lãi đã cộng +'+vnd(p.interest):'')+(p.id?'':' · sổ mặc định (lãi suất đổi ở "Lãi tiết kiệm")');
     const cl=S.pkClose===p.id?`<div class="pkc"><label for="pkGot">Số tiền nhận về Tiền chi tiêu</label><input id="pkGot" inputmode="decimal" value="${fmtIn(p.bal)}"><p class="note">${p.kind==='term'?'Rút trước hạn ngân hàng thường chỉ trả lãi không kỳ hạn — sửa đúng số thực nhận. ':''}Số trong sổ: ${vnd(p.bal)}.</p><div class="actions"><button class="btn" type="button" data-pk-ok="${esc(p.id)}">Đóng sổ</button><button class="btn ghost" type="button" data-pk-x>Huỷ</button></div></div>`:'';
-    return `<div class="pkr" data-pk="${esc(p.id)}"><div class="pkt"><b>${esc(p.name)}</b><span class="cap">${d}</span></div><b class="pkv" data-amt="${p.bal}">${vnd(p.bal)}</b><div class="pka"><button class="lnk" type="button" data-pk-edit="${esc(p.id)}">Sửa</button>${p.id?`<button class="lnk" type="button" data-pk-close="${esc(p.id)}">Rút &amp; đóng sổ</button>`:''}</div>${cl}</div>`}).join('')
+    return `<div class="pkr" data-pk="${esc(p.id)}"><div class="pkt"><b>${esc(p.name)}</b><span class="cap">${d}</span></div><b class="pkv" data-amt="${p.bal}">${vnd(p.bal)}</b><div class="pka"><button class="lnk" type="button" data-pk-edit="${esc(p.id)}">Sửa</button>${open.length>1?`<button class="lnk" type="button" data-pk-out="${esc(p.id)}">Rút bớt</button>`:''}${p.id?`<button class="lnk" type="button" data-pk-close="${esc(p.id)}">Rút &amp; đóng sổ</button>`:''}</div>${cl}</div>`}).join('')
     +(closed.length?'<p class="cap">Đã đóng: '+closed.map(p=>esc(p.name)+' ('+new Date(p.closed).toLocaleDateString('vi-VN')+')').join(', ')+'</p>':'');
   // Chuyển quỹ: chọn sổ (chỉ sổ lãi hằng ngày; sổ kỳ hạn thì "Rút & đóng sổ")
-  const ds=open.filter(p=>p.kind!=='term'),mp=$('mvPk'),cur=mp.value;
-  $('mvPkW').hidden=ds.length<2;mp.innerHTML=ds.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${vnd(p.bal)}</option>`).join('');if(ds.some(p=>p.id===cur))mp.value=cur;
-  drawPkSel()}
+  drawMvPk(b);drawPkSel()}
+/* Chuyển quỹ chọn sổ (#62, #63): rút → mọi sổ đang mở (cả sổ kỳ hạn: rút bớt), bỏ vào → chỉ sổ lãi hằng ngày */
+function drawMvPk(b){b=b||fundNow();const mp=$('mvPk'),cur=S.mvPk!=null?S.mvPk:mp.value,out=$('mvDir').value==='save';
+  const open=b?b.pockets.filter(p=>!p.closed):[],ds=out?open:open.filter(p=>p.kind!=='term');
+  $('mvPkW').hidden=ds.length<2;$('mvPkL').textContent=out?'Rút từ sổ':'Bỏ vào sổ';
+  mp.innerHTML=ds.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${vnd(p.bal)}${p.kind==='term'?' · kỳ hạn':''}</option>`).join('');
+  if(ds.some(p=>p.id===cur))mp.value=cur;S.mvPk=null;mvPkHint(b)}
+function mvPkHint(b){b=b||fundNow();const p=b&&!$('mvPkW').hidden&&b.pockets.find(x=>x.id===$('mvPk').value),h=$('mvPkHint');
+  h.hidden=!(p&&p.kind==='term'&&$('mvDir').value==='save');if(!h.hidden)h.textContent='Rút bớt sổ có kỳ hạn: phần còn lại vẫn gửi tiếp đến hạn '+dmy(p.maturity)+' (lãi tính trên gốc còn lại). Rút hết thì bấm "Rút & đóng sổ" ở mục Sổ tiết kiệm.'}
+$('mvDir').addEventListener('change',()=>drawMvPk());$('mvPk').addEventListener('change',()=>mvPkHint());
 function pkFormKind(){const ed=S.pkEdit!=null,t=$('pkKind').value==='term';
   $('pkKindW').hidden=ed;$('pkMoneyW').hidden=ed;$('pkSrcW').hidden=ed;$('pkTermW').hidden=ed||!t;$('pkStartW').hidden=ed||!t;
   $('pkHint').textContent=ed?'Đổi lãi suất: sổ lãi hằng ngày tính từ hôm nay, sổ có kỳ hạn tính từ kỳ gửi tiếp sau.':t?'Sổ đã gửi từ trước: Ngày gửi = ngày bắt đầu kỳ đang gửi (ngày gửi hoặc ngày tự gửi tiếp gần nhất), Số tiền gửi = gốc của kỳ đó, chọn "Tiền đã có sẵn".':'Ví / sổ đã có tiền từ trước: nhập số đang có và chọn "Tiền đã có sẵn".'}
@@ -876,6 +883,7 @@ $('pkSave').onclick=()=>{const f=BOOK&&BOOK.funds;if(!f||!f.since)return;
   }catch(e){toast(e.message)}};
 $('pkList').addEventListener('click',e=>{const b=fundNow(),f=BOOK&&BOOK.funds;if(!b||!f)return;
   const ed=e.target.closest('[data-pk-edit]');if(ed){pkShowForm(ed.dataset.pkEdit);return}
+  const wo=e.target.closest('[data-pk-out]');if(wo){$('mvDir').value='save';S.mvPk=wo.dataset.pkOut;drawMvPk(b);$('mvBox').scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('mvAmt').focus(),350);return}
   const cl=e.target.closest('[data-pk-close]');if(cl){S.pkClose=cl.dataset.pkClose;pkHide();drawPockets(b);const g=$('pkGot');if(g)g.focus();return}
   if(e.target.closest('[data-pk-x]')){S.pkClose=null;drawPockets(b);return}
   const ok=e.target.closest('[data-pk-ok]');if(ok){const p=b.pockets.find(x=>x.id===ok.dataset.pkOk),got=numIn($('pkGot').value);
@@ -903,10 +911,11 @@ $('rtSet').onclick=()=>{const f=BOOK&&BOOK.funds;if(!f||!f.since)return;
 $('mvBtn').onclick=()=>{const a=numIn($('mvAmt').value),f=BOOK&&BOOK.funds;if(!f||!f.since)return;
   if(!(a>0)){$('mvAmt').focus();toast('Nhập số tiền cần chuyển');return}
   const from=$('mvDir').value;
-  const pk=$('mvPkW').hidden?'':$('mvPk').value;
+  const pk=$('mvPkW').hidden?'':$('mvPk').value,b=fundNow(),pp=b&&b.pockets.find(x=>x.id===pk);
+  if(from==='save'&&pp&&pp.id&&a>pp.bal+0.5){$('mvAmt').focus();toast('Sổ "'+pp.name+'" chỉ có '+vnd(pp.bal)+(pp.kind==='term'?' — rút hết thì bấm "Rút & đóng sổ"':''));return}
   try{DB.moveFunds(BOOK.id,f,from,a,$('mvNote').value.trim(),pk).catch(e=>toast('Chưa chuyển được: '+(e.code||e.message)))}catch(e){toast(e.message);return}
   $('mvAmt').value='';$('mvNote').value='';document.activeElement.blur();
-  toast('Đã chuyển '+vnd(a)+(from==='save'?' từ Tiết kiệm sang Tiền chi tiêu':' từ Tiền chi tiêu sang Tiết kiệm'))};
+  toast('Đã chuyển '+vnd(a)+(from==='save'?' từ '+(pp&&!$('mvPkW').hidden?'sổ "'+pp.name+'"':'Tiết kiệm')+' sang Tiền chi tiêu':' từ Tiền chi tiêu sang '+(pp&&!$('mvPkW').hidden?'sổ "'+pp.name+'"':'Tiết kiệm')))};
 
 /* ===== Tải dữ liệu ===== */
 function load(){if(BOOK&&BOOK.id){watchMonth();scheduleTrend()}}

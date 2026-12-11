@@ -308,24 +308,28 @@ function dailyCalc(p, evs, nowMs) {
 /** Sổ có kỳ hạn (#62): lãi trả khi đến hạn = gốc × r/100 × số ngày thực của kỳ / 365, làm tròn tới đồng (đổi lãi suất → áp dụng từ kỳ sau).
  *  Đến hạn mà chưa đóng sổ → tự gửi tiếp kỳ mới cả gốc + lãi (chủ app chọn), ngày đến hạn giữ ngày gốc. Trả thêm kỳ đang gửi, ngày đến hạn,
  *  lãi đã chạy trong kỳ (chưa nhận) và lãi dự kiến khi đến hạn. */
-function termCalc(p, nowMs) {
+/** Sổ có kỳ hạn. wds = các lần rút bớt [{t, d<0}] (#63): rút trong kỳ → gốc kỳ đó giảm, phần còn lại vẫn hưởng lãi kỳ hạn cả kỳ (như ngân hàng rút gốc một phần). */
+function termCalc(p, nowMs, wds = []) {
   const rs = sortRates(p.rates), m = String(p.start || '').match(/^(\d{4})-(\d{2})-(\d{2})/), n = Math.max(1, Math.round(Number(p.termM) || 1));
   const closedAt = p.closed ? Date.parse(p.closed) : Infinity, ev = [];
   let P = Number(p.bal) || 0, total = 0, k = 0;
   if (!m) return { bal: p.closed ? 0 : r2(P), interest: 0, ev, rate: 0, cur: P, start: '', maturity: '', accrued: 0, atMaturity: 0, renewed: 0 };
   const t0 = new Date(+m[1], +m[2] - 1, +m[3]).getTime(), rateAt = rs.length ? rateFn(rs) : () => 0;
-  let t = t0;
+  const W = (wds || []).filter(w => isFinite(w.t) && w.t <= Math.min(nowMs, closedAt)).sort((a, b) => a.t - b.t);
+  let t = t0, wi = 0;
   for (let guard = 0; guard++ < 600;) {
     const mat = addMonthsKeep(t0, (k + 1) * n), pay = mat + 3 * 36e5;
     if (pay > nowMs || pay > closedAt) break;
-    const x = Math.round(P * rateAt(t) / 100 * Math.round((mat - t) / DAY) / 365);
+    while (wi < W.length && W[wi].t < pay) P += W[wi++].d;   // rút bớt trong kỳ → gốc còn lại
+    const x = Math.round(Math.max(0, P) * rateAt(t) / 100 * Math.round((mat - t) / DAY) / 365);
     if (x > 0) { P += x; total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
     t = mat; k++;
   }
+  while (wi < W.length) P += W[wi++].d;
   const next = addMonthsKeep(t0, (k + 1) * n), r = rateAt(t);
   const ran = Math.max(0, Math.floor((Math.min(nowMs, closedAt) - t) / DAY));
   return { bal: p.closed ? 0 : r2(P), interest: total, ev, rate: r, cur: r2(P), start: ymdLocal(t), maturity: ymdLocal(next),
-    accrued: Math.round(P * r / 100 * ran / 365), atMaturity: Math.round(P * r / 100 * Math.round((next - t) / DAY) / 365), renewed: k };
+    accrued: Math.round(Math.max(0, P) * r / 100 * ran / 365), atMaturity: Math.round(Math.max(0, P) * r / 100 * Math.round((next - t) / DAY) / 365), renewed: k };
 }
 export function fundBalances(f, rows, nowMs = Date.now()) {
   if (!f || !f.since) return null;
@@ -349,12 +353,13 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
     spend += m.from === 'save' ? v : -v;
     if (m.open || m.close) continue;   // mở sổ (tiền đã nằm trong bal của sổ) / đóng sổ (sổ về 0)
     const id = pk(m), p = ps.find(x => x.id === id);
-    evOf.get(p.kind === 'term' ? '' : id).push({ t: Date.parse(m.at), d: m.from === 'save' ? -v : v });
+    if (p.kind === 'term' && m.from === 'save') evOf.get(id).push({ t: Date.parse(m.at), d: -v });   // rút bớt sổ kỳ hạn (#63)
+    else evOf.get(p.kind === 'term' ? '' : id).push({ t: Date.parse(m.at), d: m.from === 'save' ? -v : v });
   }
   let save = 0, interest = 0;
   const ev = [], pockets = [];
   for (const p of ps) {
-    const c = p.kind === 'term' ? termCalc(p, nowMs) : dailyCalc(p, evOf.get(p.id), nowMs);
+    const c = p.kind === 'term' ? termCalc(p, nowMs, evOf.get(p.id)) : dailyCalc(p, evOf.get(p.id), nowMs);
     save += c.bal; interest += c.interest; ev.push(...c.ev);
     pockets.push({ ...c, id: p.id, name: p.name, kind: p.kind, termM: p.termM, src: p.src, closed: p.closed || '', since: p.since });
   }
