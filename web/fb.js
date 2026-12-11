@@ -199,7 +199,8 @@ function cleanTx(r) {
     // 1 khoản chia cho nhiều danh mục: mỗi phần là 1 khoản riêng, cùng mã nhóm (Sổ ghi hiện "Chia 1/2 của …")
     ...(r.grp ? { grp: String(r.grp).slice(0, 40), grpI: Number(r.grpI) || 0, grpN: Number(r.grpN) || 0, grpTotal: Math.round((Number(r.grpTotal) || 0) * 100) / 100 } : {}),
     // 1 khoản mua chung cho nhiều danh mục mà không nhớ số tiền từng phần (ghi chung, #55): cat = "A + B", mix = [A, B]
-    ...(Array.isArray(r.mix) && r.mix.length > 1 ? { mix: r.mix.slice(0, 8).map(x => String(x).slice(0, 40)) } : {})
+    ...(Array.isArray(r.mix) && r.mix.length > 1 ? { mix: r.mix.slice(0, 8).map(x => String(x).slice(0, 40)) } : {}),
+    ...(r.pk ? { pk: String(r.pk).slice(0, 40) } : {})   // khoản bỏ vào sổ tiết kiệm nào (#62); không có = sổ chung
   };
 }
 /** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
@@ -259,57 +260,111 @@ export async function importTx(bookId, rows, onProgress) {
 const noDia = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 export const isSaveCat = c => noDia(c).includes('tiet kiem');
 const r2 = v => Math.round(v * 100) / 100;
-export function fundBalances(f, rows, nowMs = Date.now()) {
-  if (!f || !f.since) return null;
-  let spend = Number(f.spend) || 0, save = Number(f.save) || 0, n = 0;
-  for (const r of rows || []) {
-    const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
-    if (!/^\d{4}-\d{2}-\d{2}T/.test(at) || !(at > f.since)) continue;
-    const v = Number(r.amount) || 0; n++;
-    if (r.type === 'thu') spend += v;
-    else { spend -= v; if (isSaveCat(r.cat) && !(Array.isArray(r.mix) && r.mix.length > 1)) save += v; }   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
-  }
-  for (const m of f.moves || []) { const v = Number(m.amount) || 0; if (m.from === 'save') { save -= v; spend += v; } else { spend -= v; save += v; } }
-  const it = savingInterest(f, rows, nowMs);
-  save += it.total;
-  return { spend: r2(spend), save: r2(save), count: n, interest: r2(it.total), ev: it.ev, rate: it.rate };
-}
+const ISO_AT = /^\d{4}-\d{2}-\d{2}T/;
 const sameMix = r => Array.isArray(r.mix) && r.mix.length > 1;
 const DAY = 864e5;
 const midnightOf = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-/** Lãi tiết kiệm từ lúc chốt đến `nowMs` (#57, #61 — dò từ lịch sử "Tiền lời hằng ngày" thật của chủ app, khớp từng đồng ở 4,8%/năm):
- *  theo NGÀY LỊCH (giờ điện thoại): lãi của ngày d = (số dư lúc 0 giờ ngày d − tiền rút ra trong ngày d, không âm) × r/100/365,
- *  làm tròn tới đồng, trả lúc ~3 giờ sáng ngày d+1 và cộng vào Tiết kiệm (lãi nhập gốc: có lãi từ ngày d+2).
- *  → Bỏ tiền vào ngày d: có lãi từ ngày d+1 (nhận sáng d+2). Rút ra ngày d: ngày d mất lãi phần rút. Ngày chốt: lấy số chốt làm số đầu ngày.
- *  (Bản #59 cũ: mỗi khoản đủ 24 tiếng — không khớp số thật, đã thay.)
- *  Trả { total, ev: [{at: ISO lúc trả lãi, amount}], rate: lãi suất đang dùng }. */
-export function savingInterest(f, rows, nowMs = Date.now()) {
-  const rates = (Array.isArray(f && f.rates) ? f.rates : []).filter(x => x && isFinite(Date.parse(x.at))).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const start = Date.parse(f && f.since);
-  if (!rates.length || !isFinite(start)) return { total: 0, ev: [], rate: 0 };
-  const rateAt = t => { let r = rates[0].r; for (const x of rates) if (Date.parse(x.at) <= t) r = x.r; return Number(r) || 0; };
-  const evs = [];   // các lần Tiết kiệm đổi (bỏ vào / rút ra) theo lúc ghi
-  for (const r of rows || []) {
-    const at = String(r.at || '');
-    if (!/^\d{4}-\d{2}-\d{2}T/.test(at) || !(at > f.since) || r.type === 'thu' || !isSaveCat(r.cat) || sameMix(r)) continue;
-    evs.push({ t: Date.parse(at), d: Number(r.amount) || 0 });
-  }
-  for (const m of f.moves || []) { const v = Number(m.amount) || 0; evs.push({ t: Date.parse(m.at), d: m.from === 'save' ? -v : v }); }
-  evs.sort((a, b) => a.t - b.t);
-  let bal = Number(f.save) || 0, i = 0, total = 0, guard = 0, paid = null;   // paid = lãi hôm trước, trả lúc 3 giờ sáng hôm nay
+const sortRates = rates => (Array.isArray(rates) ? rates : []).filter(x => x && isFinite(Date.parse(x.at))).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+const rateFn = rs => t => { let r = rs[0].r; for (const x of rs) if (Date.parse(x.at) <= t) r = x.r; return Number(r) || 0; };
+/** Cộng tháng giữ ngày gốc (31/01 + 1 tháng = 28/02, + 2 tháng = 31/03). */
+const addMonthsKeep = (t0, n) => { const d = new Date(t0), y = d.getFullYear(), m = d.getMonth() + n, dim = new Date(y, m + 1, 0).getDate(); return new Date(y, m, Math.min(d.getDate(), dim)).getTime(); };
+const ymdLocal = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+/** Các sổ tiết kiệm (#62): sổ chung (mặc định, mã '' = f.save / f.rates / f.since như trước) + f.pockets[]
+ *  pocket = { id, name, kind: 'daily' (lãi hằng ngày như ví) | 'term' (có kỳ hạn), since: ISO lúc mở/chốt, bal: số tiền lúc đó
+ *            (sổ kỳ hạn: gốc của kỳ đang gửi), rates: [{at, r: %/năm}], start: 'yyyy-mm-dd' ngày bắt đầu kỳ (sổ kỳ hạn), termM: số tháng,
+ *            src: 'spend' (lấy từ Tiền chi tiêu) | 'have' (tiền có sẵn), closed?: ISO lúc đóng sổ } */
+export function pocketsOf(f) {
+  if (!f) return [];
+  return [{ id: '', name: f.mainName || 'Tiết kiệm chung', kind: 'daily', since: f.since, bal: Number(f.save) || 0, rates: f.rates || [] },
+    ...(Array.isArray(f.pockets) ? f.pockets.filter(p => p && p.id) : [])];
+}
+/** Sổ lãi hằng ngày (#61): theo NGÀY LỊCH (giờ điện thoại) — lãi của ngày d = (số dư lúc 0 giờ ngày d − tiền rút ra trong ngày d, không âm)
+ *  × r/100/365, làm tròn tới đồng, trả lúc ~3 giờ sáng ngày d+1 và cộng vào sổ (lãi nhập gốc: có lãi từ ngày d+2).
+ *  Dò từ lịch sử "Tiền lời hằng ngày" thật của chủ app: khớp từng đồng ở 4,8%/năm. evs = [{t, d}] bỏ vào (+) / rút ra (−) theo lúc ghi. */
+function dailyCalc(p, evs, nowMs) {
+  const rs = sortRates(p.rates), start = Date.parse(p.since), closedAt = p.closed ? Date.parse(p.closed) : Infinity;
+  evs = evs.slice().sort((a, b) => a.t - b.t);
+  let total = 0;
   const ev = [];
-  for (let d = midnightOf(start); guard++ < 20000; d = midnightOf(d + DAY + 3 * 36e5)) {
-    const e = midnightOf(d + DAY + 3 * 36e5), pay = e + 3 * 36e5;
-    if (pay > nowMs) break;
-    const open = bal;   // số dư lúc 0 giờ (ngày chốt: số chốt)
-    let out = 0;
-    if (paid) bal += paid;   // lãi hôm trước vào lúc 3 giờ sáng hôm nay → tính lãi từ ngày mai
-    while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d < 0) out -= x.d; }
-    const r = rateAt(e - 1), x = r > 0 ? Math.round(Math.max(0, open - out) * r / 100 / 365) : 0;
-    paid = x > 0 ? x : null;
-    if (x > 0) { total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
+  if (rs.length && isFinite(start)) {
+    const rateAt = rateFn(rs);
+    let bal = Number(p.bal) || 0, i = 0, guard = 0, paid = null;   // paid = lãi hôm trước, trả lúc 3 giờ sáng hôm nay
+    for (let d = midnightOf(start); guard++ < 20000 && d < closedAt; d = midnightOf(d + DAY + 3 * 36e5)) {
+      const e = midnightOf(d + DAY + 3 * 36e5), pay = e + 3 * 36e5;
+      if (pay > nowMs) break;
+      const open = bal;   // số dư lúc 0 giờ (ngày mở / chốt: số lúc đó)
+      let out = 0;
+      if (paid) bal += paid;   // lãi hôm trước vào lúc 3 giờ sáng hôm nay → tính lãi từ ngày mai
+      while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d < 0) out -= x.d; }
+      const r = rateAt(e - 1), x = r > 0 ? Math.round(Math.max(0, open - out) * r / 100 / 365) : 0;
+      paid = x > 0 ? x : null;
+      if (x > 0) { total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
+    }
   }
-  return { total, ev, rate: rateAt(nowMs) };
+  const bal = (Number(p.bal) || 0) + evs.reduce((a, x) => a + (x.t <= nowMs ? x.d : 0), 0) + total;
+  return { bal: p.closed ? 0 : r2(bal), interest: total, ev, rate: rs.length ? rateFn(rs)(nowMs) : 0 };
+}
+/** Sổ có kỳ hạn (#62): lãi trả khi đến hạn = gốc × r/100 × số ngày thực của kỳ / 365, làm tròn tới đồng (đổi lãi suất → áp dụng từ kỳ sau).
+ *  Đến hạn mà chưa đóng sổ → tự gửi tiếp kỳ mới cả gốc + lãi (chủ app chọn), ngày đến hạn giữ ngày gốc. Trả thêm kỳ đang gửi, ngày đến hạn,
+ *  lãi đã chạy trong kỳ (chưa nhận) và lãi dự kiến khi đến hạn. */
+function termCalc(p, nowMs) {
+  const rs = sortRates(p.rates), m = String(p.start || '').match(/^(\d{4})-(\d{2})-(\d{2})/), n = Math.max(1, Math.round(Number(p.termM) || 1));
+  const closedAt = p.closed ? Date.parse(p.closed) : Infinity, ev = [];
+  let P = Number(p.bal) || 0, total = 0, k = 0;
+  if (!m) return { bal: p.closed ? 0 : r2(P), interest: 0, ev, rate: 0, cur: P, start: '', maturity: '', accrued: 0, atMaturity: 0, renewed: 0 };
+  const t0 = new Date(+m[1], +m[2] - 1, +m[3]).getTime(), rateAt = rs.length ? rateFn(rs) : () => 0;
+  let t = t0;
+  for (let guard = 0; guard++ < 600;) {
+    const mat = addMonthsKeep(t0, (k + 1) * n), pay = mat + 3 * 36e5;
+    if (pay > nowMs || pay > closedAt) break;
+    const x = Math.round(P * rateAt(t) / 100 * Math.round((mat - t) / DAY) / 365);
+    if (x > 0) { P += x; total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
+    t = mat; k++;
+  }
+  const next = addMonthsKeep(t0, (k + 1) * n), r = rateAt(t);
+  const ran = Math.max(0, Math.floor((Math.min(nowMs, closedAt) - t) / DAY));
+  return { bal: p.closed ? 0 : r2(P), interest: total, ev, rate: r, cur: r2(P), start: ymdLocal(t), maturity: ymdLocal(next),
+    accrued: Math.round(P * r / 100 * ran / 365), atMaturity: Math.round(P * r / 100 * Math.round((next - t) / DAY) / 365), renewed: k };
+}
+export function fundBalances(f, rows, nowMs = Date.now()) {
+  if (!f || !f.since) return null;
+  const ps = pocketsOf(f), known = new Set(ps.map(p => p.id)), pk = x => known.has(String(x && x.pk || '')) ? String(x.pk || '') : '';
+  let spend = Number(f.spend) || 0, n = 0;
+  const evOf = new Map(ps.map(p => [p.id, []]));
+  for (const r of rows || []) {
+    const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
+    if (!ISO_AT.test(at) || !(at > f.since)) continue;
+    const v = Number(r.amount) || 0; n++;
+    if (r.type === 'thu') { spend += v; continue; }
+    spend -= v;
+    if (isSaveCat(r.cat) && !sameMix(r)) {   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
+      const p = ps.find(x => x.id === pk(r));
+      if (p.kind === 'term' || (p.id && !(at > String(p.since || '')))) evOf.get('').push({ t: Date.parse(at), d: v });   // sổ kỳ hạn không nhận thêm → vào sổ chung
+      else evOf.get(p.id).push({ t: Date.parse(at), d: v });
+    }
+  }
+  for (const m of f.moves || []) {
+    const v = Number(m.amount) || 0;
+    spend += m.from === 'save' ? v : -v;
+    if (m.open || m.close) continue;   // mở sổ (tiền đã nằm trong bal của sổ) / đóng sổ (sổ về 0)
+    const id = pk(m), p = ps.find(x => x.id === id);
+    evOf.get(p.kind === 'term' ? '' : id).push({ t: Date.parse(m.at), d: m.from === 'save' ? -v : v });
+  }
+  let save = 0, interest = 0;
+  const ev = [], pockets = [];
+  for (const p of ps) {
+    const c = p.kind === 'term' ? termCalc(p, nowMs) : dailyCalc(p, evOf.get(p.id), nowMs);
+    save += c.bal; interest += c.interest; ev.push(...c.ev);
+    pockets.push({ ...c, id: p.id, name: p.name, kind: p.kind, termM: p.termM, src: p.src, closed: p.closed || '', since: p.since });
+  }
+  ev.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return { spend: r2(spend), save: r2(save), count: n, interest: r2(interest), ev, rate: pockets[0].rate, pockets };
+}
+/** Lãi sổ chung (giữ tên cũ): { total, ev, rate }. */
+export function savingInterest(f, rows, nowMs = Date.now()) {
+  const b = fundBalances(f, rows, nowMs), p = b && b.pockets[0];
+  return p ? { total: p.interest, ev: p.ev, rate: p.rate } : { total: 0, ev: [], rate: 0 };
 }
 /** Thứ tự thời gian của khoản giống Sổ ghi: ngày + lúc tạo (trùng thì theo mã). afterTx(x, t) = x đứng sau (mới hơn) t. */
 const txKey = r => String(r.date || '') + String(r.at || '');
@@ -335,7 +390,7 @@ export function balanceAfter(f, now, rows, t) {
     const v = Number(m.amount) || 0;
     if (m.from === 'interest') { save -= v; interest += v; continue; }
     moves++;
-    if (m.from === 'save') { save += v; spend -= v; } else { spend += v; save -= v; }
+    if (m.from === 'save') { save += m.close && m.sv != null ? Number(m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }   // đóng sổ: Tiết kiệm mất số trong sổ (sv), Tiền chi tiêu nhận số thực nhận (v)
   }
   // lãi tiết kiệm cộng sau khoản đó (#57)
   for (const e of now.ev || []) if ((dayOf(e.at) + String(e.at)) > tk) { save -= Number(e.amount) || 0; interest += Number(e.amount) || 0; }
@@ -360,7 +415,7 @@ export function runningBalances(f, now, rows) {
       if (it.r.type === 'thu') spend -= v; else { spend += v; if (isSaveCat(it.r.cat) && !sameMix(it.r)) save -= v; }
     } else {
       const v = Number(it.m.amount) || 0;
-      if (it.m.from === 'interest') save -= v; else if (it.m.from === 'save') { save += v; spend -= v; } else { spend += v; save -= v; }
+      if (it.m.from === 'interest') save -= v; else if (it.m.from === 'save') { save += it.m.close && it.m.sv != null ? Number(it.m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }
     }
   }
   return out;
@@ -370,11 +425,13 @@ export function watchSince(bookId, since, cb, err) {
   return onSnapshot(query(txCol(bookId), where('at', '>', since)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err);
 }
 /** Chốt số dư (lần đầu hoặc "Chỉnh số dư"): từ lúc này các khoản ghi mới tự cộng/trừ. */
-export function setFunds(bookId, spend, save, rates, hist) {
+export function setFunds(bookId, spend, save, rates, hist, extra) {
   const f = { since: new Date().toISOString(), spend: r2(Number(spend) || 0), save: r2(Number(save) || 0), moves: [], by: me ? me.uid : '' };
   if (Array.isArray(rates) && rates.length) f.rates = rates.slice(-1);   // chốt lại vẫn giữ lãi suất đang dùng
   // chuyển quỹ + lãi trước lúc chốt lại: không tính vào số dư nữa, chỉ giữ để "số dư ngay sau khoản" tính lùi qua lúc chốt (#56)
-  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-300).map(m => ({ from: m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || '') }));
+  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-300).map(m => ({ from: m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}) }));
+  if (extra && extra.mainName) f.mainName = String(extra.mainName).slice(0, 40);
+  if (extra && Array.isArray(extra.pockets) && extra.pockets.length) f.pockets = extra.pockets.slice(0, 30);
   return updateDoc(bookRef(bookId), { funds: f }).then(() => f);
 }
 /** Lãi suất tiết kiệm %/năm (#57). */
@@ -384,10 +441,45 @@ export function setRate(bookId, rate) {
   return updateDoc(bookRef(bookId), { 'funds.rates': arrayUnion(x) }).then(() => x);
 }
 /** Chuyển tiền giữa 2 quỹ (from = 'save' rút tiết kiệm ra tiêu; 'spend' bỏ vào tiết kiệm). */
-export function moveFunds(bookId, f, from, amount, note) {
-  const m = { id: newId(), from: from === 'save' ? 'save' : 'spend', amount: r2(Number(amount) || 0), note: String(note || '').slice(0, 100), at: new Date().toISOString() };
+export function moveFunds(bookId, f, from, amount, note, pk) {
+  const m = { id: newId(), from: from === 'save' ? 'save' : 'spend', amount: r2(Number(amount) || 0), note: String(note || '').slice(0, 100), at: new Date().toISOString(), ...(pk ? { pk: String(pk).slice(0, 40) } : {}) };
   if (!(m.amount > 0)) throw new Error('Số tiền không hợp lệ');
   return updateDoc(bookRef(bookId), { 'funds.moves': arrayUnion(m) }).then(() => m);
+}
+
+/* ---------------- Sổ tiết kiệm (#62) ---------------- */
+const cleanPocket = p => ({ id: String(p.id).slice(0, 40), name: String(p.name || 'Sổ tiết kiệm').trim().slice(0, 40), kind: p.kind === 'term' ? 'term' : 'daily',
+  since: String(p.since || new Date().toISOString()), bal: r2(Number(p.bal) || 0), rates: sortRates(p.rates).slice(-20).map(x => ({ at: String(x.at), r: Math.round((Number(x.r) || 0) * 10000) / 10000 })),
+  ...(p.kind === 'term' ? { start: String(p.start || '').slice(0, 10), termM: Math.max(1, Math.min(120, Math.round(Number(p.termM) || 1))) } : {}),
+  src: p.src === 'spend' ? 'spend' : 'have', ...(p.closed ? { closed: String(p.closed) } : {}) });
+/** Mở sổ: { name, kind, rate, bal, start, termM, src }. src 'spend' → trừ Tiền chi tiêu (ghi 1 lần chuyển quỹ "mở sổ"). */
+export function openPocket(bookId, f, x) {
+  const at = new Date().toISOString(), r = Math.round((Number(x.rate) || 0) * 10000) / 10000;
+  if (!(Number(x.bal) > 0)) throw new Error('Nhập số tiền gửi');
+  if (!(r >= 0 && r <= 100)) throw new Error('Lãi suất không hợp lệ');
+  const p = cleanPocket({ ...x, id: 'p' + newId(), since: at, rates: [{ at, r }] });
+  const up = { 'funds.pockets': [...(f.pockets || []), p] };
+  if (p.src === 'spend') up['funds.moves'] = arrayUnion({ id: newId(), from: 'spend', pk: p.id, open: true, amount: p.bal, note: 'Mở sổ ' + p.name, at });
+  return updateDoc(bookRef(bookId), up).then(() => p);
+}
+/** Sửa tên / lãi suất (lãi suất mới: sổ hằng ngày tính từ ngày đổi, sổ kỳ hạn từ kỳ sau). id '' = sổ chung. */
+export function editPocket(bookId, f, id, { name, rate }) {
+  const at = new Date().toISOString(), up = {};
+  const r = rate == null || rate === '' ? null : Math.round((Number(rate) || 0) * 10000) / 10000;
+  if (r != null && !(r >= 0 && r <= 100)) throw new Error('Lãi suất không hợp lệ');
+  if (!id) { if (name != null) up['funds.mainName'] = String(name).trim().slice(0, 40) || 'Tiết kiệm chung'; if (r != null) up['funds.rates'] = arrayUnion({ at, r }); }
+  else up['funds.pockets'] = (f.pockets || []).map(p => p.id !== id ? p : cleanPocket({ ...p, ...(name != null ? { name } : {}), rates: r != null ? [...(p.rates || []), { at, r }] : p.rates }));
+  return updateDoc(bookRef(bookId), up);
+}
+/** Rút hết & đóng sổ: got = số thực nhận về Tiền chi tiêu, sv = số đang có trong sổ (chênh lệch = lãi trước hạn / phí). */
+export function closePocket(bookId, f, id, got, sv) {
+  const at = new Date().toISOString(), p = (f.pockets || []).find(x => x.id === id);
+  if (!p || p.closed) throw new Error('Không thấy sổ này');
+  if (!(Number(got) >= 0)) throw new Error('Số tiền nhận về không hợp lệ');
+  return updateDoc(bookRef(bookId), {
+    'funds.pockets': (f.pockets || []).map(x => x.id !== id ? x : { ...x, closed: at }),
+    'funds.moves': arrayUnion({ id: newId(), from: 'save', pk: id, close: true, amount: r2(Number(got) || 0), sv: r2(Number(sv) || 0), note: 'Đóng sổ ' + p.name, at })
+  });
 }
 
 /* ---------------- Xu hướng (tuần/tháng/quý/năm) — cùng cách tính với Code.gs ---------------- */
