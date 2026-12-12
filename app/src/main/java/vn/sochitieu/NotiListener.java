@@ -25,9 +25,12 @@ public class NotiListener extends NotificationListenerService {
     static volatile NotiListener inst;
     static volatile Runnable onChange;
 
-    @Override public void onListenerConnected() { inst = this; fire(); }
+    @Override public void onListenerConnected() {
+        inst = this; fire();
+        try { SmsAuto.catchUp(this, getActiveNotifications()); } catch (Exception ignored) {}   // #65 tin ngân hàng lỡ khi app bị tắt
+    }
     @Override public void onListenerDisconnected() { inst = null; fire(); }
-    @Override public void onNotificationPosted(StatusBarNotification s) { fire(); }
+    @Override public void onNotificationPosted(StatusBarNotification s) { fire(); SmsAuto.onPosted(this, s); }   // #65 tự ghi từ tin ngân hàng
     @Override public void onNotificationRemoved(StatusBarNotification s) { fire(); }
 
     static void fire() {

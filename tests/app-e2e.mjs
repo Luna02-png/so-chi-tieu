@@ -590,6 +590,40 @@ try {
     ok(await A.evaluate(() => window.__copied) === (await text(A, '#tipThu')).replace(/\D/g, '') && (await cnt())[0] === t, 'ấn giữ ô Thu → sao chép số tiền, không đổi bộ lọc');
     await A.click('#tipThu'); await A.waitForTimeout(300);
     ok((await cnt())[0] === all, 'chạm ô Thu lần nữa → tất cả'); }
+  // #65 khoản app tự ghi từ tin nhắn ngân hàng (APK ghi thẳng lên Firestore, auto = "sms"): hôm nay / hôm qua tô 2 màu nền, khoản cũ hơn và khoản ghi tay như thường
+  { const fsDoc = (path, method = 'GET', body) => fetch(`http://${EMU.firestore}/v1/projects/so-chi-tieu-eb0c0/databases/(default)/documents/${path}`, { method, headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).then(r => r.json());
+    const bk = (await fsDoc('users/me-na')).fields.activeBookId.stringValue;
+    const [dT, dY, dO] = await A.evaluate(() => { const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); const d = new Date(), y = new Date(), o = new Date(); y.setDate(d.getDate() - 1); o.setDate(d.getDate() - 3); return [f(d), f(y), f(o)]; });
+    const S_ = v => ({ stringValue: v });
+    const put = (id, type, amount, date, cat, note) => fsDoc(`books/${bk}/tx/${id}`, 'PATCH', { fields: { type: S_(type), amount: { integerValue: String(amount) }, cat: S_(cat), note: S_(note), who: S_('Mẹ Na'), method: S_('Ngân hàng'), date: S_(date), month: S_(date.slice(0, 7)), by: S_('me-na'), at: S_(date + 'T03:08:00.000Z'), updatedAt: S_(new Date().toISOString()), auto: S_('sms'), bank: S_('BIDV') } });
+    await put('smsT1', 'chi', 123456, dT, 'Chưa phân loại', 'TT QR cafe'); await put('smsY1', 'thu', 654321, dY, 'Chưa phân loại', 'NGUYEN VAN A chuyen tien'); await put('smsO1', 'chi', 11111, dO, 'Ăn uống', 'Grab');
+    await A.selectOption('#hRng select', 'all'); await A.selectOption('#fType', '__auto'); await A.showFor('#list');
+    await A.waitForFunction(() => document.querySelectorAll('#list .tx[data-id^="sms"]').length === 3, null, { timeout: 15000 }).catch(() => {});
+    const cl = await A.evaluate(() => Object.fromEntries([...document.querySelectorAll('#list .tx')].map(e => [e.dataset.id, e.classList.contains('au0') ? 'au0' : e.classList.contains('au1') ? 'au1' : '-'])));
+    ok(JSON.stringify(cl) === '{"smsT1":"au0","smsY1":"au1","smsO1":"-"}' && await A.isVisible('#hAuto') && /tự ghi từ BIDV/.test(await text(A, '#list')),
+      'lọc "Tự ghi từ tin nhắn ngân hàng" → 3 khoản app tự ghi; hôm nay nền màu 1, hôm qua nền màu 2, 3 ngày trước như thường; dòng nhỏ "tự ghi từ BIDV": ' + JSON.stringify(cl));
+    await A.selectOption('#fType', ''); await A.waitForTimeout(300);
+    ok(await A.evaluate(() => [...document.querySelectorAll('#list .tx:not([data-id^="sms"])')].every(e => !e.classList.contains('au0') && !e.classList.contains('au1'))), 'khoản ghi tay không tô màu');
+    // sửa khoản tự ghi (chọn danh mục) → vẫn là khoản tự ghi
+    const tT = A.locator('#list .tx[data-id="smsT1"]'); await tT.scrollIntoViewIfNeeded(); const bx = await tT.boundingBox();
+    await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up();
+    await tT.locator('[data-edit]').click();
+    ok(/Khoản app tự ghi từ tin BIDV: chọn danh mục/.test(await text(A, '#tMsg')) && (await A.inputValue('#amt')) === '123.456', 'sửa khoản tự ghi → nhắc chọn danh mục');
+    await A.click('#cats [data-c="Ăn uống"]'); await A.click('#save'); await A.waitForTimeout(800);
+    const after = (await fsDoc(`books/${bk}/tx/smsT1`)).fields;
+    ok(after.cat.stringValue === 'Ăn uống' && after.auto && after.auto.stringValue === 'sms' && after.bank.stringValue === 'BIDV' && after.at.stringValue === dT + 'T03:08:00.000Z', 'chọn danh mục Ăn uống → lưu, vẫn giữ dấu tự ghi (auto, bank) và đúng giờ giao dịch');
+    // Cài đặt › Ghi nhanh: công tắc "Tự ghi từ tin nhắn ngân hàng" (APK cũ → nhắc cài bản mới; APK mới → bật/tắt + quyền Truy cập thông báo)
+    await A.showFor('#smsBox');
+    ok(await A.isDisabled('#smsOn') && /Cần cài bản app mới \(2\.9\.7\)/.test(await text(A, '#smsBox')), 'APK cũ (chưa có chức năng) → công tắc mờ, nhắc cài bản app 2.9.7');
+    await A.evaluate(() => { window.__sms = true; window.Android.setSmsAuto = v => { window.__sms = v; return JSON.stringify({ smsAuto: v, noti: true, smsLast: v ? '−123.456 ₫ · BIDV · 10:08 12/12' : '' }); }; window.Android.getConfig = () => JSON.stringify({ smsAuto: window.__sms, noti: true, smsLast: '−123.456 ₫ · BIDV · 10:08 12/12' }); });
+    await A.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await A.waitForTimeout(700);
+    ok(!(await A.isDisabled('#smsOn')) && await A.isChecked('#smsOn') && /Lần tự ghi gần nhất: −123\.456 ₫ · BIDV/.test(await text(A, '#smsBox')), 'APK 2.9.7: công tắc bật sẵn, hiện quyền Truy cập thông báo + lần tự ghi gần nhất');
+    await A.uncheck('#smsOn'); ok(await A.evaluate(() => window.__sms) === false && /Đã tắt tự ghi/.test(await text(A, '#tMsg')), 'tắt công tắc → app ngừng tự ghi');
+    await A.check('#smsOn'); ok(await A.evaluate(() => window.__sms) === true, 'bật lại');
+    for (const id of ['smsT1', 'smsY1', 'smsO1']) await fsDoc(`books/${bk}/tx/${id}`, 'DELETE');
+    await A.selectOption('#hRng select', 'month'); await A.showFor('#list');
+    await A.waitForFunction(() => !document.querySelector('#list .tx[data-id^="sms"]'), null, { timeout: 15000 }).catch(() => {});
+    await A.showFor('#trend'); }
   // Xu hướng lọc theo người (Bố Tuấn ghi 200k Đi lại + 77k Mua sắm tháng này)
   await A.waitForTimeout(800);
   ok((await A.inputValue('#trWho')) === '' && await A.locator('#trWho option', { hasText: 'Bố Tuấn' }).count() === 1, 'Xu hướng có ô lọc theo người, mặc định "Mọi người"');

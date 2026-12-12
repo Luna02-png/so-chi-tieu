@@ -81,10 +81,15 @@ public class MainActivity extends Activity {
             return;
         }
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        getWindow().setStatusBarColor(0xFF1240E0);
-        getWindow().setNavigationBarColor(dark ? 0xFF0A0D18 : 0xFFFFFFFF);
+        // Giao diện mới (#65, unslop): thanh trên cùng màu nền thẻ (trắng / xám than), không còn dải xanh → thanh trạng thái cùng màu, biểu tượng tối khi nền sáng
+        getWindow().setStatusBarColor(dark ? 0xFF1B1B1D : 0xFFFFFFFF);
+        getWindow().setNavigationBarColor(dark ? 0xFF141415 : 0xFFFAFAFA);
+        if (!dark) {
+            android.view.View dv = getWindow().getDecorView();
+            dv.setSystemUiVisibility(dv.getSystemUiVisibility() | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
         web = new WebView(this);
-        web.setBackgroundColor(dark ? 0xFF0A0D18 : 0xFFFFFFFF);
+        web.setBackgroundColor(dark ? 0xFF141415 : 0xFFFAFAFA);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -175,6 +180,14 @@ public class MainActivity extends Activity {
                 }
                 if (Store.notifyOn(MainActivity.this)) QuickNotify.show(getApplicationContext(), null);
             } catch (Exception ignored) {}
+        }
+
+        /** #65 bật/tắt tự ghi khoản từ tin nhắn ngân hàng; trả trạng thái (cần quyền Truy cập thông báo). */
+        @JavascriptInterface
+        public String setSmsAuto(boolean on) {
+            SmsAuto.set(MainActivity.this, on);
+            if (on) NotiListener.rebindIfNeeded(MainActivity.this);
+            return Store.config(MainActivity.this);
         }
 
         @JavascriptInterface

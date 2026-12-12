@@ -199,6 +199,13 @@ if panelTop; then
   if panelTop; then echo "VUOT_DAI_TREN_THONG_BAO_KHONG_MO_KHOA" | tee -a smoke/result.txt; adb logcat -d | grep SoChiTieuLock | tail -6 | tee -a smoke/result.txt; exit 1; else echo "NHIEU_THONG_BAO_VUOT_DAI_MO_KHOA" | tee -a smoke/result.txt; fi
 else echo "BANG_KHONG_HIEN_KHI_NHIEU_THONG_BAO" | tee -a smoke/result.txt; exit 1; fi
 adb logcat -d | grep -E "SoChiTieuLock" | tail -12 >> smoke/lock-log.txt
+# #65 Tự ghi từ tin nhắn ngân hàng: thông báo "BIDV … -50,000VND … ND: smoke" → app đọc được khoản chi 50.000 (máy ảo chưa đăng nhập nên chỉ đọc, không ghi lên sổ)
+adb shell "cmd notification post -S bigtext -t BIDV smsbank 'TK 560xxx8294 tai BIDV -50,000VND vao 10:08 12/12/2026. So du:1,000,000VND. ND: smoke test'" >/dev/null 2>&1; sleep 4
+adb shell "cmd notification post -S bigtext -t VIETTEL_5G smsqc 'KHUI QUA 27 TY XU - Nap the 100.000d tang 20%'" >/dev/null 2>&1; sleep 3
+adb logcat -d | grep SoChiTieuSms | tail -8 | tee smoke/sms-log.txt
+if grep -q "doc duoc chi 50.000 BIDV | smoke test" smoke/sms-log.txt && ! grep -q "VIETTEL\|100.000" smoke/sms-log.txt; then echo "TU_GHI_TIN_NGAN_HANG_DOC_DUNG" | tee -a smoke/result.txt
+else echo "TU_GHI_TIN_NGAN_HANG_KHONG_DOC_DUOC" | tee -a smoke/result.txt; exit 1; fi
+adb shell cmd notification cancel com.android.shell smsbank >/dev/null 2>&1 || true; adb shell cmd notification cancel com.android.shell smsqc >/dev/null 2>&1 || true
 # Chạm vào thông báo → mở khoá → mở luôn app của thông báo. App phụ TestNoti đăng thông báo "BamDeMoAppThu";
 # chạm thì phải mở màn hình Opened của app đó (Android 14: app gửi lệnh mở phải cho phép rõ ràng, không thì bị chặn)
 adb install -r TestNoti.apk >/dev/null 2>&1; adb shell pm grant vn.sochitieu.testnoti android.permission.POST_NOTIFICATIONS || true

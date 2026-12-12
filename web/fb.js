@@ -200,7 +200,9 @@ function cleanTx(r) {
     ...(r.grp ? { grp: String(r.grp).slice(0, 40), grpI: Number(r.grpI) || 0, grpN: Number(r.grpN) || 0, grpTotal: Math.round((Number(r.grpTotal) || 0) * 100) / 100 } : {}),
     // 1 khoản mua chung cho nhiều danh mục mà không nhớ số tiền từng phần (ghi chung, #55): cat = "A + B", mix = [A, B]
     ...(Array.isArray(r.mix) && r.mix.length > 1 ? { mix: r.mix.slice(0, 8).map(x => String(x).slice(0, 40)) } : {}),
-    ...(r.pk ? { pk: String(r.pk).slice(0, 40) } : {})   // khoản bỏ vào sổ tiết kiệm nào (#62); không có = sổ chung
+    ...(r.pk ? { pk: String(r.pk).slice(0, 40) } : {}),   // khoản bỏ vào sổ tiết kiệm nào (#62); không có = sổ chung
+    // khoản app tự ghi từ tin nhắn ngân hàng (#65): sửa vẫn giữ dấu để Sổ ghi tô màu / lọc được
+    ...(r.auto ? { auto: String(r.auto).slice(0, 10), ...(r.bank ? { bank: String(r.bank).slice(0, 40) } : {}) } : {})
   };
 }
 /** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
