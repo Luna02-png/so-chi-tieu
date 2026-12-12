@@ -692,6 +692,11 @@ try {
       const b = DB.fundBalances({ since: L(2026, 12, 7), spend: 0, save: 3840800, rates: [{ at: L(2026, 12, 7), r: 4.8 }], moves: [{ from: 'spend', amount: 11000000, at: L(2026, 12, 8, 9, 24) }, { from: 'spend', amount: 1500000, at: L(2026, 12, 9, 0, 23) }, { from: 'spend', amount: 4088024, at: L(2026, 12, 9, 13, 33) }, { from: 'save', amount: 4069800, at: L(2026, 12, 9, 14, 53) }, { from: 'spend', amount: 44988, at: L(2026, 12, 10, 8, 38) }] }, [], new Date(2026, 11, 11, 14, 23).getTime());
       return { lai: b.ev.map(e => e.amount), save: b.save }; });
     ok(JSON.stringify(real.lai) === '[505,505,1417,2151]' && real.save === 16408590, 'khớp "Tiền lời hằng ngày" thật của ví (4,8%/năm): nạp 11tr, 1,5tr, 4.088.024, rút 4.069.800, nạp 44.988 → lãi 505 · 505 · 1.417 · 2.151 đúng từng đồng: ' + JSON.stringify(real));
+    // #66 chi "Tiết kiệm" luôn có ô chọn sổ (kể cả mới có 1 sổ), có nút "Mở sổ mới"
+    await A.showFor('#amt'); await A.click('#tOut'); await A.click('#cats [data-c="Tiết kiệm"]');
+    ok(await A.isVisible('#pkRow') && (await A.locator('#pkSel option').allTextContents()).length === 1 && /^Tiết kiệm chung/.test((await A.locator('#pkSel option').allTextContents())[0]) && /Mới có 1 sổ/.test(await text(A, '#pkNote')) && await A.isVisible('#pkGo'),
+      'mới có 1 sổ: chọn danh mục Tiết kiệm vẫn hiện ô "Vào sổ tiết kiệm" (Tiết kiệm chung + số dư) và nút "Mở sổ mới"');
+    await A.click('#cats [data-c="Ăn uống"]'); ok(await A.isHidden('#pkRow'), 'danh mục khác → không có ô chọn sổ');
     // #62 nhiều sổ tiết kiệm, mỗi sổ một lãi suất riêng: lãi hằng ngày (ví) hoặc có kỳ hạn (đến hạn tự gửi tiếp cả gốc lẫn lãi)
     await A.showFor('#pkBox');
     ok(await A.isVisible('#pkBox') && (await A.locator('#pkList .pkr').count()) === 1 && /Tiết kiệm chung/.test(await text(A, '#pkList')) && await A.isHidden('#mvPkW'), 'Cài đặt › Số dư có mục "Sổ tiết kiệm": mới có sổ chung; Chuyển quỹ chưa có ô chọn sổ');
@@ -708,8 +713,10 @@ try {
       'mở sổ kỳ hạn 6 tháng 5,5% 10.000.000 tiền có sẵn → Tiền chi tiêu giữ nguyên, Tiết kiệm 33.767.764; hiện ngày đến hạn + lãi đến hạn (~274 nghìn) + "tự gửi tiếp"; ô số dư ghi "3 sổ"');
     await waitText(B, '#fdSaveG', /33\.767\.764/);
     ok(true, 'máy Bố cũng thấy các sổ mới (Tiết kiệm 33.767.764)');
+    { const fg = await text(A, '#fundG .pkls'); ok(/Tiết kiệm chung[\s\S]*23\.267\.764[\s\S]*Ví sinh lời[\s\S]*lãi 4,8%\/năm[\s\S]*500\.000[\s\S]*Sổ VCB 6 tháng[\s\S]*kỳ hạn 6 tháng · đến hạn \d\d\/\d\d\/\d{4}[\s\S]*10\.000\.000/.test(fg) && /tổng 3 sổ/.test(await text(A, '#fundG')),
+      'ô Số dư (Ghi chép/Sổ ghi): Tiết kiệm hiện tổng + từng sổ (tên, lãi suất / kỳ hạn, số tiền): ' + fg.replace(/\s+/g, ' ').slice(0, 120)); }
     await A.showFor('#amt'); await A.click('#tOut'); await A.fill('#amt', '300000'); await A.click('#cats [data-c="Tiết kiệm"]');
-    ok(await A.isVisible('#pkRow') && /^Tiết kiệm chung( · 4,5%\/năm)?\|Ví sinh lời · 4,8%\/năm$/.test((await A.locator('#pkSel option').allTextContents()).join('|')), 'ghi Chi "Tiết kiệm" → có ô "Vào sổ tiết kiệm" (chỉ sổ lãi hằng ngày; sổ kỳ hạn không bỏ thêm được)');
+    ok(await A.isVisible('#pkRow') && /^Tiết kiệm chung( · 4,5%\/năm)? · [\d.]+ ₫\|Ví sinh lời · 4,8%\/năm · 500\.000 ₫$/.test((await A.locator('#pkSel option').allTextContents()).join('|')) && /Sổ có kỳ hạn \(Sổ VCB 6 tháng\) không gửi thêm/.test(await text(A, '#pkNote')), 'ghi Chi "Tiết kiệm" → có ô "Vào sổ tiết kiệm" (chỉ sổ lãi hằng ngày; sổ kỳ hạn không bỏ thêm được)');
     await A.selectOption('#pkSel', { label: 'Ví sinh lời · 4,8%/năm' }); await A.fill('#note', 'bo vi sinh loi'); await A.click('#save');
     await waitText(A, '#fdSpendG', /^170\.000/);
     await A.showFor('#pkList'); await waitText(A, '#pkList', /800\.000/);

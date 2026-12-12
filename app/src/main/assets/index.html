@@ -76,6 +76,7 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 #cats.multi .chip[aria-pressed=true]::before{content:"✓";font-weight:700}#cats.multi .chip[aria-pressed=true] i{display:none}
 .spmix{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);margin:2px 0 8px;line-height:1.35}.spmix input{width:20px;height:20px;margin:1px 0 0;flex:none}
 #spBox.mix .spAmt{display:none}#spBox.mix .sprow{grid-template-columns:minmax(0,1fr) auto}
+.pkls{margin-top:8px;border-top:1px solid var(--line)}.pkls>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.pkls>div:last-child{border-bottom:0;padding-bottom:0}.pkls .pkn{display:block;font-size:14px}.pkls small{display:block;font-size:12px}.pkls b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
 .pkl{display:grid;gap:8px;margin-top:8px}.pkr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px}.pkr .pkt>b{display:block}.pkr .pkt .cap{font-size:13px;line-height:1.35}.pkr .pkv{font-variant-numeric:tabular-nums;white-space:nowrap}.pkr .pka{grid-column:1/-1;display:flex;gap:14px;margin-top:4px}.pkr .pka .lnk{padding:4px 0}.pkr .pkc{grid-column:1/-1;margin-top:6px}.pkf{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
 .rtbtn{display:flex;align-items:flex-end}.rtbtn .btn{width:100%}.fund .sv small{display:block;font-size:12px;margin-top:2px}
 .balat{grid-column:1/-1;background:var(--zone);border-radius:10px;padding:8px 10px;margin:2px 0 0;font-size:14px}.balat .kv3{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}.balat .kv3 b{font-variant-numeric:tabular-nums}.balat .lnk{padding:0;font-size:14px}
@@ -195,7 +196,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <input class="amt" id="amt" inputmode="decimal" placeholder="0 ₫" aria-label="Số tiền">
     <div class="row" id="quick"></div>
     <div class="lblrow"><label>Danh mục</label><button type="button" class="lnk" id="spOn">☑ Chọn nhiều danh mục</button></div><div class="row" id="cats"></div>
-    <div id="pkRow" hidden><label for="pkSel">Vào sổ tiết kiệm</label><select id="pkSel"></select></div>
+    <div id="pkRow" hidden><div class="lblrow"><label for="pkSel">Vào sổ tiết kiệm</label><button class="lnk" type="button" id="pkGo">Mở sổ mới ›</button></div><select id="pkSel"></select><p class="cap" id="pkNote" hidden></p></div>
     <div id="newCatBox" hidden><input id="newCat" maxlength="40" placeholder="Gõ danh mục cụ thể, VD: Tiết kiệm" aria-label="Tên danh mục mới" autocapitalize="sentences"><p class="note" id="newCatHint">"Khác" thì gõ rõ là khác gì. Tên mới được thêm vào sổ, lần sau chọn luôn.</p></div>
     <div id="spBox" class="spbox" hidden>
       <p class="cap" style="margin:0 0 6px">Đang chọn nhiều danh mục: chạm thêm danh mục ở trên (chạm lại để bỏ), rồi nhập số tiền từng phần. App lưu thành từng khoản riêng (VD mua vàng: phần tích lũy + phần làm quà).</p>
@@ -570,12 +571,16 @@ function drawForm(){
 }
 /* #62: chi "Tiết kiệm" → chọn bỏ vào sổ nào (chỉ hiện khi có từ 2 sổ lãi hằng ngày đang mở; sổ kỳ hạn không nhận thêm tiền) */
 function pkOpen(){const b=BOOK&&BOOK.funds&&BOOK.funds.since?fundNow():null;return b?b.pockets.filter(p=>!p.closed&&p.kind!=='term'):[]}
+/* Chi "Tiết kiệm" → chọn bỏ vào sổ nào (#62; từ #66 luôn hiện khi đã có Số dư, kể cả mới có 1 sổ) */
 function drawPkSel(){const row=$('pkRow');if(!row)return;
-  const c=S.cat===OTHER?normCat($('newCat').value):S.cat,ps=pkOpen(),on=S.type==='chi'&&!S.split&&ps.length>1&&isSave(c);
+  const c=S.cat===OTHER?normCat($('newCat').value):S.cat,ps=pkOpen(),on=S.type==='chi'&&!S.split&&ps.length>0&&isSave(c);
   row.hidden=!on;if(!on)return;
-  const sel=$('pkSel'),cur=S.editPk||sel.value||'';
-  sel.innerHTML=ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.rate?' · '+String(p.rate).replace('.',',')+'%/năm':''}</option>`).join('');
-  sel.value=ps.some(p=>p.id===cur)?cur:''}
+  const sel=$('pkSel'),cur=S.editPk||sel.value||'',b=fundNow(),terms=b?b.pockets.filter(p=>!p.closed&&p.kind==='term'):[];
+  sel.innerHTML=ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.rate?' · '+String(p.rate).replace('.',',')+'%/năm':''} · ${vnd(p.bal)}</option>`).join('');
+  sel.value=ps.some(p=>p.id===cur)?cur:'';
+  const n=$('pkNote');n.hidden=ps.length>1&&!terms.length;
+  n.textContent=terms.length?'Sổ có kỳ hạn ('+terms.map(p=>p.name).join(', ')+') không gửi thêm được — gửi khoản mới thì bấm "Mở sổ mới".':'Mới có 1 sổ. Có ví sinh lời hay sổ ngân hàng khác thì bấm "Mở sổ mới" để thêm, mỗi sổ một lãi suất.'}
+$('pkGo').onclick=()=>{window.showFor('#pkBox');pkShowForm(null);const a=amtVal();if(a>0){$('pkAmt').value=fmtIn(a);$('pkSrc').value='spend'}$('pkBox').scrollIntoView({block:'start'})};
 $('quick').innerHTML=[10e3,20e3,50e3,100e3,200e3,500e3].map(v=>`<button type="button" class="chip sm" data-q="${v}">+${short(v)}</button>`).join('')+'<button type="button" class="chip sm" data-q="x">×1.000</button><button type="button" class="chip sm" data-q="0">Xoá</button><button type="button" class="chip sm" data-q="paste" aria-label="Dán số tiền đã sao chép">Dán</button>';
 /* Số tiền có số lẻ (từ sau 2.9.4): dấu "," là dấu thập phân (tối đa 2 chữ số), "." tự chèn ngăn nghìn.
    Gõ "." (bàn phím máy tiếng Anh) hay "," đều thành dấu thập phân; đã có phần lẻ thì bỏ dấu gõ thêm. */
@@ -819,9 +824,10 @@ function drawBal(){const el=$('bal'),nt=$('balNet');if(!el)return;
 function drawFunds(){if(!BOOK)return;const b=fundNow();drawBal();
   const g=$('fundG'),s=$('fundS');
   if(!b){g.innerHTML='<div class="hd"><div><b>Số dư</b><div class="cap">Chưa nhập số tiền đang có (Tiền chi tiêu, Tiết kiệm).</div></div><button class="lnk" type="button" data-fund>Nhập số dư ›</button></div>';s.hidden=true;s.innerHTML='';drawFundSec(null);return}
-  const t=new Date(),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),left=dim-t.getDate()+1,per=Math.max(0,b.spend)/left;
+  const t=new Date(),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),left=dim-t.getDate()+1,per=Math.max(0,b.spend)/left,ops=b.pockets.filter(p=>!p.closed);
   const h=`<div class="hd"><b>Số dư hiện có</b><button class="lnk" type="button" data-fund>Chuyển · Chỉnh ›</button></div>
-  <div class="kv"><div><span class="cap">Tiền chi tiêu</span><b class="${b.spend<0?'neg':''}" id="${'X'}Spend" data-amt="${b.spend}">${sgn(b.spend)}</b></div><div class="sv"><span class="cap">Tiết kiệm</span><b class="${b.save<0?'neg':''}" id="${'X'}Save" data-amt="${b.save}">${sgn(b.save)}</b>${b.interest>0?'<small class="cap">gồm lãi +'+vnd(b.interest)+'</small>':''}${b.pockets.filter(p=>!p.closed).length>1?'<small class="cap">'+b.pockets.filter(p=>!p.closed).length+' sổ</small>':''}</div></div>
+  <div class="kv"><div><span class="cap">Tiền chi tiêu</span><b class="${b.spend<0?'neg':''}" id="${'X'}Spend" data-amt="${b.spend}">${sgn(b.spend)}</b></div><div class="sv"><span class="cap">Tiết kiệm</span><b class="${b.save<0?'neg':''}" id="${'X'}Save" data-amt="${b.save}">${sgn(b.save)}</b>${b.interest>0?'<small class="cap">gồm lãi +'+vnd(b.interest)+'</small>':''}${ops.length>1?'<small class="cap">tổng '+ops.length+' sổ</small>':''}</div></div>
+  ${ops.length>1?`<div class="pkls" aria-label="Tiết kiệm từng sổ">${ops.map(p=>`<div><span><span class="pkn">${esc(p.name)}</span><small class="cap">${p.kind==='term'?'kỳ hạn '+(p.termM||'?')+' tháng · đến hạn '+dmy(p.maturity):p.rate?'lãi '+String(p.rate).replace('.',',')+'%/năm':'chưa có lãi suất'}</small></span><b class="${p.bal<0?'neg':''}" data-amt="${p.bal}">${sgn(p.bal)}</b></div>`).join('')}</div>`:''}
   <p class="cap" style="margin:8px 0 0">${b.spend>0?'Còn '+left+' ngày đến hết tháng · mỗi ngày tiêu tối đa khoảng <b data-amt="'+Math.round(per)+'">'+vnd(Math.round(per))+'</b>':'Tiền chi tiêu đã hết — cân nhắc chuyển từ Tiết kiệm hoặc chỉnh lại số dư.'}</p>`;
   g.innerHTML=h.replace(/XSpend/g,'fdSpendG').replace(/XSave/g,'fdSaveG');s.innerHTML=h.replace(/XSpend/g,'fdSpendS').replace(/XSave/g,'fdSaveS');s.hidden=false;drawFundSec(b)}
 function drawFundSec(b){const f=BOOK&&BOOK.funds;
