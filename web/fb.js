@@ -202,7 +202,10 @@ function cleanTx(r) {
     ...(Array.isArray(r.mix) && r.mix.length > 1 ? { mix: r.mix.slice(0, 8).map(x => String(x).slice(0, 40)) } : {}),
     ...(r.pk ? { pk: String(r.pk).slice(0, 40) } : {}),   // khoản bỏ vào sổ tiết kiệm nào (#62); không có = sổ chung
     // khoản app tự ghi từ tin nhắn ngân hàng (#65): sửa vẫn giữ dấu để Sổ ghi tô màu / lọc được
-    ...(r.auto ? { auto: String(r.auto).slice(0, 10), ...(r.bank ? { bank: String(r.bank).slice(0, 40) } : {}) } : {})
+    ...(r.auto ? { auto: String(r.auto).slice(0, 10), ...(r.bank ? { bank: String(r.bank).slice(0, 40) } : {}),
+      // #72 tài khoản (đã che "…8294") + số dư tài khoản sau giao dịch theo tin nhắn
+      ...(r.acct ? { acct: String(r.acct).slice(0, 16) } : {}), ...(r.bankBal != null && isFinite(Number(r.bankBal)) ? { bankBal: r2(Number(r.bankBal)) } : {}) } : {}),
+    ...(r.auto && r.cg ? { cg: true } : {})   // #72 app đoán danh mục (sửa lại → bỏ dấu này)
   };
 }
 /** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
@@ -352,6 +355,11 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
   }
   for (const m of f.moves || []) {
     const v = Number(m.amount) || 0;
+    if (m.adj) {   // #72 chỉnh số dư 1 sổ: chỉ đổi số tiền trong sổ (amount có dấu), không đụng Tiền chi tiêu
+      const p = ps.find(x => x.id === pk(m));
+      if (p && !p.closed) evOf.get(p.id).push({ t: Date.parse(m.at), d: v });
+      continue;
+    }
     spend += m.from === 'save' ? v : -v;
     if (m.open || m.close) continue;   // mở sổ (tiền đã nằm trong bal của sổ) / đóng sổ (sổ về 0)
     const id = pk(m), p = ps.find(x => x.id === id);
@@ -397,6 +405,7 @@ export function balanceAfter(f, now, rows, t) {
     const v = Number(m.amount) || 0;
     if (m.from === 'interest') { save -= v; interest += v; continue; }
     moves++;
+    if (m.adj) { save -= v; continue; }   // #72 chỉnh số dư sổ sau khoản đó
     if (m.from === 'save') { save += m.close && m.sv != null ? Number(m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }   // đóng sổ: Tiết kiệm mất số trong sổ (sv), Tiền chi tiêu nhận số thực nhận (v)
   }
   // lãi tiết kiệm cộng sau khoản đó (#57)
@@ -422,7 +431,7 @@ export function runningBalances(f, now, rows) {
       if (it.r.type === 'thu') spend -= v; else { spend += v; if (isSaveCat(it.r.cat) && !sameMix(it.r)) save -= v; }
     } else {
       const v = Number(it.m.amount) || 0;
-      if (it.m.from === 'interest') save -= v; else if (it.m.from === 'save') { save += it.m.close && it.m.sv != null ? Number(it.m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }
+      if (it.m.from === 'interest' || it.m.adj) save -= v; else if (it.m.from === 'save') { save += it.m.close && it.m.sv != null ? Number(it.m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }
     }
   }
   return out;
@@ -436,7 +445,7 @@ export function setFunds(bookId, spend, save, rates, hist, extra) {
   const f = { since: new Date().toISOString(), spend: r2(Number(spend) || 0), save: r2(Number(save) || 0), moves: [], by: me ? me.uid : '' };
   if (Array.isArray(rates) && rates.length) f.rates = rates.slice(-1);   // chốt lại vẫn giữ lãi suất đang dùng
   // chuyển quỹ + lãi trước lúc chốt lại: không tính vào số dư nữa, chỉ giữ để "số dư ngay sau khoản" tính lùi qua lúc chốt (#56)
-  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-300).map(m => ({ from: m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}) }));
+  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-300).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}) }));
   if (extra && extra.mainName) f.mainName = String(extra.mainName).slice(0, 40);
   if (extra && Array.isArray(extra.pockets) && extra.pockets.length) f.pockets = extra.pockets.slice(0, 30);
   return updateDoc(bookRef(bookId), { funds: f }).then(() => f);
@@ -448,8 +457,8 @@ export function setRate(bookId, rate) {
   return updateDoc(bookRef(bookId), { 'funds.rates': arrayUnion(x) }).then(() => x);
 }
 /** Chuyển tiền giữa 2 quỹ (from = 'save' rút tiết kiệm ra tiêu; 'spend' bỏ vào tiết kiệm). */
-export function moveFunds(bookId, f, from, amount, note, pk) {
-  const m = { id: newId(), from: from === 'save' ? 'save' : 'spend', amount: r2(Number(amount) || 0), note: String(note || '').slice(0, 100), at: new Date().toISOString(), ...(pk ? { pk: String(pk).slice(0, 40) } : {}) };
+export function moveFunds(bookId, f, from, amount, note, pk, at) {   // at: lúc chuyển (mặc định bây giờ; #72 đổi khoản tự ghi thành chuyển quỹ → lúc giao dịch)
+  const m = { id: newId(), from: from === 'save' ? 'save' : 'spend', amount: r2(Number(amount) || 0), note: String(note || '').slice(0, 100), at: at && ISO_AT.test(String(at)) ? String(at) : new Date().toISOString(), ...(pk ? { pk: String(pk).slice(0, 40) } : {}) };
   if (!(m.amount > 0)) throw new Error('Số tiền không hợp lệ');
   return updateDoc(bookRef(bookId), { 'funds.moves': arrayUnion(m) }).then(() => m);
 }
@@ -510,6 +519,35 @@ export function mergePocket(bookId, f, src, dst, got, sv) {
   const upd = { 'funds.moves': arrayUnion(...mv) };
   if (src) upd['funds.pockets'] = ps.map(x => x.id !== src ? x : { ...x, closed: at });
   return updateDoc(bookRef(bookId), upd);
+}
+
+/** #72 Chỉnh số dư 1 sổ tiết kiệm (id '' = sổ chung) về đúng số thật `real` (đang là `cur` trong app): ghi 1 lần "chỉnh"
+ *  với số chênh (có dấu) — chỉ đổi số trong sổ đó, không tính thu / chi, Tiền chi tiêu và các sổ khác giữ nguyên. */
+export function adjPocket(bookId, f, id, real, cur) {
+  const p = pocketsOf(f).find(x => x.id === (id || ''));
+  if (!p || p.closed) throw new Error('Không thấy sổ này');
+  if (!(Number(real) >= 0)) throw new Error('Số tiền không hợp lệ');
+  const d = r2(Number(real) - (Number(cur) || 0));
+  if (!d) throw new Error('Số dư sổ đã đúng, không cần chỉnh');
+  const m = { id: newId(), adj: true, amount: d, note: 'Chỉnh số dư ' + p.name + ' ' + (d > 0 ? '+' : '−') + Math.abs(d).toLocaleString('vi-VN'), at: new Date().toISOString(), ...(p.id ? { pk: p.id } : {}) };
+  return updateDoc(bookRef(bookId), { 'funds.moves': arrayUnion(m) }).then(() => m);
+}
+/** #72 Số dư mới nhất của từng tài khoản ngân hàng theo tin nhắn (khoản app tự ghi có bankBal): [{ bank, acct, bal, at }]. */
+export function bankBalances(rows) {
+  const by = new Map();
+  for (const r of rows || []) {
+    if (!r || !r.auto || r.bankBal == null || !isFinite(Number(r.bankBal)) || !ISO_AT.test(String(r.at || ''))) continue;
+    const k = String(r.bank || '') + '|' + String(r.acct || ''), o = by.get(k);
+    if (!o || String(r.at) > o.at || (String(r.at) === o.at && String(r.id || '') > o.id)) by.set(k, { bank: String(r.bank || ''), acct: String(r.acct || ''), bal: r2(Number(r.bankBal)), at: String(r.at), id: String(r.id || '') });
+  }
+  return [...by.values()].sort((a, b) => b.at.localeCompare(a.at)).map(({ id, ...x }) => x);
+}
+/** #72 Lãi tiết kiệm nhận trong khoảng ngày [from, to] (yyyy-mm-dd, giờ điện thoại; bỏ trống = không giới hạn): cả lãi trước lần chốt lại (hist). */
+export function interestIn(f, now, from, to) {
+  const evs = [...((now && now.ev) || []), ...((f && f.hist) || []).filter(m => m.from === 'interest')];
+  let v = 0;
+  for (const e of evs) { const d = dayOf(e.at); if (!d || (from && d < from) || (to && d > to)) continue; v += Number(e.amount) || 0; }
+  return r2(v);
 }
 
 /* ---------------- Xu hướng (tuần/tháng/quý/năm) — cùng cách tính với Code.gs ---------------- */

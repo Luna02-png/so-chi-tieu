@@ -79,6 +79,9 @@ final class Store {
             o.put("smsAuto", SmsAuto.on(c));                     // #65 tự ghi từ tin nhắn ngân hàng
             o.put("smsLast", get(c, "smsLast", ""));
             o.put("noti", NotiListener.enabled(c));
+            o.put("smsScan", get(c, "smsScan", ""));             // #72 kết quả quét tin nhắn cũ
+            o.put("smsPerm", SmsAuto.canReadSms(c));
+            o.put("scan", true);
         } catch (JSONException ignored) {}
         return o.toString();
     }

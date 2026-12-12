@@ -597,8 +597,8 @@ try {
     const bk = ud.fields.activeBookId.stringValue;
     const [dT, dY, dO] = await A.evaluate(() => { const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); const d = new Date(), y = new Date(), o = new Date(); y.setDate(d.getDate() - 1); o.setDate(d.getDate() - 3); return [f(d), f(y), f(o)]; });
     const S_ = v => ({ stringValue: v });
-    const put = (id, type, amount, date, cat, note) => fsDoc(`books/${bk}/tx/${id}`, 'PATCH', { fields: { type: S_(type), amount: { integerValue: String(amount) }, cat: S_(cat), note: S_(note), who: S_('Mẹ Na'), method: S_('Ngân hàng'), date: S_(date), month: S_(date.slice(0, 7)), by: S_(myUid), at: S_(date + 'T03:08:00.000Z'), updatedAt: S_(new Date().toISOString()), auto: S_('sms'), bank: S_('BIDV') } });
-    await put('smsT1', 'chi', 123456, dT, 'Chưa phân loại', 'TT QR cafe'); await put('smsY1', 'thu', 654321, dY, 'Chưa phân loại', 'NGUYEN VAN A chuyen tien'); await put('smsO1', 'chi', 11111, dO, 'Ăn uống', 'Grab');
+    const put = (id, type, amount, date, cat, note, ex = {}) => fsDoc(`books/${bk}/tx/${id}`, 'PATCH', { fields: { type: S_(type), amount: { integerValue: String(amount) }, cat: S_(cat), note: S_(note), who: S_('Mẹ Na'), method: S_('Ngân hàng'), date: S_(date), month: S_(date.slice(0, 7)), by: S_(myUid), at: S_(date + 'T03:08:00.000Z'), updatedAt: S_(new Date().toISOString()), auto: S_('sms'), bank: S_('BIDV'), ...ex } });
+    await put('smsT1', 'chi', 123456, dT, 'Chưa phân loại', 'TT QR cafe', { acct: S_('…8294'), bankBal: { integerValue: '5000000' } }); await put('smsY1', 'thu', 654321, dY, 'Chưa phân loại', 'NGUYEN VAN A chuyen tien'); await put('smsO1', 'chi', 11111, dO, 'Ăn uống', 'Grab');
     await A.selectOption('#hRng select', 'all'); await A.selectOption('#fType', '__auto'); await A.showFor('#list');
     await A.waitForFunction(() => document.querySelectorAll('#list .tx[data-id^="sms"]').length === 3, null, { timeout: 15000 }).catch(() => {});
     const cl = await A.evaluate(() => Object.fromEntries([...document.querySelectorAll('#list .tx')].map(e => [e.dataset.id, e.classList.contains('au0') ? 'au0' : e.classList.contains('au1') ? 'au1' : '-'])));
@@ -606,6 +606,11 @@ try {
       'lọc "Tự ghi từ tin nhắn ngân hàng" → 3 khoản app tự ghi; hôm nay nền màu 1, hôm qua nền màu 2, 3 ngày trước như thường; dòng nhỏ "tự ghi từ BIDV": ' + JSON.stringify(cl));
     await A.selectOption('#fType', ''); await A.waitForTimeout(300);
     ok(await A.evaluate(() => [...document.querySelectorAll('#list .tx:not([data-id^="sms"])')].every(e => !e.classList.contains('au0') && !e.classList.contains('au1'))), 'khoản ghi tay không tô màu');
+    // #72 tài khoản trong dòng nhỏ; nút "N khoản chưa phân loại · Xem"
+    ok(/tự ghi từ BIDV …8294/.test(await text(A, '#list .tx[data-id="smsT1"]')) && /^2 khoản chưa phân loại · Xem/.test(await text(A, '#hUncat')), '#72 dòng nhỏ "tự ghi từ BIDV …8294"; nút "2 khoản chưa phân loại · Xem"');
+    await A.click('#hUncat'); await A.waitForTimeout(300);
+    ok(JSON.stringify(await A.evaluate(() => [...document.querySelectorAll('#list .tx')].map(e => e.dataset.id).sort())) === '["smsT1","smsY1"]', '#72 bấm → chỉ khoản app tự ghi còn "Chưa phân loại"');
+    await A.selectOption('#fType', ''); await A.waitForTimeout(300);
     // #69 chạm "App tự ghi hôm nay / hôm qua" → hiện ngay khoản app tự ghi ngày đó, dù đang chọn khoảng thời gian nào (VD "Hôm nay"); chạm lại → về như cũ
     { const ids = () => A.evaluate(() => [...document.querySelectorAll('#list .tx')].map(e => e.dataset.id));
       await A.selectOption('#hRng select', 'today'); await A.waitForTimeout(600);
@@ -613,10 +618,22 @@ try {
       await A.click('#hAuto [data-af="au1"]'); await A.waitForTimeout(300);
       ok(JSON.stringify(await ids()) === '["smsY1"]' && /^App tự ghi hôm qua \(\d\d\/\d\d\) · 1 khoản · thu 654\.321/.test(await text(A, '#hSum')) && (await A.getAttribute('#hAuto [data-af="au1"]', 'aria-pressed')) === 'true',
         'chạm "App tự ghi hôm qua" → hiện ngay đúng khoản app tự ghi hôm qua (không cần đổi ngày): ' + JSON.stringify(await ids()));
+      ok(await A.isVisible('#hAfBar') && /^Đang xem: App tự ghi hôm qua \(\d\d\/\d\d\) · 1 khoản/.test(await text(A, '#hAfTxt')) && await A.isVisible('#hAfOff'), '#71 đang lọc → hiện rõ thanh "Đang xem: App tự ghi hôm qua … · ✕ Bỏ lọc"');
       await A.click('#hAuto [data-af="au0"]'); await A.waitForTimeout(300);
       ok(JSON.stringify(await ids()) === '["smsT1"]', 'chạm "App tự ghi hôm nay" → chỉ khoản app tự ghi hôm nay');
       await A.click('#hAuto [data-af="au0"]'); await A.waitForTimeout(300);
       ok((await ids()).includes('smsT1') && !(await ids()).includes('smsY1') && !/^App tự ghi/.test(await text(A, '#hSum')), 'chạm lại → về danh sách "Hôm nay" như cũ');
+      { const off = async () => !/^App tự ghi/.test(await text(A, '#hSum')) && await A.isHidden('#hAfBar') && (await A.getAttribute('#hAuto [data-af="au1"]', 'aria-pressed')) === 'false';
+        await A.click('#hAuto [data-af="au1"]'); await A.waitForTimeout(300); await A.click('#hAfOff'); await A.waitForTimeout(300);
+        ok(await off() && (await ids()).includes('smsT1'), '#71 bấm "✕ Bỏ lọc" → về danh sách đang chọn');
+        await A.click('#hAuto [data-af="au1"]'); await A.waitForTimeout(300); await A.selectOption('#hRng select', 'week'); await A.waitForTimeout(600);
+        ok(await off(), '#71 đang lọc mà đổi khoảng thời gian → tự bỏ lọc');
+        await A.selectOption('#hRng select', 'today'); await A.waitForTimeout(600);
+        await A.click('#hAuto [data-af="au1"]'); await A.waitForTimeout(300); await A.click('#nav [data-nav="ghi"]'); await A.waitForTimeout(200); await A.click('#nav [data-nav="so"]'); await A.waitForTimeout(400);
+        ok(await off(), '#71 đang lọc mà sang trang khác rồi quay lại → tự bỏ lọc (không kẹt)');
+        await A.click('#hAuto [data-af="au1"]'); await A.waitForTimeout(300); await A.click('#mPrev'); await A.waitForTimeout(700);
+        ok(await off(), '#71 đang lọc mà đổi tháng → tự bỏ lọc, Sổ chi hiện đủ khoản tháng đó');
+        await A.click('#mNext'); await A.waitForTimeout(700); await A.selectOption('#hRng select', 'today'); await A.waitForTimeout(600); }
       ok(await A.evaluate(() => { const a = document.querySelector('#list .tx[data-id="smsT1"] .a'), c = getComputedStyle(a).color; return c === getComputedStyle(document.documentElement).getPropertyValue('--red').trim() || /rgb\(200, 50, 31\)|rgb\(240, 98, 90\)/.test(c); }), '#68 số tiền khoản chi màu đỏ');
       await A.selectOption('#hRng select', 'all'); await A.waitForTimeout(600); }
     // sửa khoản tự ghi (chọn danh mục) → vẫn là khoản tự ghi
@@ -628,7 +645,16 @@ try {
     let after = {};
     for (let i = 0; i < 20; i++) { await A.waitForTimeout(400); after = (await fsDoc(`books/${bk}/tx/smsT1`)).fields || {}; if (after.cat && after.cat.stringValue === 'Ăn uống') break; }
     if (!(after.auto && after.bank)) console.log('    (sau khi sửa: ' + JSON.stringify(after).slice(0, 300) + ')');
-    ok(after.cat.stringValue === 'Ăn uống' && after.auto && after.auto.stringValue === 'sms' && after.bank.stringValue === 'BIDV' && after.at.stringValue === dT + 'T03:08:00.000Z', 'chọn danh mục Ăn uống → lưu, vẫn giữ dấu tự ghi (auto, bank) và đúng giờ giao dịch');
+    ok(after.cat.stringValue === 'Ăn uống' && after.auto && after.auto.stringValue === 'sms' && after.bank.stringValue === 'BIDV' && after.at.stringValue === dT + 'T03:08:00.000Z' && after.acct && after.acct.stringValue === '…8294' && after.bankBal && Number(after.bankBal.integerValue || after.bankBal.doubleValue) === 5000000, 'chọn danh mục Ăn uống → lưu, vẫn giữ dấu tự ghi (auto, bank, tài khoản, số dư theo tin) và đúng giờ giao dịch');
+    // #72 ghi tay đúng khoản app đã tự ghi (chi 123.456 hôm nay) → hỏi; "Cập nhật vào khoản app đã ghi" → không thêm dòng
+    { await A.showFor('#f'); await A.click('#tOut'); await A.fill('#amt', '123456'); await A.click('#cats [data-c="Đi lại"]'); await A.fill('#note', 'grab di lam'); await A.click('#save'); await A.waitForTimeout(300);
+      ok(await A.isVisible('#dupBox') && /App đã tự ghi khoản giống vậy từ tin BIDV/.test(await text(A, '#dupBox')), '#72 ghi tay trùng khoản app tự ghi → hiện "App đã tự ghi khoản giống vậy…"');
+      await A.click('#dupBox [data-dup="into"]');
+      let d2 = {}; for (let i = 0; i < 20; i++) { await A.waitForTimeout(400); d2 = (await fsDoc(`books/${bk}/tx/smsT1`)).fields || {}; if (d2.cat && d2.cat.stringValue === 'Đi lại') break; }
+      ok(d2.cat.stringValue === 'Đi lại' && d2.note.stringValue === 'grab di lam' && d2.auto.stringValue === 'sms' && /Đã cập nhật vào khoản app tự ghi/.test(await text(A, '#tMsg')), '#72 "Cập nhật vào khoản app đã ghi" → sửa đúng khoản đó (danh mục, nội dung), vẫn là khoản tự ghi'); }
+    // #72 Cài đặt › Số dư: số dư tài khoản ngân hàng theo tin nhắn
+    await A.showFor('#bkBox'); await A.waitForFunction(() => /BIDV …8294/.test(document.querySelector('#bkBox').textContent), null, { timeout: 10000 }).catch(() => {});
+    ok(/BIDV …8294/.test(await text(A, '#bkBox')) && /5\.000\.000/.test(await text(A, '#bkBox')), '#72 Cài đặt › Số dư: "Tài khoản ngân hàng (theo tin nhắn)" BIDV …8294 5.000.000');
     // Cài đặt › Ghi nhanh: công tắc "Tự ghi từ tin nhắn ngân hàng" (APK cũ → nhắc cài bản mới; APK mới → bật/tắt + quyền Truy cập thông báo)
     await A.showFor('#smsBox');
     ok(await A.isDisabled('#smsOn') && /Cần cài bản app mới \(2\.9\.7\)/.test(await text(A, '#smsBox')), 'APK cũ (chưa có chức năng) → công tắc mờ, nhắc cài bản app 2.9.7');
@@ -637,6 +663,12 @@ try {
     ok(!(await A.isDisabled('#smsOn')) && await A.isChecked('#smsOn') && /Lần tự ghi gần nhất: −123\.456 ₫ · BIDV/.test(await text(A, '#smsBox')), 'APK 2.9.7: công tắc bật sẵn, hiện quyền Truy cập thông báo + lần tự ghi gần nhất');
     await A.uncheck('#smsOn'); ok(await A.evaluate(() => window.__sms) === false && /Đã tắt tự ghi/.test(await text(A, '#tMsg')), 'tắt công tắc → app ngừng tự ghi');
     await A.check('#smsOn'); ok(await A.evaluate(() => window.__sms) === true, 'bật lại');
+    ok(/cần cài bản app mới \(2\.9\.9\)/.test(await text(A, '#smsBox')), '#72 APK 2.9.8 → nhắc cài bản 2.9.9 để quét tin nhắn cũ');
+    await A.evaluate(() => { let st = ''; window.Android.scanSms = d => { st = 'Đang quét tin nhắn ' + d + ' ngày qua…'; setTimeout(() => { st = 'Đã quét ' + d + ' ngày: đọc được 4 tin ngân hàng · ghi thêm 1 khoản · 3 khoản đã có nên bỏ qua.' }, 1500); return window.Android.getConfig(); };
+      const g = window.Android.getConfig; window.Android.getConfig = () => JSON.stringify({ ...JSON.parse(g()), smsScan: st }); });
+    await A.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await A.waitForTimeout(500);
+    await A.click('#smsBox [data-scan="7"]'); await A.waitForTimeout(4000);
+    ok(/Đã quét 7 ngày: đọc được 4 tin ngân hàng · ghi thêm 1 khoản/.test(await text(A, '#smsBox')), '#72 APK 2.9.9: bấm "Quét 7 ngày qua" → hiện kết quả quét');
     for (const id of ['smsT1', 'smsY1', 'smsO1']) await fsDoc(`books/${bk}/tx/${id}`, 'DELETE');
     await A.selectOption('#hRng select', 'month'); await A.showFor('#list');
     await A.waitForFunction(() => !document.querySelector('#list .tx[data-id^="sms"]'), null, { timeout: 15000 }).catch(() => {});
@@ -819,6 +851,25 @@ try {
           moves: [{ id: 'm1', from: 'save', amount: 300000, note: 'Gộp Tiết kiệm chung vào Ví', at: L(2026, 1, 5, 9), mg: 'b' }, { id: 'm2', from: 'spend', pk: 'b', amount: 300000, note: 'Gộp Tiết kiệm chung vào Ví', at: L(2026, 1, 5, 9), mg: 'main' }] };
         const r = DB.fundBalances(f, [], now); return [r.spend, r.save, r.pockets[0].bal, r.pockets[1].bal]; });
       ok(JSON.stringify(pm) === '[1000000,2500000,1700000,800000]', 'gộp 300.000 từ sổ chung sang Ví: sổ chung −300.000, Ví +300.000, Tiền chi tiêu không đổi: ' + JSON.stringify(pm)); }
+    // #72 Chỉnh số dư 1 sổ: Tiết kiệm chung 23.700.000 → 23.650.000 (ngân hàng trừ phí) → chỉ sổ đó đổi, Tiền chi tiêu giữ nguyên, không tính thu chi
+    { await A.click('[data-pk-adj=""]');
+      ok((await A.inputValue('#pkAdjV')) === '23.700.000' && /Chỉ đổi số trong sổ này/.test(await text(A, '#pkList')), '#72 bấm "Chỉnh số dư" ở Tiết kiệm chung → ô số tiền thật điền sẵn 23.700.000');
+      await A.fill('#pkAdjV', '23.650.000'); await A.click('[data-pk-adjok=""]');
+      await waitText(A, '#fdSaveG', /23\.650\.000/);
+      ok(/23\.650\.000/.test(await text(A, '#pkList')) && /^10\.280\.000/.test(await text(A, '#fdSpendG')) && /Chỉnh số dư Tiết kiệm chung −50\.000/.test(await text(A, '#mvList')),
+        '#72 chỉnh xong: Tiết kiệm chung 23.650.000, Tiền chi tiêu vẫn 10.280.000, lịch sử có "Chỉnh số dư Tiết kiệm chung −50.000"');
+      const aj = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 20, 12).getTime();
+        const f = { since: L(2026, 1, 1), spend: 1000000, save: 2000000, pockets: [{ id: 'v', name: 'Ví', kind: 'daily', since: L(2026, 1, 1), bal: 500000, rates: [] }],
+          moves: [{ id: 'a', adj: true, amount: -20000, pk: 'v', at: L(2026, 1, 10) }, { id: 'b', adj: true, amount: 15000, at: L(2026, 1, 11) }] };
+        const r = DB.fundBalances(f, [], now), bb = DB.bankBalances([{ id: 'x', auto: 'sms', bank: 'BIDV', acct: '…8294', bankBal: 7, at: L(2026, 1, 3) }, { id: 'y', auto: 'sms', bank: 'BIDV', acct: '…8294', bankBal: 9, at: L(2026, 1, 4) }]);
+        return [r.spend, r.pockets[0].bal, r.pockets[1].bal, bb.length, bb[0].bal]; });
+      // #72 Excel có sheet "Số dư" (Tiền chi tiêu, từng sổ, tổng); Google Sheet thêm tab SO_DU
+      const xb = await A.evaluate(() => { const b = DB.fundBalances({ since: '2026-01-01T00:00:00.000Z', spend: 1000000, save: 2000000, pockets: [{ id: 'v', name: 'Ví', kind: 'daily', since: '2026-01-01T00:00:00.000Z', bal: 500000, rates: [] }] }, [], Date.parse('2026-01-05T00:00:00Z'));
+        return EXP.buildXlsx([{ id: 'a', type: 'chi', amount: 1000, cat: 'Ăn uống', date: '2026-01-02' }], { bookName: 'Sổ', funds: EXP.fundSheet(b, { banks: [{ bank: 'BIDV', acct: '…8294', bal: 777, at: '2026-01-04T03:00:00.000Z' }] }) }); });
+      const xw = XLSX.read(xb, { type: 'base64' }), xs = xw.Sheets['Số dư'] ? XLSX.utils.sheet_to_json(xw.Sheets['Số dư'], { header: 1 }) : [];
+      ok(xw.SheetNames.join('|') === 'Chi tiết|Tổng hợp|Số dư' && JSON.stringify(xs[3]).includes('Tiền chi tiêu') && xs.some(r => r[0] === 'Ví' && r[3] === 500000) && xs.some(r => r[0] === 'Tổng cộng' && r[3] === 3500000) && xs.some(r => r[0] === 'BIDV' && r[1] === '…8294' && r[3] === 777),
+        '#72 Excel có sheet "Số dư": Tiền chi tiêu, từng sổ (Ví 500.000), Tổng cộng 3.500.000, tài khoản BIDV …8294 theo tin nhắn: ' + JSON.stringify(xs.slice(2, 9)));
+      ok(JSON.stringify(aj) === '[1000000,2015000,480000,1,9]', '#72 tính: chỉnh sổ Ví −20.000, sổ chung +15.000, Tiền chi tiêu không đổi; số dư ngân hàng lấy tin mới nhất mỗi tài khoản: ' + JSON.stringify(aj)); }
     const tm = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString();
       const f = { since: L(2026, 1, 1), spend: 0, save: 0, pockets: [{ id: 'v', name: 'VCB', kind: 'term', since: L(2026, 1, 1), bal: 10000000, start: '2026-01-15', termM: 3, rates: [{ at: L(2026, 1, 1), r: 6 }] }] };
       const b = DB.fundBalances(f, [], new Date(2026, 6, 20, 12).getTime()), p = b.pockets[1];

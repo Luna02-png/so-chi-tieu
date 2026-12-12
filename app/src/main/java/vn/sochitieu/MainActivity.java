@@ -172,6 +172,7 @@ public class MainActivity extends Activity {
                 if (o.optJSONArray("catsOut") != null) Store.put(MainActivity.this, "catsOut", o.optJSONArray("catsOut").toString());
                 if (o.optJSONArray("catsIn") != null) Store.put(MainActivity.this, "catsIn", o.optJSONArray("catsIn").toString());
                 if (o.optJSONArray("methods") != null) Store.put(MainActivity.this, "methods", o.optJSONArray("methods").toString());
+                if (o.optJSONArray("pockets") != null) Store.put(MainActivity.this, "pockets", o.optJSONArray("pockets").toString());   // #72 sổ tiết kiệm cho bảng ghi nhanh
                 if (o.has("presets")) {
                     JSONArray ps = o.optJSONArray("presets");
                     if (ps != null) Store.put(MainActivity.this, "presets", ps.toString());
@@ -185,6 +186,18 @@ public class MainActivity extends Activity {
         public String setSmsAuto(boolean on) {
             SmsAuto.set(MainActivity.this, on);
             if (on) NotiListener.rebindIfNeeded(MainActivity.this);
+            return Store.config(MainActivity.this);
+        }
+
+        /** #72 quét tin nhắn ngân hàng cũ (7 hoặc 30 ngày): chưa có quyền đọc tin nhắn → hỏi quyền rồi quét. */
+        @JavascriptInterface
+        public String scanSms(int days) {
+            Store.put(MainActivity.this, "scanDays", String.valueOf(days));
+            if (SmsAuto.canReadSms(MainActivity.this)) SmsAuto.scan(MainActivity.this, days);
+            else {
+                Store.put(MainActivity.this, "smsScan", "Cho phép app đọc tin nhắn (Allow) để quét…");
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.READ_SMS"}, 5));
+            }
             return Store.config(MainActivity.this);
         }
 
@@ -510,6 +523,14 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 5) {   // #72 quyền đọc tin nhắn để quét tin ngân hàng cũ
+            int days = 30;
+            try { days = Integer.parseInt(Store.get(this, "scanDays", "30")); } catch (Exception ignored) {}
+            if (SmsAuto.canReadSms(this)) SmsAuto.scan(this, days);
+            else Store.put(this, "smsScan", "Chưa cho phép đọc tin nhắn nên chưa quét được. Bấm Quét lại và chọn Allow.");
+            if (web != null) web.evaluateJavascript("window.onResumeApp&&window.onResumeApp()", null);
+            return;
+        }
         if (Store.notifyOn(this)) QuickNotify.show(getApplicationContext(), null);
     }
 

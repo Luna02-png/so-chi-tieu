@@ -23,6 +23,8 @@ final class BankSms {
         String note = "";   // nội dung chuyển khoản (ND)
         String bank = "";   // tên ngân hàng / người gửi
         double bal = -1;    // số dư sau giao dịch (nếu tin có)
+        boolean hasBal;     // tin có số dư
+        String acct = "";   // tài khoản (đã che): "…8294" (#72)
     }
 
     /** Tên ngân hàng / ví hay gặp (người gửi tin, tiêu đề thông báo). */
@@ -76,6 +78,33 @@ final class BankSms {
     private static final Pattern REF = Pattern.compile("\\bref\\b\\s*[:\\-]?\\s*(.+)");
     private static final Pattern GDTXT = Pattern.compile("\\bgd\\s*:\\s*([a-z][a-z ]{2,}.*)");
     private static final Pattern PAREN = Pattern.compile("\\(([^()]{3,80})\\)");
+    // số tài khoản: "TK 560xxx8294", "SD TK 0071000123456", "Tai khoan: 1234xxx5678", "STK 0xxx1234"
+    private static final Pattern ACCT = Pattern.compile("\\b(?:so tk|stk|tk|tai khoan)(?: thanh toan| tt)?\\s*(?:so)?\\s*[:.]?\\s*([0-9][0-9x*.]{2,24}|[x*.]{2,}[0-9]{3,8})");
+
+    /** Tài khoản che bớt: chỉ giữ 4 số cuối ("560xxx8294" → "…8294"); không đủ số cuối → giữ nguyên dạng tin ("0601xxx"). */
+    static String acctOf(String low) {
+        Matcher a = ACCT.matcher(low);
+        while (a.find()) {
+            String g = a.group(1).replaceAll("[.]+$", "");
+            Matcher tail = Pattern.compile("([0-9]{3,})$").matcher(g);
+            if (tail.find()) { String d = tail.group(1); return "…" + d.substring(Math.max(0, d.length() - 4)); }
+            if (g.replaceAll("[^0-9]", "").length() >= 3) return g.toUpperCase(Locale.ROOT).replace('*', 'X');
+        }
+        return "";
+    }
+
+    /** Tên ngân hàng theo tên gói app (thông báo của app ngân hàng thường không ghi tên ngân hàng trong tiêu đề). */
+    static String pkgBank(String pkg) {
+        if (pkg == null) return null;
+        String[][] map = {{"bidv", "BIDV"}, {"vcb", "Vietcombank"}, {"vietcombank", "Vietcombank"}, {"vietinbank", "VietinBank"},
+                {"agribank", "Agribank"}, {"techcombank", "Techcombank"}, {"mbmobile", "MB Bank"}, {"mbbank", "MB Bank"}, {"acb", "ACB"},
+                {"vpbank", "VPBank"}, {"tpb", "TPBank"}, {"sacombank", "Sacombank"}, {"shb", "SHB"}, {"hdbank", "HDBank"}, {"vib", "VIB"},
+                {"ocb", "OCB"}, {"msb", "MSB"}, {"seabank", "SeABank"}, {"lpbank", "LPBank"}, {"lienviet", "LPBank"}, {"eximbank", "Eximbank"},
+                {"cake", "Cake"}, {"timo", "Timo"}, {"namabank", "Nam A Bank"}, {"pvcombank", "PVcomBank"}, {"kienlong", "Kienlongbank"}};
+        for (String tok : pkg.toLowerCase(Locale.ROOT).split("[.]"))
+            for (String[] m : map) if (tok.equals(m[0]) || (m[0].length() >= 5 && tok.startsWith(m[0]))) return m[1];   // tên ngắn (vib, acb…) phải đúng cả phần: "viber" không phải VIB
+        return null;
+    }
 
     /** title = người gửi tin / tiêu đề thông báo; text = nội dung; recv = lúc nhận (ms). */
     static Tx parse(String title, String text, long recv) {
@@ -115,7 +144,7 @@ final class BankSms {
             if (sb.start(1) >= at && sb.start(1) < end) continue;
             String g = sb.group(1).replaceAll("\\s", "");
             double v = num(g.replaceAll("^[+\\-]", ""));
-            if (v > 0) { x.bal = g.startsWith("-") ? -v : v; break; }
+            if (v > 0) { x.bal = g.startsWith("-") ? -v : v; x.hasBal = true; break; }
         }
         // nội dung chuyển khoản
         Matcher nd = ND.matcher(low);
@@ -130,6 +159,7 @@ final class BankSms {
         note = note.replaceAll("\\s*\\|.*$", "").replaceAll("[\\s.;,]+$", "").trim();
         if (note.length() > 200) note = note.substring(0, 200).trim();
         x.note = note;
+        x.acct = acctOf(low);
         return x;
     }
 

@@ -49,7 +49,9 @@ public class QuickAddActivity extends Activity {
 
     private boolean thu = false;
     private Button bChi, bThu, bSave;
-    private Spinner spCat, spMeth;
+    private Spinner spCat, spMeth, spPk;
+    private LinearLayout rowPk;                       // #72 "Vào sổ" khi chi Tiết kiệm (có nhiều sổ không kỳ hạn)
+    private final List<String> pkIds = new ArrayList<>();
     private EditText etNew, etAmt, etNote;
     private TextView btnCatList;
     private TextView tvMsg;
@@ -271,11 +273,42 @@ public class QuickAddActivity extends Activity {
         spMeth.setAdapter(darkAdapter(ms));
         int mi = ms.indexOf(Store.get(this, "method", "Tiền mặt"));
         if (mi >= 0) spMeth.setSelection(mi);
+        // #72 hàng "Vào sổ": chi danh mục Tiết kiệm mà sổ có nhiều sổ tiết kiệm không kỳ hạn → chọn sổ nhận tiền
+        rowPk = new LinearLayout(this);
+        rowPk.setGravity(Gravity.CENTER_VERTICAL);
+        rowPk.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lpPk = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        lpPk.setMargins(0, dp(8), 0, 0);
+        col.addView(rowPk, lpPk);
+        TextView tvPk = new TextView(this);
+        tvPk.setText("Vào sổ");
+        tvPk.setTextColor(INK);
+        tvPk.setTextSize(15);
+        rowPk.addView(tvPk, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        spPk = new Spinner(this);
+        spPk.setBackground(box(Color.WHITE, LINE));
+        spPk.setPadding(dp(6), dp(4), dp(6), dp(4));
+        spPk.setContentDescription("Vào sổ tiết kiệm");
+        LinearLayout.LayoutParams lpPs = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        lpPs.setMargins(dp(8), 0, 0, 0);
+        rowPk.addView(spPk, lpPs);
+        List<String> pkNames = new ArrayList<>();
+        try {
+            org.json.JSONArray pa = new org.json.JSONArray(Store.get(this, "pockets", "[]"));
+            for (int i = 0; i < pa.length(); i++) {
+                org.json.JSONObject o = pa.optJSONObject(i);
+                if (o == null) continue;
+                pkIds.add(o.optString("id"));
+                pkNames.add(o.optString("name"));
+            }
+        } catch (Exception ignored) { }
+        spPk.setAdapter(darkAdapter(pkNames));
         spCat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
                 boolean other = OTHER.equals(p.getItemAtPosition(pos));
                 showCatInput(other);
                 if (other) focusCatInput();
+                showPk();
             }
             @Override public void onNothingSelected(AdapterView<?> p) { }
         });
@@ -641,6 +674,15 @@ public class QuickAddActivity extends Activity {
         bThu.setBackground(box(isThu ? GREEN : Color.WHITE, isThu ? 0 : LINE));
         bThu.setTextColor(isThu ? Color.WHITE : INK);
         refreshCats();
+        showPk();
+    }
+
+    /** #72 hiện hàng "Vào sổ" khi: Chi + danh mục Tiết kiệm + sổ có từ 2 sổ tiết kiệm nhận thêm tiền trở lên. */
+    private void showPk() {
+        if (rowPk == null || spCat == null) return;
+        Object c = spCat.getSelectedItem();
+        boolean on = !thu && pkIds.size() >= 2 && c != null && BankSms.plain(String.valueOf(c)).contains("tiet kiem");
+        rowPk.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     private ArrayAdapter<String> darkAdapter(List<String> items) {
@@ -711,12 +753,14 @@ public class QuickAddActivity extends Activity {
         final String fCat = cat;
         final String note = etNote.getText().toString().trim();
         final String fMeth = spMeth != null && spMeth.getSelectedItem() != null ? String.valueOf(spMeth.getSelectedItem()) : null;
+        final String fPk = rowPk != null && rowPk.getVisibility() == View.VISIBLE && spPk.getSelectedItemPosition() >= 0 && spPk.getSelectedItemPosition() < pkIds.size()
+                ? pkIds.get(spPk.getSelectedItemPosition()) : null;
         final Context app = getApplicationContext();
         new Thread(() -> {
             String msg;
             boolean ok;
             try {
-                QuickAdd.Result r = QuickAdd.write(app, thu, amount, fCat, note, isNew, fMeth);
+                QuickAdd.Result r = QuickAdd.write(app, thu, amount, fCat, note, isNew, fMeth, fPk);
                 ok = r.ok;
                 msg = r.message;
             } catch (Exception e) {

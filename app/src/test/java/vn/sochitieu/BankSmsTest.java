@@ -67,4 +67,22 @@ public class BankSmsTest {
         BankSms.Tx c = BankSms.parse("BIDV", "TK 560xxx8294 tai BIDV -5,862,436VND vao 10:09 12/12/2026. So du:-4,627,869VND. ND: QR", RECV);
         assertNotEquals(BankSms.id(a), BankSms.id(c));
     }
+    @Test public void taiKhoanVaNganHangTheoApp() {   // #72
+        assertEquals("…8294", BankSms.parse("BIDV", "TK 560xxx8294 tai BIDV -5,862,436VND vao 10:08 12/12/2026. So du:1,234,567VND. ND: TT QR", RECV).acct);
+        assertEquals("…3456", BankSms.parse("Vietcombank", "SD TK 0071000123456 -150,000VND luc 12-12-2026 08:30:12. SD 3,045,228VND. Ref MB", RECV).acct);
+        assertEquals("…5678", BankSms.parse("Agribank", "Agribank: 10h08p 12/12 TK 1234xxx5678: -50,000VND (RUT TIEN ATM). SD: 450,000VND.", RECV).acct);
+        assertEquals("…1234", BankSms.parse("MBBank", "TK 0xxx1234|GD: -150,000VND 12/12/26 07:30 |SD: 2,000,000VND|ND: mua sach", RECV).acct);
+        assertEquals("", BankSms.parse("Timo", "Tài khoản Timo của bạn vừa nhận +300.000 đ lúc 10:01 12/12/2026. Nội dung: tien sua", RECV).acct);
+        BankSms.Tx b = BankSms.parse("BIDV", "TK 560xxx8294 tai BIDV -5,000VND vao 10:08 12/12/2026. So du:1,234,567VND.", RECV);
+        assertTrue(b.hasBal);
+        assertFalse(BankSms.parse("Timo", "Tài khoản Timo của bạn vừa nhận +300.000 đ lúc 10:01 12/12/2026", RECV).hasBal);
+        assertEquals("BIDV", BankSms.pkgBank("com.vnpay.bidv"));
+        assertEquals("Vietcombank", BankSms.pkgBank("com.VCB"));
+        assertEquals("Techcombank", BankSms.pkgBank("vn.com.techcombank.bb.app"));
+        assertEquals("ACB", BankSms.pkgBank("mobile.acb.com.vn"));
+        assertEquals("MB Bank", BankSms.pkgBank("com.mbmobile"));
+        assertNull(BankSms.pkgBank("com.viber.voip"));
+        assertNull(BankSms.pkgBank("com.facebook.katana"));
+        assertNull(BankSms.pkgBank("com.zing.zalo"));
+    }
 }

@@ -8,6 +8,8 @@
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <!-- #72 Quét lại tin nhắn ngân hàng cũ (chỉ khi người dùng bấm "Quét" trong Cài đặt › Ghi nhanh) -->
+  <uses-permission android:name="android.permission.READ_SMS" />
   <!-- Đọc tên + biểu tượng app của thông báo (chỉ các app có màn hình chính) -->
   <queries>
     <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>

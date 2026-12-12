@@ -28,8 +28,31 @@ const ymd2date = s => { const [y, m, d] = String(s).split('-').map(Number); retu
 /** Số ngày kiểu bảng tính (mốc 30/12/1899) — Google Sheets hiểu là ngày. */
 export const serial = s => { const [y, m, d] = String(s).split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5); };
 
+/**
+ * #72 Bảng "Số dư" (Excel sheet "Số dư", Google Sheet tab SO_DU): Tiền chi tiêu, từng sổ tiết kiệm (lãi suất, lãi đã cộng, đến hạn),
+ * tổng; tài khoản ngân hàng theo tin nhắn. b = fundBalances(...) của app; banks = bankBalances(...). Trả mảng hàng (aoa).
+ */
+export function fundSheet(b, { banks = [], now = new Date(), bookName = '' } = {}) {
+  if (!b) return null;
+  const dmy = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '';
+  const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
+  const ps = (b.pockets || []).filter(p => !p.closed);
+  const out = [['SỐ DƯ' + (bookName ? ' — ' + bookName : '') + ' (app tự tính, cập nhật lúc ' + hm(now.toISOString ? now.toISOString() : now) + ')'], [],
+    ['Quỹ / Sổ', 'Loại', 'Lãi suất (%/năm)', 'Số dư', 'Lãi đã cộng', 'Đến hạn', 'Ghi chú'],
+    ['Tiền chi tiêu', 'Tiền để tiêu', '', Number(b.spend) || 0, '', '', '']];
+  for (const p of ps) out.push([p.name, p.kind === 'term' ? 'Có kỳ hạn ' + (p.termM || '?') + ' tháng' : 'Lãi hằng ngày', Number(p.rate) || 0, Number(p.bal) || 0, Number(p.interest) || 0,
+    p.kind === 'term' ? dmy(p.maturity) : '', p.kind === 'term' ? 'kỳ này từ ' + dmy(p.start) + (p.renewed ? ' · đã tự gửi tiếp ' + p.renewed + ' kỳ' : '') + ' · lãi đến hạn ≈ ' + (Number(p.atMaturity) || 0).toLocaleString('vi-VN') : '']);
+  out.push(['Tổng tiết kiệm', ps.length + ' sổ', '', Number(b.save) || 0, Number(b.interest) || 0, '', ''],
+    ['Tổng cộng', 'Tiền chi tiêu + Tiết kiệm', '', Math.round(((Number(b.spend) || 0) + (Number(b.save) || 0)) * 100) / 100, '', '', '']);
+  if (banks.length) {
+    out.push([], ['Tài khoản ngân hàng (theo tin nhắn)', 'Tài khoản', '', 'Số dư', '', 'Lúc', '']);
+    for (const x of banks) out.push([x.bank || 'Ngân hàng', x.acct || '', '', Number(x.bal) || 0, '', hm(x.at), '']);
+  }
+  return out;
+}
+
 /* ---------------- Excel ---------------- */
-export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', year = new Date().getFullYear() } = {}) {
+export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', year = new Date().getFullYear(), funds = null } = {}) {
   const S = summarize(rows, year);
   const wb = XLSX.utils.book_new();
 
@@ -61,6 +84,12 @@ export function buildXlsx(rows, { bookName = 'Sổ chi tiêu', scopeLabel = '', 
   for (const r of pctRows) { const c = ws2[XLSX.utils.encode_cell({ r, c: 2 })]; if (c) c.z = '0.0%'; }
   ws2['!cols'] = [{ wch: 28 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
   XLSX.utils.book_append_sheet(wb, ws2, 'Tổng hợp');
+  if (Array.isArray(funds) && funds.length) {   // #72 sheet "Số dư"
+    const ws3 = XLSX.utils.aoa_to_sheet(funds);
+    for (const k of Object.keys(ws3)) { if (k[0] === '!') continue; const cell = ws3[k], c = XLSX.utils.decode_cell(k).c; if (typeof cell.v === 'number') cell.z = c === 2 ? '0.##' : Number.isInteger(cell.v) ? '#,##0' : '#,##0.##'; }
+    ws3['!cols'] = [{ wch: 30 }, { wch: 22 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 48 }];
+    XLSX.utils.book_append_sheet(wb, ws3, 'Số dư');
+  }
   return XLSX.write(wb, { type: 'base64', bookType: 'xlsx', compression: true });
 }
 export const parseXlsx = b64 => XLSX.read(b64, { type: 'base64', cellDates: true });
@@ -189,6 +218,22 @@ export async function gsShare(token, gs, emails, { bookName = '', ownerName = ''
   return { ...gs, shared: ok.sort() };
 }
 
+/** #72 Tab SO_DU: có rồi thì dùng, chưa có thì thêm (định dạng số tiền, cột rộng, dòng tiêu đề đậm). */
+async function ensureSoDu(token, gs) {
+  if (gs.soDu != null) return gs;
+  const meta = await gapi(token, `${API}/${gs.id}?fields=sheets.properties(sheetId,title)`, null, 'GET');
+  const hit = (meta.sheets || []).find(x => x.properties.title === 'SO_DU');
+  if (hit) return { ...gs, soDu: hit.properties.sheetId };
+  const r = await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: [{ addSheet: { properties: { title: 'SO_DU' } } }] });
+  const id = r.replies[0].addSheet.properties.sheetId;
+  const col = (c0, c1, pattern) => ({ repeatCell: { range: { sheetId: id, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern } } }, fields: 'userEnteredFormat.numberFormat' } });
+  await gapi(token, `${API}/${gs.id}:batchUpdate`, { requests: [col(3, 5, '#,##0'), col(2, 3, '0.##'),
+    { repeatCell: { range: { sheetId: id, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 12 } } }, fields: 'userEnteredFormat.textFormat' } },
+    { updateDimensionProperties: { range: { sheetId: id, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 }, properties: { pixelSize: 240 }, fields: 'pixelSize' } },
+    { updateDimensionProperties: { range: { sheetId: id, dimension: 'COLUMNS', startIndex: 6, endIndex: 7 }, properties: { pixelSize: 380 }, fields: 'pixelSize' } }] });
+  return { ...gs, soDu: id };
+}
+
 /**
  * Ghi lại toàn bộ dữ liệu sổ vào file (ghi đè, nên luôn khớp với app). Công thức trong file tự tính phần còn lại.
  * opt: { title, group, ownerEmail, ownerName, bookName, catsOut, catsIn, methods, people, share: [email thành viên] }
@@ -197,8 +242,12 @@ export async function gsSync(token, gs, rows, opt = {}) {
   const now = opt.now || new Date();
   gs = await ensureTemplate(token, gs, { title: opt.title || 'QUẢN LÝ CHI TIÊU', today: serialOf(ymd(now)), group: !!opt.group, ownerEmail: opt.ownerEmail || '' });
   const d = dataRanges(rows, opt);
-  await gapi(token, `${API}/${gs.id}/values:batchClear`, { ranges: d.clear });
-  await gapi(token, `${API}/${gs.id}/values:batchUpdate`, { valueInputOption: 'RAW', data: d.data });
+  // #72 tab SO_DU (số dư, sổ tiết kiệm, tài khoản ngân hàng theo tin nhắn) — tạo thêm 1 lần, mỗi lần đồng bộ ghi đè
+  const fs = Array.isArray(opt.funds) && opt.funds.length ? opt.funds : null;
+  if (fs) { try { gs = await ensureSoDu(token, gs); } catch (e) { /* lần sau thử lại */ } }
+  const soDu = fs && gs.soDu != null;
+  await gapi(token, `${API}/${gs.id}/values:batchClear`, { ranges: soDu ? d.clear.concat(['SO_DU!A1:G80']) : d.clear });
+  await gapi(token, `${API}/${gs.id}/values:batchUpdate`, { valueInputOption: 'RAW', data: soDu ? d.data.concat([{ range: 'SO_DU!A1', values: fs.concat([[], ['Tab này app ghi lại mỗi lần đồng bộ (sửa ở đây không đổi sổ). Chỉnh số dư trong app: Cài đặt › Số dư.']]) }]) : d.data });
   // File nằm trong thư mục "A_QUẢN LÝ CHI TIÊU" (file tạo trước đây cũng được chuyển vào)
   if (!gs.folder) {
     try { const f = await ensureFolder(token, opt.folder || ''); await moveToFolder(token, gs.id, f); gs = { ...gs, folder: f }; } catch (e) { /* lần sau thử lại */ }

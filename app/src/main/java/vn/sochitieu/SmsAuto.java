@@ -2,6 +2,9 @@ package vn.sochitieu;
 
 import android.app.Notification;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.service.notification.StatusBarNotification;
@@ -36,7 +39,9 @@ import java.util.concurrent.TimeUnit;
  * Đọc qua quyền "Truy cập thông báo" (NotiListener, đã dùng cho bảng màn hình khoá) — không cần quyền đọc SMS.
  * Khoản tự ghi: đúng giờ giao dịch trong tin, phương thức "Ngân hàng", danh mục "Chưa phân loại" (người dùng tự chọn sau),
  * nội dung = ND trong tin, auto = "sms", bank = tên ngân hàng. Cùng 1 giao dịch báo nhiều lần chỉ ghi 1 lần (mã cố định);
- * đã tự ghi tay khoản cùng loại, cùng số tiền trong vòng 3 giờ → không ghi nữa.
+ * đã ghi tay khoản cùng loại, cùng số tiền, cùng ngày bằng ngân hàng/thẻ/ví (hoặc tiền mặt trong vòng 3 giờ) → không ghi nữa.
+ * #72: ghi thêm tài khoản (che, "…8294"), số dư sau giao dịch (bankBal), đoán danh mục theo nội dung (CatGuess, cg = true);
+ * quét lại tin nhắn ngân hàng cũ 7/30 ngày (cần quyền đọc tin nhắn, người dùng tự bấm).
  */
 final class SmsAuto {
     private SmsAuto() {}
@@ -73,7 +78,14 @@ final class SmsAuto {
             String title = str(n.extras.getCharSequence(Notification.EXTRA_TITLE));
             if (title.isEmpty()) title = str(n.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
             // app khác tin nhắn: chỉ nhận app ngân hàng (tên gói / tiêu đề có tên ngân hàng)
-            if (!sms && BankSms.bankIn(title) == null && !pkg.toLowerCase(Locale.ROOT).contains("bank") && !pkg.contains("bidv") && !pkg.contains("vcb")) return;
+            String pb = BankSms.pkgBank(pkg);
+            if (!sms && BankSms.bankIn(title) == null && pb == null && !pkg.toLowerCase(Locale.ROOT).contains("bank")) return;
+            // #72 thông báo của app ngân hàng hay chỉ ghi "Biến động số dư" → lấy tên ngân hàng theo app (tên gói / tên app trên máy)
+            if (!sms && BankSms.bankIn(title) == null) {
+                String lb = pb;
+                if (lb == null) try { lb = c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ignored) {}
+                if (lb != null && !lb.isEmpty()) title = lb;
+            }
             final List<String[]> msgs = new ArrayList<>();   // {người gửi, nội dung, lúc nhận}
             Parcelable[] ms = null;
             try { ms = n.extras.getParcelableArray(Notification.EXTRA_MESSAGES); } catch (Exception ignored) {}
@@ -81,6 +93,11 @@ final class SmsAuto {
                 for (Parcelable p : ms) if (p instanceof Bundle) {
                     Bundle b = (Bundle) p;
                     String who = str(b.getCharSequence("sender"));
+                    if (who.isEmpty() && Build.VERSION.SDK_INT >= 28) try {   // Android mới: người gửi nằm trong "sender_person"
+                        Object pp = b.getParcelable("sender_person");
+                        if (pp instanceof android.app.Person) who = str(((android.app.Person) pp).getName());
+                    } catch (Exception ignored) {}
+                    if (!sms && BankSms.bankIn(who) == null) who = title;
                     msgs.add(new String[]{who.isEmpty() ? title : who, str(b.getCharSequence("text")), String.valueOf(b.getLong("time", s.getPostTime()))});
                 }
             } else {
@@ -136,35 +153,44 @@ final class SmsAuto {
         }
     }
 
-    static void write(Context c, BankSms.Tx x) throws Exception {
+    /** Kết quả ghi: đã ghi thêm / đã có (bỏ qua) / chưa đăng nhập. */
+    static final int ADDED = 1, SKIP = 0, NO_LOGIN = -1;
+
+    static int write(Context c, BankSms.Tx x) throws Exception {
         String id = BankSms.id(x);
-        if (seen(c, id)) return;
+        if (seen(c, id)) return SKIP;
         FirebaseUser u = Fb.auth(c).getCurrentUser();
         String bookId = Store.get(c, "bookId", "");
-        if (u == null || bookId.isEmpty()) { android.util.Log.i("SoChiTieuSms", "chua dang nhap, de lan sau"); return; }   // chưa đăng nhập / chưa mở sổ: để lần sau (tin còn trên thanh thông báo)
+        if (u == null || bookId.isEmpty()) { android.util.Log.i("SoChiTieuSms", "chua dang nhap, de lan sau"); return NO_LOGIN; }   // chưa đăng nhập / chưa mở sổ: để lần sau (tin còn trên thanh thông báo)
         CollectionReference col = Fb.db(c).collection("books").document(bookId).collection("tx");
         DocumentReference ref = col.document(id);
         try {   // đã ghi rồi (máy khác, hoặc bộ nhớ app bị xoá) → không ghi đè chỗ người dùng đã sửa
             DocumentSnapshot d = Tasks.await(ref.get(), 8, TimeUnit.SECONDS);
-            if (d.exists()) { markSeen(c, id); return; }
+            if (d.exists()) { markSeen(c, id); return SKIP; }
         } catch (Exception ignored) {}
         String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(x.time));
         Object amount = x.amount == Math.floor(x.amount) ? (Object) (long) x.amount : (Object) x.amount;
-        try {   // đã có khoản cùng loại, cùng số tiền gần giờ đó (tự ghi tay ≤ 3 giờ, tự ghi từ tin khác ≤ 15 phút) → bỏ qua
+        try {   // đã có khoản cùng loại, cùng số tiền, cùng ngày → bỏ qua (#72):
+                //  · ghi tay bằng ngân hàng / thẻ / ví (không phải tiền mặt): cùng ngày là đủ (người dùng hay ghi muộn, giờ ghi ≠ giờ giao dịch)
+                //  · ghi tay tiền mặt: chỉ khi gần giờ đó (≤ 3 giờ) như trước · khoản tự ghi từ tin khác: ≤ 15 phút
             QuerySnapshot q = Tasks.await(col.whereEqualTo("date", date).whereEqualTo("amount", amount).get(), 8, TimeUnit.SECONDS);
             for (DocumentSnapshot d : q.getDocuments()) {
                 if (!(x.thu ? "thu" : "chi").equals(d.getString("type"))) continue;
                 long at = parseIso(d.get("at"));
                 boolean auto = d.get("auto") != null;
-                if (at > 0 && Math.abs(at - x.time) <= (auto ? 15 * 60000L : 3 * 3600000L)) { markSeen(c, id); return; }
+                boolean cash = BankSms.plain(d.getString("method")).contains("tien mat");
+                if (!auto && !cash) { markSeen(c, id); return SKIP; }
+                if (at > 0 && Math.abs(at - x.time) <= (auto ? 15 * 60000L : 3 * 3600000L)) { markSeen(c, id); return SKIP; }
             }
         } catch (Exception ignored) {}
+        String cat = CatGuess.guess(x.note, x.thu, QuickAdd.categories(c, x.thu));
         String method = "Ngân hàng";
         for (String m : QuickAdd.methods(c)) if (BankSms.plain(m).contains("ngan hang")) { method = m; break; }
         Map<String, Object> d = new HashMap<>();
         d.put("type", x.thu ? "thu" : "chi");
         d.put("amount", amount);
-        d.put("cat", CAT);
+        d.put("cat", cat == null ? CAT : cat);
+        if (cat != null) d.put("cg", true);                                  // app đoán danh mục (người dùng sửa lại được)
         d.put("note", QuickAdd.trim(x.note, 300));
         d.put("who", QuickAdd.trim(Store.get(c, "name", ""), 60));
         d.put("method", QuickAdd.trim(method, 40));
@@ -175,9 +201,11 @@ final class SmsAuto {
         d.put("updatedAt", iso(System.currentTimeMillis()));
         d.put("auto", "sms");
         d.put("bank", QuickAdd.trim(x.bank, 40));
+        if (!x.acct.isEmpty()) d.put("acct", QuickAdd.trim(x.acct, 16));
+        if (x.hasBal) d.put("bankBal", x.bal == Math.floor(x.bal) ? (Object) (long) x.bal : (Object) x.bal);   // số dư tài khoản sau giao dịch
         com.google.android.gms.tasks.Task<Void> t = ref.set(d);
         markSeen(c, id);
-        String what = (x.thu ? "+" : "−") + QuickAdd.money(x.amount) + " ₫ · " + x.bank + " · " + new SimpleDateFormat("HH:mm dd/MM", Locale.US).format(new Date(x.time));
+        String what = (x.thu ? "+" : "−") + QuickAdd.money(x.amount) + " ₫ · " + x.bank + (x.acct.isEmpty() ? "" : " " + x.acct) + " · " + new SimpleDateFormat("HH:mm dd/MM", Locale.US).format(new Date(x.time));
         Store.put(c, "smsLast", what);
         android.util.Log.i("SoChiTieuSms", "tu ghi " + what);
         if (!Store.get(c, "url", "").isEmpty()) {   // đồng bộ Apps Script (mục Nâng cao) như khoản ghi nhanh
@@ -188,6 +216,44 @@ final class SmsAuto {
             Api.addRow(c, sr);
         }
         try { Tasks.await(t, 6, TimeUnit.SECONDS); } catch (Exception ignored) {}   // mất mạng: Firestore tự gửi sau
+        return ADDED;
+    }
+
+    static boolean canReadSms(Context c) {
+        return c.checkSelfPermission("android.permission.READ_SMS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** #72 Quét lại tin nhắn ngân hàng trong `days` ngày qua (người dùng tự bấm, cần quyền đọc tin nhắn) → ghi các giao dịch chưa có. */
+    static void scan(Context c, int days) {
+        final Context app = c.getApplicationContext();
+        final int dd = days <= 7 ? 7 : 30;
+        Store.put(app, "smsScan", "Đang quét tin nhắn " + dd + " ngày qua…");
+        EX.execute(() -> {
+            int found = 0, added = 0, skip = 0;
+            boolean login = true;
+            try (Cursor cur = app.getContentResolver().query(Uri.parse("content://sms/inbox"), new String[]{"address", "body", "date"},
+                    "date>=?", new String[]{String.valueOf(System.currentTimeMillis() - dd * 86400000L)}, "date ASC")) {
+                while (cur != null && cur.moveToNext()) {
+                    String a = cur.getString(0), b = cur.getString(1);
+                    long t = cur.getLong(2);
+                    if (b == null) continue;
+                    if (BankSms.bankIn(a) == null && BankSms.bankIn(b.substring(0, Math.min(b.length(), 60))) == null) continue;   // chỉ tin của ngân hàng
+                    BankSms.Tx x = BankSms.parse(a, b, t);
+                    if (x == null) continue;
+                    found++;
+                    int r = write(app, x);
+                    if (r == ADDED) added++; else if (r == SKIP) skip++; else { login = false; break; }
+                }
+                Store.put(app, "smsScan", !login ? "Chưa đăng nhập: mở app, đăng nhập rồi quét lại."
+                        : found == 0 ? "Đã quét " + dd + " ngày: không thấy tin biến động số dư nào. Nếu chắc là có, kiểm tra quyền SMS của app trong Settings › Apps › Sổ chi tiêu › Permissions."
+                        : "Đã quét " + dd + " ngày: đọc được " + found + " tin ngân hàng · ghi thêm " + added + " khoản · " + skip + " khoản đã có nên bỏ qua.");
+            } catch (SecurityException se) {
+                Store.put(app, "smsScan", "Chưa có quyền đọc tin nhắn nên chưa quét được.");
+            } catch (Exception e) {
+                Store.put(app, "smsScan", "Quét chưa xong: " + e.getMessage());
+            }
+            android.util.Log.i("SoChiTieuSms", "quet " + dd + " ngay: " + Store.get(app, "smsScan", ""));
+        });
     }
 
     /** Lúc kết nối lại: đọc các thông báo ngân hàng còn trên máy (lỡ khi app bị tắt). */

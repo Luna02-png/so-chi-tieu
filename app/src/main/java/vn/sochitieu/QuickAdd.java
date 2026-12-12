@@ -151,11 +151,25 @@ final class QuickAdd {
         return out;
     }
 
+    private static void addCat(Context c, boolean thu, String cat, String bookId) {
+        List<String> cur = new ArrayList<>(Store.list(c, thu ? "catsIn" : "catsOut"));
+        if (!cur.contains(cat)) {
+            cur.add(cat);
+            Store.put(c, thu ? "catsIn" : "catsOut", new org.json.JSONArray(cur).toString());
+        }
+        Fb.db(c).collection("books").document(bookId).update(thu ? "catsIn" : "catsOut", FieldValue.arrayUnion(cat));
+    }
+
     static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory) throws Exception {
         return write(c, thu, amount, cat, note, newCategory, null);
     }
 
     static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory, String method) throws Exception {
+        return write(c, thu, amount, cat, note, newCategory, method, null);
+    }
+
+    /** pk = mã sổ tiết kiệm nhận tiền (chi Tiết kiệm, #72); null / "" = sổ chung. */
+    static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory, String method, String pk) throws Exception {
         amount = Math.round(amount * 100) / 100.0;   // số lẻ tối đa 2 chữ số
         if (amount <= 0) return new Result(false, "Số tiền không hợp lệ");
         FirebaseUser u = Fb.auth(c).getCurrentUser();
@@ -164,13 +178,53 @@ final class QuickAdd {
         cat = trim(cat == null || cat.trim().isEmpty() ? "Khác" : cat.trim(), 60);
         String id = Store.newId();
         String date = Store.today();
+        Object amtObj = amount == Math.floor(amount) ? (Object) (long) amount : (Object) amount;
+        String meth = trim(method != null && !method.trim().isEmpty() ? method.trim() : Store.get(c, "method", "Tiền mặt"), 40);
+        // #72 hôm nay app đã tự ghi từ tin ngân hàng đúng khoản này (cùng loại, cùng số tiền) mà còn "Chưa phân loại" / app đoán
+        //      → ghi danh mục, nội dung vào khoản đó (không thêm dòng trùng). Trả tiền mặt thì không phải giao dịch ngân hàng → ghi như thường.
+        if (!BankSms.plain(meth).contains("tien mat")) {
+            try {
+                com.google.firebase.firestore.QuerySnapshot q = Tasks.await(Fb.db(c).collection("books").document(bookId).collection("tx")
+                        .whereEqualTo("date", date).whereEqualTo("amount", amtObj).get(), 4, TimeUnit.SECONDS);
+                for (com.google.firebase.firestore.DocumentSnapshot x : q.getDocuments()) {
+                    if (!(thu ? "thu" : "chi").equals(x.getString("type")) || x.get("auto") == null) continue;
+                    if (!SmsAuto.CAT.equals(x.getString("cat")) && x.get("cg") == null) continue;
+                    SimpleDateFormat iso0 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+                    iso0.setTimeZone(TimeZone.getTimeZone("UTC"));
+                    Map<String, Object> up = new HashMap<>();
+                    up.put("cat", cat);
+                    if (note != null && !note.trim().isEmpty()) up.put("note", trim(note, 300));
+                    up.put("who", trim(Store.get(c, "name", ""), 60));
+                    up.put("method", meth);
+                    up.put("updatedAt", iso0.format(new Date()));
+                    up.put("cg", FieldValue.delete());
+                    if (!thu && pk != null && !pk.isEmpty()) up.put("pk", trim(pk, 40));
+                    Task<Void> t2 = x.getReference().update(up);
+                    if (newCategory) addCat(c, thu, cat, bookId);
+                    if (!Store.get(c, "url", "").isEmpty()) {   // Apps Script (Nâng cao): ghi đè đúng dòng đó
+                        JSONObject sr = new JSONObject();
+                        Map<String, Object> all = x.getData() == null ? new HashMap<>() : new HashMap<>(x.getData());
+                        all.putAll(up);
+                        all.remove("cg");
+                        for (Map.Entry<String, Object> e : all.entrySet()) sr.put(e.getKey(), e.getValue());
+                        sr.put("id", x.getId());
+                        Api.flush(c);
+                        Api.addRow(c, sr);
+                    }
+                    String bank = x.getString("bank");
+                    String what = (thu ? "+" : "−") + money(amount) + " ₫ · " + cat;
+                    try { Tasks.await(t2, 6, TimeUnit.SECONDS); } catch (Exception ignored) {}
+                    return new Result(true, "✓ " + Store.hhmm() + " đã ghi vào khoản app tự ghi" + (bank == null || bank.isEmpty() ? "" : " từ " + bank) + ": " + what);
+                }
+            } catch (Exception ignored) {}   // mất mạng / chậm: ghi như thường
+        }
         Map<String, Object> d = new HashMap<>();
         d.put("type", thu ? "thu" : "chi");
-        d.put("amount", amount == Math.floor(amount) ? (Object) (long) amount : (Object) amount);   // số chẵn vẫn lưu kiểu số nguyên như trước
+        d.put("amount", amtObj);   // số chẵn vẫn lưu kiểu số nguyên như trước
         d.put("cat", cat);
         d.put("note", trim(note == null ? "" : note, 300));
         d.put("who", trim(Store.get(c, "name", ""), 60));
-        d.put("method", trim(method != null && !method.trim().isEmpty() ? method.trim() : Store.get(c, "method", "Tiền mặt"), 40));
+        d.put("method", meth);
         d.put("date", date);
         d.put("month", date.substring(0, 7));
         d.put("by", u.getUid());
@@ -179,17 +233,11 @@ final class QuickAdd {
         String now = iso.format(new Date());
         d.put("at", now);
         d.put("updatedAt", now);
+        if (!thu && pk != null && !pk.isEmpty()) d.put("pk", trim(pk, 40));
         Task<Void> t = Fb.db(c).collection("books").document(bookId).collection("tx").document(id).set(d);
 
         // Danh mục mới ("Khác…") → thêm vào danh sách của sổ để lần sau chọn được luôn
-        if (newCategory) {
-            List<String> cur = new ArrayList<>(Store.list(c, thu ? "catsIn" : "catsOut"));
-            if (!cur.contains(cat)) {
-                cur.add(cat);
-                Store.put(c, thu ? "catsIn" : "catsOut", new org.json.JSONArray(cur).toString());
-            }
-            Fb.db(c).collection("books").document(bookId).update(thu ? "catsIn" : "catsOut", FieldValue.arrayUnion(cat));
-        }
+        if (newCategory) addCat(c, thu, cat, bookId);
 
         // Đồng bộ sang file Google Sheet có Apps Script (mục Nâng cao) nếu sổ đang bật
         if (!Store.get(c, "url", "").isEmpty()) {

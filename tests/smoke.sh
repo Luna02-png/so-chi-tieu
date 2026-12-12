@@ -206,6 +206,9 @@ adb logcat -d | grep SoChiTieuSms | tail -8 | tee smoke/sms-log.txt
 if grep -q "doc duoc chi 50.000 BIDV | smoke test" smoke/sms-log.txt && ! grep -q "VIETTEL\|100.000" smoke/sms-log.txt; then echo "TU_GHI_TIN_NGAN_HANG_DOC_DUNG" | tee -a smoke/result.txt
 else echo "TU_GHI_TIN_NGAN_HANG_KHONG_DOC_DUOC" | tee -a smoke/result.txt; exit 1; fi
 adb shell cmd notification cancel com.android.shell smsbank >/dev/null 2>&1 || true; adb shell cmd notification cancel com.android.shell smsqc >/dev/null 2>&1 || true
+# #72 Quét tin nhắn ngân hàng cũ: app khai báo quyền đọc tin nhắn (chỉ hỏi khi người dùng bấm "Quét"), chưa được cấp sẵn
+if adb shell dumpsys package $PKG | grep -q "android.permission.READ_SMS"; then echo "QUET_TIN_CU_CO_KHAI_BAO_QUYEN_DOC_TIN" | tee -a smoke/result.txt
+else echo "QUET_TIN_CU_THIEU_QUYEN_DOC_TIN" | tee -a smoke/result.txt; exit 1; fi
 # Chạm vào thông báo → mở khoá → mở luôn app của thông báo. App phụ TestNoti đăng thông báo "BamDeMoAppThu";
 # chạm thì phải mở màn hình Opened của app đó (Android 14: app gửi lệnh mở phải cho phép rõ ràng, không thì bị chặn)
 adb install -r TestNoti.apk >/dev/null 2>&1; adb shell pm grant vn.sochitieu.testnoti android.permission.POST_NOTIFICATIONS || true
