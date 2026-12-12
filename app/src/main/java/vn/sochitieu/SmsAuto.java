@@ -245,7 +245,7 @@ final class SmsAuto {
                     if (r == ADDED) added++; else if (r == SKIP) skip++; else { login = false; break; }
                 }
                 Store.put(app, "smsScan", !login ? "Chưa đăng nhập: mở app, đăng nhập rồi quét lại."
-                        : found == 0 ? "Đã quét " + dd + " ngày: không thấy tin biến động số dư nào. Nếu chắc là có, kiểm tra quyền SMS của app trong Settings › Apps › Sổ chi tiêu › Permissions."
+                        : found == 0 ? "Đã quét " + dd + " ngày: không thấy tin biến động số dư nào. Nếu chắc là có, kiểm tra quyền SMS của app trong Settings › Apps › Sổ chi tiêu › Permissions (máy Xiaomi: cho phép thêm mục tin nhắn thông báo / dịch vụ nếu có)."
                         : "Đã quét " + dd + " ngày: đọc được " + found + " tin ngân hàng · ghi thêm " + added + " khoản · " + skip + " khoản đã có nên bỏ qua.");
             } catch (SecurityException se) {
                 Store.put(app, "smsScan", "Chưa có quyền đọc tin nhắn nên chưa quét được.");
