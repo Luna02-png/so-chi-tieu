@@ -717,7 +717,7 @@ try {
       'ô Số dư (Ghi chép/Sổ ghi): Tiết kiệm hiện tổng + từng sổ (tên, lãi suất / kỳ hạn, số tiền): ' + fg.replace(/\s+/g, ' ').slice(0, 120)); }
     await A.showFor('#amt'); await A.click('#tOut'); await A.fill('#amt', '300000'); await A.click('#cats [data-c="Tiết kiệm"]');
     ok(await A.isVisible('#pkRow') && /^Tiết kiệm chung( · 4,5%\/năm)? · [\d.]+ ₫\|Ví sinh lời · 4,8%\/năm · 500\.000 ₫$/.test((await A.locator('#pkSel option').allTextContents()).join('|')) && /Sổ có kỳ hạn \(Sổ VCB 6 tháng\) không gửi thêm/.test(await text(A, '#pkNote')), 'ghi Chi "Tiết kiệm" → có ô "Vào sổ tiết kiệm" (chỉ sổ lãi hằng ngày; sổ kỳ hạn không bỏ thêm được)');
-    await A.selectOption('#pkSel', { label: 'Ví sinh lời · 4,8%/năm' }); await A.fill('#note', 'bo vi sinh loi'); await A.click('#save');
+    await A.selectOption('#pkSel', await A.evaluate(() => [...document.querySelectorAll('#pkSel option')].find(o => /Ví sinh lời/.test(o.textContent)).value)); await A.fill('#note', 'bo vi sinh loi'); await A.click('#save');
     await waitText(A, '#fdSpendG', /^170\.000/);
     await A.showFor('#pkList'); await waitText(A, '#pkList', /800\.000/);
     ok(/34\.067\.764/.test(await text(A, '#fdSaveG')), 'chi "Tiết kiệm" 300.000 vào Ví sinh lời → sổ đó 800.000, Tiền chi tiêu 170.000, tổng Tiết kiệm 34.067.764');
