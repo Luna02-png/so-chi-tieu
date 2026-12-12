@@ -792,6 +792,20 @@ try {
     await A.fill('#fdSave', '23.000.000'); await A.click('#fdSet');
     await waitText(A, '#fdSaveG', /23\.700\.000/);
     ok(/Ví sinh lời/.test(await text(A, '#pkList')) && /700\.000/.test(await text(A, '#pkList')) && /^10\.280\.000/.test(await text(A, '#fdSpendG')), 'Chỉnh số dư sổ chung = 23.000.000 → Ví sinh lời giữ nguyên 700.000, tổng 23.700.000; sổ đã đóng bỏ khỏi danh sách');
+    // #67 Gộp vào sổ khác: Ví sinh lời (700.000) gộp vào Tiết kiệm chung → Ví đóng, sổ chung +700.000, tổng Tiết kiệm và Tiền chi tiêu không đổi
+    { const vid3 = await A.evaluate(() => [...document.querySelectorAll('#pkList .pkr')].find(r => /Ví sinh lời/.test(r.textContent)).dataset.pk);
+      await A.click(`[data-pk-merge="${vid3}"]`);
+      ok((await A.locator('#pkMgTo option').allTextContents()).join('|').startsWith('Tiết kiệm chung · 23.000.000') && (await A.inputValue('#pkMgAmt')) === '700.000' && /sẽ đóng sau khi gộp/.test(await text(A, '#pkList')),
+        'bấm "Gộp vào sổ khác" ở Ví sinh lời → chọn sổ nhận (Tiết kiệm chung), số tiền điền sẵn 700.000, nhắc sổ sẽ đóng');
+      await A.click(`[data-pk-mgok="${vid3}"]`);
+      await waitText(A, '#pkList', /Đã đóng: .*Ví sinh lời/);
+      ok(/23\.700\.000/.test(await text(A, '#pkList')) && /23\.700\.000/.test(await text(A, '#fdSaveG')) && /^10\.280\.000/.test(await text(A, '#fdSpendG')) && /Gộp Ví sinh lời vào Tiết kiệm chung/.test(await text(A, '#mvList')) && (await A.locator('#mvList > div', { hasText: 'Gộp Ví sinh lời' }).count()) === 1 && await A.locator('[data-pk-merge]').count() === 0,
+        'gộp xong: Ví sinh lời đóng, Tiết kiệm chung 23.700.000, tổng Tiết kiệm và Tiền chi tiêu (10.280.000) không đổi, lịch sử 1 dòng "Gộp Ví sinh lời vào Tiết kiệm chung", không tính thu/chi');
+      const pm = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 10, 12).getTime();
+        const f = { since: L(2026, 1, 1), spend: 1000000, save: 2000000, pockets: [{ id: 'b', name: 'Ví', kind: 'daily', since: L(2026, 1, 1), bal: 500000, rates: [] }],
+          moves: [{ id: 'm1', from: 'save', amount: 300000, note: 'Gộp Tiết kiệm chung vào Ví', at: L(2026, 1, 5, 9), mg: 'b' }, { id: 'm2', from: 'spend', pk: 'b', amount: 300000, note: 'Gộp Tiết kiệm chung vào Ví', at: L(2026, 1, 5, 9), mg: 'main' }] };
+        const r = DB.fundBalances(f, [], now); return [r.spend, r.save, r.pockets[0].bal, r.pockets[1].bal]; });
+      ok(JSON.stringify(pm) === '[1000000,2500000,1700000,800000]', 'gộp 300.000 từ sổ chung sang Ví: sổ chung −300.000, Ví +300.000, Tiền chi tiêu không đổi: ' + JSON.stringify(pm)); }
     const tm = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString();
       const f = { since: L(2026, 1, 1), spend: 0, save: 0, pockets: [{ id: 'v', name: 'VCB', kind: 'term', since: L(2026, 1, 1), bal: 10000000, start: '2026-01-15', termM: 3, rates: [{ at: L(2026, 1, 1), r: 6 }] }] };
       const b = DB.fundBalances(f, [], new Date(2026, 6, 20, 12).getTime()), p = b.pockets[1];

@@ -489,6 +489,29 @@ export function closePocket(bookId, f, id, got, sv) {
   });
 }
 
+/**
+ * Gộp sổ (#67): chuyển tiền sổ src sang sổ lãi hằng ngày dst ('' = sổ chung), không tính thu / chi.
+ * src là sổ thêm → đóng sổ đó (như "Rút & đóng sổ", got = số chuyển sang, sv = số trong sổ) rồi bỏ got vào dst;
+ * src là sổ chung → rút got khỏi sổ chung rồi bỏ vào dst (sổ chung vẫn còn). Hai lần chuyển cùng lúc → Tiền chi tiêu không đổi.
+ */
+export function mergePocket(bookId, f, src, dst, got, sv) {
+  const at = new Date().toISOString(), ps = f.pockets || [];
+  const nm = id => id ? ((ps.find(x => x.id === id) || {}).name || 'Sổ tiết kiệm') : (f.mainName || 'Tiết kiệm chung');
+  const s = src ? ps.find(x => x.id === src) : null, d = dst ? ps.find(x => x.id === dst) : null;
+  if (src === dst) throw new Error('Chọn sổ khác để gộp vào');
+  if (src && (!s || s.closed)) throw new Error('Không thấy sổ này');
+  if (dst && (!d || d.closed || d.kind === 'term')) throw new Error('Chỉ gộp vào được sổ lãi hằng ngày đang mở');
+  const v = r2(Number(got) || 0);
+  if (!(v >= 0) || (!src && !(v > 0))) throw new Error('Số tiền chuyển sang không hợp lệ');
+  const note = 'Gộp ' + nm(src) + ' vào ' + nm(dst), mg = dst || 'main';
+  const mv = [src ? { id: newId(), from: 'save', pk: src, close: true, amount: v, sv: r2(Number(sv) || 0), note, at, mg }
+    : { id: newId(), from: 'save', amount: v, note, at, mg }];
+  if (v > 0) mv.push({ id: newId(), from: 'spend', amount: v, note, at, mg: src || 'main', ...(dst ? { pk: dst } : {}) });
+  const upd = { 'funds.moves': arrayUnion(...mv) };
+  if (src) upd['funds.pockets'] = ps.map(x => x.id !== src ? x : { ...x, closed: at });
+  return updateDoc(bookRef(bookId), upd);
+}
+
 /* ---------------- Xu hướng (tuần/tháng/quý/năm) — cùng cách tính với Code.gs ---------------- */
 const pad = x => ('0' + x).slice(-2);
 const ymd = t => { const d = new Date(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
