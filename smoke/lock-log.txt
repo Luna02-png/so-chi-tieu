@@ -1,0 +1,44 @@
+12-12 15:23:48.734   517  1760 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=vn.sochitieu.giadinh/vn.sochitieu.MainActivity (has extras)} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-12 15:23:48.906   517  1748 I ActivityTaskManager: START u0 {flg=0x10808000 cmp=vn.sochitieu.giadinh/vn.sochitieu.QuickAddActivity} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_GRACE_PERIOD) result code=0
+12-12 15:23:49.179  5447  5447 I SoChiTieuLock: ghim lai thong bao
+12-12 15:23:49.240  5447  5447 I SoChiTieuLock: panel resumed lock=false
+12-12 15:23:57.901  5447  5447 I SoChiTieuLock: down scrollableNoti=false
+12-12 15:24:09.778  5447  5447 I SoChiTieuLock: down scrollableNoti=false
+12-12 15:24:22.482  5447  5447 I SoChiTieuLock: down scrollableNoti=false
+12-12 15:24:31.197  5447  5447 I SoChiTieuLock: down scrollableNoti=false
+12-12 15:24:37.214  5447  5447 I SoChiTieuLock: down scrollableNoti=false
+12-12 15:24:45.757   517   992 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=vn.sochitieu.giadinh/vn.sochitieu.MainActivity (has extras)} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-12 15:24:46.143  6759  6759 I SoChiTieuLock: ghim lai thong bao
+12-12 15:24:52.084  6759  6759 I SoChiTieuLock: show screenOff=true locked=true shown=false overlay=true
+12-12 15:24:52.085   517   532 W ActivityTaskManager: Background activity start for vn.sochitieu.giadinh allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-12 15:24:52.099   517   532 I ActivityTaskManager: START u0 {flg=0x10810000 cmp=vn.sochitieu.giadinh/vn.sochitieu.QuickAddActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_SAW_PERMISSION) result code=0
+12-12 15:24:52.114  6759  6759 I SoChiTieuLock: panel resumed lock=true
+12-12 15:24:55.878  6759  6759 I SoChiTieuLock: panel resumed lock=true
+12-12 15:24:56.266  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:24:57.166  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:25:01.986  6759  6759 I SoChiTieuLock: unlocked -> close
+12-12 15:25:10.126   517   538 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-12 15:25:11.387  6759  6759 I SoChiTieuLock: show screenOff=true locked=true shown=false overlay=true
+12-12 15:25:11.391   517   824 W ActivityTaskManager: Background activity start for vn.sochitieu.giadinh allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-12 15:25:11.401   517   824 I ActivityTaskManager: START u0 {flg=0x10810000 cmp=vn.sochitieu.giadinh/vn.sochitieu.QuickAddActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_SAW_PERMISSION) result code=0
+12-12 15:25:11.458  6759  6759 I SoChiTieuLock: panel resumed lock=true
+12-12 15:25:15.204  6759  6759 I SoChiTieuLock: panel resumed lock=true
+12-12 15:25:15.579  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:25:16.479  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:25:15.579  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:25:16.479  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:26:27.304  6759  6759 I SoChiTieuLock: down scrollableNoti=false
+12-12 15:26:27.546  6759  6759 I SoChiTieuLock: swipe up -> unlock (noti=false)
+12-12 15:26:27.569  6759  6759 I SoChiTieuLock: unlocked -> close
+12-12 15:26:40.856  6759  6759 I SoChiTieuLock: down scrollableNoti=true
+12-12 15:26:41.079  6759  6759 I SoChiTieuLock: swipe up -> unlock (noti=true)
+12-12 15:26:41.109  6759  6759 I SoChiTieuLock: unlocked -> close
+12-12 15:26:46.613  6759  6759 I SoChiTieuLock: show screenOff=true locked=true shown=false overlay=true
+12-12 15:26:46.639  6759  6759 I SoChiTieuLock: panel resumed lock=true
+12-12 15:26:50.448  6759  6759 I SoChiTieuLock: panel resumed lock=true
+12-12 15:26:50.830  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:26:51.730  6759  6759 I SoChiTieuLock: show screenOff=false locked=true shown=true overlay=true
+12-12 15:26:56.771  6759  6759 I SoChiTieuLock: down scrollableNoti=true
+12-12 15:27:01.992  6759  6759 I SoChiTieuLock: down scrollableNoti=true
+12-12 15:27:02.175  6759  6759 I SoChiTieuLock: swipe up -> unlock (noti=true)
+12-12 15:27:02.226  6759  6759 I SoChiTieuLock: unlocked -> close

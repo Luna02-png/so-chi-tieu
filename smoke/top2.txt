@@ -1,0 +1,2 @@
+    topResumedActivity=ActivityRecord{c804ded u0 vn.sochitieu.giadinh/vn.sochitieu.QuickAddActivity t13}
+  ResumedActivity: ActivityRecord{c804ded u0 vn.sochitieu.giadinh/vn.sochitieu.QuickAddActivity t13}

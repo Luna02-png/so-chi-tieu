@@ -1,0 +1,16 @@
+{
+ "web": {
+  "version": 104,
+  "minNative": 22,
+  "files": {
+   "index.html": "5a3fcdf45fb39a45c089407d161c7141ad827934f815eb103fc3d0418f0999f1",
+   "fb.js": "21f1c4e15fc2cc5ba6645ad4bcbdebaf96b1b57de4fbef49aff9e7330a230b36"
+  }
+ },
+ "apk": {
+  "versionCode": 34,
+  "versionName": "2.9.9",
+  "notes": "Tự ghi từ tin ngân hàng: thêm tài khoản và số dư theo tin, tự đoán danh mục, quét lại tin nhắn cũ 7/30 ngày; bảng ghi nhanh chọn sổ tiết kiệm; ghi nhanh trùng khoản tự ghi thì ghi vào khoản đó",
+  "sha256": "d17255091712924602adf73446efe4ca5f543f948b4b278137810caa730ff22e"
+ }
+}

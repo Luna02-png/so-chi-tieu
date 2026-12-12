@@ -1,0 +1,2 @@
+12-12 15:27:05.677  6759  7557 I SoChiTieuSms: doc duoc chi 50.000 BIDV | smoke test
+12-12 15:27:05.683  6759  7557 I SoChiTieuSms: chua dang nhap, de lan sau

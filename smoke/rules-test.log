@@ -1,0 +1,115 @@
+
+> test:rules
+> firebase emulators:exec --only firestore,auth --project demo-sochitieu "node tests/rules.test.mjs"
+
+[33m[1m⚠  emulators:[22m[39m You are not currently authenticated so some features may not work correctly. Please run [1mfirebase login[22m to authenticate the CLI.
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-sochitieu", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[33m[1m⚠ [22m[39m It appears you are running in a CI environment. You can avoid downloading the Firestore Emulator repeatedly by caching the /home/runner/.cache/firebase/emulators directory.
+[36m[1mi  firestore:[22m[39m downloading cloud-firestore-emulator-v1.19.8.jar...
+
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode tests/rules.test.mjs[22m
+1. Tạo sổ
+  ✓ A tạo sổ + tự là chủ + mã mời trong 1 lần ghi
+[2026-12-12T15:18:30.892Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521cd error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L30, false for 'update' @ L34
+  ✓ không đăng nhập thì không tạo được sổ
+[2026-12-12T15:18:30.938Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521ce error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L30, evaluation error at L34:24 for 'update' @ L34, false for 'create' @ L30
+  ✓ không tạo sổ đứng tên người khác
+[2026-12-12T15:18:30.962Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521cf error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L43:26 for 'create' @ L43, evaluation error at L48:26 for 'update' @ L48, false for 'create' @ L43
+  ✓ không tự làm chủ sổ của người khác
+2. Người lạ
+  ✓ người lạ không đọc được sổ
+  ✓ người lạ không đọc được khoản chi
+[2026-12-12T15:18:31.044Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d1 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L64:34 for 'create' @ L64, evaluation error at L64:34 for 'update' @ L64, false for 'create' @ L64
+  ✓ người lạ không ghi được khoản chi
+  ✓ người lạ không xem được danh sách thành viên
+  ✓ không liệt kê được danh sách mã mời
+  ✓ không xem được hồ sơ người khác
+3. Tham gia bằng mã mời
+  ✓ tra đúng một mã mời thì được
+[2026-12-12T15:18:31.101Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d2 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L43:26 for 'create' @ L43, evaluation error at L48:26 for 'update' @ L48, false for 'create' @ L43
+  ✓ sai mã thì không vào được sổ
+[2026-12-12T15:18:31.120Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d3 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+Property code is undefined on object. for 'create' @ L43, evaluation error at L48:26 for 'update' @ L48, Property code is undefined on object. for 'create' @ L43
+  ✓ không đưa mã thì không vào được
+[2026-12-12T15:18:31.138Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d4 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L43, false for 'update' @ L48
+  ✓ không thêm người khác vào sổ thay họ
+  ✓ đúng mã thì vào được sổ
+  ✓ thành viên đọc được sổ
+[2026-12-12T15:18:31.186Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d5 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L48:26 for 'update' @ L48, false for 'update' @ L48
+  ✓ thành viên không tự nâng quyền thành chủ
+  ✓ thành viên đổi được tên hiển thị của mình
+[2026-12-12T15:18:31.212Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d6 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L34:24 for 'update' @ L34, false for 'update' @ L34
+  ✓ thành viên không chiếm quyền chủ sổ
+[2026-12-12T15:18:31.227Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d7 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L34:24 for 'update' @ L34, false for 'update' @ L34
+  ✓ thành viên sổ nhóm không tự gắn file Google Sheet chung
+  ✓ thành viên vẫn sửa được danh mục của sổ
+  ✓ chủ sổ gắn được file Google Sheet chung
+  ✓ thành viên đổi danh mục không làm mất file chung
+[2026-12-12T15:18:31.275Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d8 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L34:24 for 'update' @ L34, false for 'update' @ L34
+  ✓ thành viên không gỡ file chung của chủ sổ
+4. Khoản thu chi
+  ✓ thành viên ghi khoản chi
+  ✓ chủ sổ thấy khoản chi của thành viên
+[2026-12-12T15:18:31.322Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521cc error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L64, false for 'update' @ L64
+  ✓ số tiền 0 bị từ chối
+[2026-12-12T15:18:31.338Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521db error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L64, false for 'update' @ L64
+  ✓ số tiền dạng chữ bị từ chối
+[2026-12-12T15:18:31.351Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521dc error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L64, false for 'update' @ L64
+  ✓ loại không phải thu/chi bị từ chối
+[2026-12-12T15:18:31.365Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521dd error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L64, false for 'update' @ L64
+  ✓ ngày sai định dạng bị từ chối
+[2026-12-12T15:18:31.383Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521de error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L64, false for 'update' @ L64
+  ✓ tháng không khớp ngày bị từ chối
+[2026-12-12T15:18:31.397Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521df error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L64, false for 'update' @ L64
+  ✓ ghi chú quá dài bị từ chối
+  ✓ khoản thu hợp lệ
+  ✓ thành viên xoá được khoản
+5. Đổi mã mời, mời ra, rời sổ
+  ✓ đổi mã mời (sổ + mã mới + xoá mã cũ cùng lúc)
+[2026-12-12T15:18:31.468Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521e1 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L43:26 for 'create' @ L43, evaluation error at L48:26 for 'update' @ L48, false for 'create' @ L43
+  ✓ mã cũ không còn vào được
+[2026-12-12T15:18:31.479Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521e2 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L23:24 for 'create' @ L23, false for 'update' @ L25, false for 'create' @ L23
+  ✓ người lạ không tạo mã mời giả cho sổ
+  ✓ mã mới vào được
+[2026-12-12T15:18:31.498Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521d9 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L51:26 for 'delete' @ L51, false for 'delete' @ L51
+  ✓ thành viên thường không mời người khác ra
+  ✓ chủ sổ mời thành viên ra
+  ✓ bị mời ra thì không đọc được nữa
+  ✓ thành viên tự rời sổ
+[2026-12-12T15:18:31.534Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521e5 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L64:34 for 'create' @ L64, evaluation error at L64:34 for 'update' @ L64, false for 'create' @ L64
+  ✓ rời sổ rồi thì không ghi được nữa
+[2026-12-12T15:18:31.549Z]  @firebase/firestore: Firestore (11.10.0): GrpcConnection RPC 'Write' stream 0x2d6521e3 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L38:24 for 'delete' @ L38, false for 'delete' @ L38
+  ✓ thành viên thường không xoá được sổ
+  ✓ hồ sơ của mình: đọc/ghi được
+
+LUẬT BẢO MẬT: 45 đạt, 0 lỗi
+[32m[1m✔ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator

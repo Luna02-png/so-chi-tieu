@@ -1,0 +1,298 @@
+
+> test:e2e
+> firebase emulators:exec --only firestore,auth --project demo-sochitieu "node tests/app-e2e.mjs apps-script/Code.gs"
+
+[33m[1m⚠  emulators:[22m[39m You are not currently authenticated so some features may not work correctly. Please run [1mfirebase login[22m to authenticate the CLI.
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-sochitieu", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode tests/app-e2e.mjs apps-script/Code.gs[22m
+A. Mẹ đăng nhập lần đầu
+  ✓ mở app chưa đăng nhập → thấy nút "Đăng nhập bằng Google"
+  ✓ đăng nhập xong tự có "Sổ của Mẹ Na" (sổ cá nhân), không phải cài gì
+  ✓ đăng nhập phía Android chạy SAU phần giao diện (không còn lỗi duplicate-raw-id)
+  ✓ ghi khoản chi 45.000 → hiện trong sổ và tổng chi
+  ✓ khoản chi đã lưu lên máy chủ (Đã đồng bộ)
+B. Mẹ tạo sổ gia đình
+  ✓ tạo sổ nhóm "Sổ nhà mình" và chuyển sang sổ đó
+  ✓ có mã mời 8 ký tự: H95VPNAQ
+  ✓ sổ mới trống, không lẫn khoản của sổ cá nhân
+  ✓ nút "Gửi mã mời" tạo tin nhắn có mã để gửi qua Zalo
+C. Bố tham gia bằng mã mời
+  ✓ Bố đăng nhập → có sổ cá nhân riêng
+  ✓ nhập mã (chữ thường vẫn được) → vào "Sổ nhà mình"
+  ✓ ô "Ai chi" của Bố có tên Mẹ Na
+  ✓ Bố ghi 200.000 → máy Mẹ tự hiện ngay, không cần tải lại
+  ✓ mục "Chi theo người" bên Mẹ có Bố Tuấn
+D. Người lạ
+  ✓ nhập sai mã → báo lỗi, vẫn ở sổ của mình
+  ✓ người lạ không thấy khoản chi của nhà mình
+E. Cài đặt sổ (người không dùng app, ngân sách)
+  ✓ Mẹ thêm "Bé Na" (không dùng app) → máy Bố cũng chọn được Bé Na
+  ✓ ngân sách 3.000.000 dùng chung cả sổ
+F1. Mục nâng cao được giấu
+  ✓ ô link …/exec + mã nằm trong mục "Nâng cao" thu gọn, người dùng thường không thấy
+F0. Giao diện chia trang
+  ✓ thanh công cụ trên cùng: bấm "Sổ ghi" chỉ hiện trang sổ ghi
+  ✓ bấm "Thống kê" → hiện nhánh con (Xu hướng / Theo danh mục / Theo người), mặc định Xu hướng
+  ✓ bấm nhánh "Theo người" chỉ hiện phần đó
+  ✓ Cài đặt → nhánh "Google Sheet & Excel" chỉ hiện phần đó
+  ✓ APK cũ (chưa có trạng thái thông báo ghim) → không hiện dòng trạng thái, không lỗi
+  ✓ chưa cho phép thông báo → báo rõ, nhắc Xiaomi bật "Màn hình khoá"
+  ✓ bấm "Bật" → mở trang quyền Thông báo của app
+  ✓ đủ quyền → "Thông báo ghim đang hiện…", không còn nút Bật
+  ✓ về "Ghi chép" thấy ngay ô nhập
+F2. Google Sheet một chạm
+  ✓ có nút "Tạo Google Sheet cho sổ này", không cần link hay mã
+  ✓ bấm "Từ chối" ở bảng xin quyền Google → báo rõ, không treo
+  ✓ tạo file "Sổ chi tiêu – Sổ nhà mình" (tiếng Việt, giờ VN) trong Drive của Mẹ (chủ sổ)
+  ✓ file có đủ 5 tab giống mẫu: DASHBOARD, THEO_NGUOI, CHI_TIEU, DANH_MUC, CHECK
+  ✓ dựng công thức (vùng có tên CT_*, 110 ô công thức, chép xuống 13 bảng) + 3 ô chọn (Xem theo, Chọn ngày, Xem của)
+  ✓ DASHBOARD có 4 biểu đồ (theo nhóm, thu–chi theo ngày, theo tuần, theo tháng)
+  ✓ file Google Sheet nằm trong thư mục "A_QUẢN LÝ CHI TIÊU" (app tự tạo thư mục)
+  ✓ sổ nhóm: cả 5 tab khoá, chỉ chủ sổ (Mẹ) sửa được
+  ✓ thành viên vẫn đổi được ô "Xem theo/Chọn ngày" và "Xem của" để lọc
+  ✓ CHI_TIEU có khoản 200.000 của Bố (ngày là ngày thật, cột H = Người)
+  ✓ DANH_MUC có danh sách người, ô "Xem của" chọn được Tất cả / Mẹ Na / Bố Tuấn…
+  ✓ file tự chia sẻ cho email Google của Bố (có thư báo), không cần Mẹ làm gì
+  ✓ máy Bố thấy "File Google Sheet chung… đã chia sẻ vào email Google của bạn"
+  ✓ Bố (thành viên) không có nút tạo file riêng cho sổ chung
+  ✓ Bố ghi 77.000 → máy Mẹ tự cập nhật vào Google Sheet (không phải bấm gì)
+  ✓ cập nhật lần sau chỉ ghi dữ liệu, không dựng lại mẫu/biểu đồ
+  ✓ nút "Mở Google Sheet" mở đúng file
+  ✓ khoản do chính Mẹ ghi (15.000) cũng tự cập nhật vào Google Sheet
+  ✓ lịch sử ghi nhận: cây bút và thùng rác ẩn, không hiện sẵn
+  ✓ chạm nhanh vào khoản không làm gì (không mở sửa, không hiện nút)
+  ✓ chạm vào số tiền trong Sổ ghi → sao chép "15000" (chỉ chữ số), báo đã sao chép, không hiện nút
+  ✓ ấn giữ lên số tiền vẫn hiện cây bút + thùng rác, không sao chép
+  ✓ chạm vào Tổng chi ở trang Ghi chép → sao chép đúng số (292000)
+  ✓ giữ chưa tới 1,2 giây thì chưa hiện nút nào
+  ✓ ấn giữ vào khoản → hiện cây bút và thùng rác cạnh nhau ngay trên khoản đó
+  ✓ nhả tay sau khi ấn giữ không mở chế độ sửa
+  ✓ bấm cây bút → mở trang Ghi chép với đúng khoản đó để sửa
+  ✓ xoá khoản trong app → Google Sheet cũng bỏ khoản đó
+F2b. Số tiền có số lẻ · xoá thì tổng cập nhật · nút Huỷ khi ấn giữ
+  ✓ gõ "1234.5" → ô số tiền hiện "1.234,5" (dấu "." gõ vào thành dấu thập phân, "." ngăn nghìn tự chèn)
+  ✓ đã có phần lẻ thì dấu gõ thêm bị bỏ; tối đa 2 chữ số lẻ → "1.234,57"
+  ✓ lưu khoản 1.234,57 ₫ → Sổ ghi hiện đúng số lẻ, Tổng chi tăng đúng 1.234,57
+  ✓ ấn giữ → cạnh thùng rác có nút "Huỷ"
+  ✓ bấm "Huỷ" → ẩn ngay bút + thùng rác (không chờ 6 giây), không sửa, không xoá
+  ✓ xoá → báo gọn "Đã xoá 1.234,57 ₫" (có Hoàn tác), không thêm câu giải thích
+  ✓ xoá xong (chờ máy chủ 2,5 giây): khoản không quay lại, Tổng chi và Còn lại về đúng số trước khi ghi
+F2c. Dán số tiền sao chép từ nơi khác
+  ✓ hiểu số dán vào: 45,000 · 1.234,5 · 1,234.50 · 3.045.228 VND · 22,467,764 · 45k · 1,5tr · 1tr2 · tin nhắn ngân hàng (lấy số tiền giao dịch, bỏ số tài khoản/ngày giờ) → 45000|1234.5|1234.5|3045228|22467764|45000|1500000|1200000|150000|3045228|0
+  ✓ ấn giữ ô số tiền → Dán "GD: -150,000VND…" → ô hiện 150.000
+  ✓ nút "Dán" cạnh Xoá → lấy số trong chỗ vừa sao chép (3.045.228,5)
+  ✓ chỗ vừa sao chép không có số → báo, giữ nguyên số đang có
+F3. Xuất Excel
+  ✓ Xuất Excel → lưu "So-chi-tieu_So-nha-minh_toan-bo.xlsx" vào thư mục A_QUẢN LÝ CHI TIÊU trên Drive (dùng lại thư mục, không tạo trùng)
+  ✓ file Excel lưu trên Drive mở đọc được, đủ 2 khoản
+  ✓ nút "Gửi file" tạo file Excel "So-chi-tieu_So-nha-minh_toan-bo.xlsx" và mở bảng chia sẻ (Zalo, email…)
+  ✓ file Excel có 2 khoản, tổng 277.000 — khớp với sổ
+  ✓ cột Ngày trong Excel là ngày thật (lọc/sắp xếp được)
+  ✓ có trang "Tổng hợp" theo tháng, nhóm, người
+F. Đồng bộ Google Sheet (nâng cao, Apps Script)
+  ✓ bật đồng bộ Google Sheet (kiểm tra link + mã thành công)
+  ✓ khoản 120.000 của Bé Na tự xuất hiện trong tab CHI_TIEU (cột Người = Bé Na)
+  ✓ danh sách người trên Sheet tự cập nhật (THEO_NGUOI dùng được)
+  ✓ nhập dữ liệu cũ từ Sheet: Đã nhập 2 khoản từ Google Sheet vào sổ.
+  ✓ khoản cũ "Cơm trưa 40.000" (tháng 9 trên Sheet) đã có trong sổ
+  ✓ đẩy toàn bộ sổ lên Sheet: Đã đẩy toàn bộ 4 khoản lên Google Sheet.
+  ✓ khoản 200.000 của Bố cũng có trên Sheet
+G. Biểu đồ xu hướng
+  ✓ Thống kê có xem theo Ngày (30 ngày gần nhất): 30 ngày gần nhất: tổng thu 0 ₫, tổng chi 397.000 ₫, chi trung bình 13.233,33 ₫/ngày, chi n
+  ✓ biểu đồ 12 tháng cộng đúng 200k + 77k + 120k + 40k = 437.000: 12 tháng gần nhất: tổng thu 0 ₫, tổng chi 437.000 ₫, chi trung bình 36.416,67 ₫/tháng, chi nhiều nhất T12/26 (
+  ✓ Google Sheet một chạm cũng có khoản nhập từ sổ cũ và khoản 120.000
+G2. Chọn "Khác" → gõ danh mục mới
+  ✓ chưa chọn "Khác" thì không có ô danh mục mới
+  ✓ bấm "Khác" → hiện ngay ô gõ tên danh mục mới
+  ✓ gõ "tiết kiệm" → thêm danh mục "Tiết kiệm" vào sổ (viết hoa chữ đầu), "Khác" vẫn ở cuối: Đầu tư, Tiết kiệm, Khác
+  ✓ khoản 300.000 được ghi vào danh mục "Tiết kiệm"
+  ✓ Tiết kiệm luôn màu xanh lá (chấm màu + số tiền trong lịch sử), danh mục khác không dùng trùng màu xanh lá
+  ✓ lưu xong ô danh mục mới tự xoá, lần sau "Tiết kiệm" đã có sẵn để chọn
+  ✓ máy Bố (cùng sổ) cũng tự có danh mục "Tiết kiệm"
+  ✓ gõ tên trùng danh mục có sẵn ("ăn uống") → dùng luôn "Ăn uống", không tạo trùng
+  ✓ chọn "Khác" mà chưa gõ tên → KHÔNG lưu, nhắc gõ rõ là khác gì
+  ✓ con trỏ tự nhảy vào ô gõ tên danh mục
+  ✓ gõ "quà tặng" → lưu vào danh mục mới "Quà tặng"
+G3. Xu hướng theo nhóm và theo danh mục
+  ✓ Tổng thu chi 12 tháng có cả khoản mới: 12 tháng gần nhất: tổng thu 0 ₫, tổng chi 817.000 ₫, chi trung bình 68.083,33 ₫/tháng, chi nhiều nhấ
+  ✓ "Theo nhóm": biểu đồ cột chồng theo danh mục + bảng chi tiết kỳ đang chọn
+  ✓ tháng này tổng nhóm chi 777.000: Tổng chi 777.000 ₫
+  ✓ chi tiết tháng này đúng từng danh mục (số tiền + phần trăm): Tiết kiệm300.000 ₫39% · mớiĐi lại200.000 ₫26% · mớiĂn uống170.000 ₫22% · mớiMua sắm77.000 ₫10% · mớiQuà tặng30.000 ₫4% ·
+  ✓ chú thích có đủ 5 danh mục (≤ 6 nên không có phần "Còn lại"): Tiết kiệmĂn uốngĐi lạiMua sắmQuà tặng
+  ✓ có cột cho tháng 9 và tháng này (2 cột)
+  ✓ tóm tắt nhóm chi 12 tháng: 12 tháng gần nhất · nhóm chi: tổng 817.000 ₫, trung bình 68.083,33 ₫/tháng; nhiều nhất là Tiết kiệm (300.000 ₫
+  ✓ "Nhóm thu" (chưa có khoản thu) → báo chưa có, không lỗi
+  ✓ chạm "Ăn uống" trong bảng chi tiết → chuyển sang "Theo danh mục" của Ăn uống
+  ✓ Ăn uống: tháng này 170.000, 12 tháng 210.000 (40k + 120k + 50k): 12 tháng gần nhất · Ăn uống (nhóm chi): tổng 210.000 ₫, trung bình 17.500 ₫/tháng, nhiều nhất T12/26
+  ✓ chọn "Tiết kiệm" → 300.000, chiếm 39% nhóm chi tháng này
+  ✓ ô chọn danh mục có cả danh mục nhóm thu (Lương…)
+G4. Xem lại lịch sử cũ: chọn nhanh tháng + lọc theo khoảng thời gian (xem theo tháng giữ nguyên)
+  ✓ Sổ ghi mặc định vẫn xem theo tháng ở thanh trên (như cũ): Tháng 12/2026 · 6 khoản · thu 0 ₫ · chi 777.000 ₫
+  ✓ chạm vào "T../...." → bảng chọn nhanh 12 tháng, đổi năm bằng ‹ ›
+  ✓ chạm "Năm …" → bảng 12 năm để chọn nhanh năm
+  ✓ chọn năm xong quay về bảng 12 tháng của năm đó
+  ✓ chọn T9 → nhảy thẳng tới tháng 9, thấy khoản cũ 40.000 (không phải bấm lùi từng tháng)
+  ✓ "Về tháng này" → quay lại tháng hiện tại
+  ✓ chọn "Toàn bộ lịch sử" → hiện cả khoản tháng 9: Toàn bộ lịch sử · 7 khoản · thu 0 ₫ · chi 817.000 ₫
+  ✓ tự chọn từ ngày–đến ngày (01/09–30/09) → đúng 1 khoản trong khoảng: 01/09/2026 – 30/09/2026 · 1 khoản · thu 0 ₫ · chi 40.000 ₫
+  ✓ khoản cũ (17/09) vẫn sửa được: ấn giữ → cây bút → mở đúng khoản
+  ✓ sửa khoản tháng 9 thành 45.000 → danh sách trong khoảng cập nhật ngay
+  ✓ Thống kê › Theo danh mục mặc định vẫn theo tháng đang xem: Tháng 12/2026 · tổng chi 777.000 ₫
+  ✓ Thống kê chọn "Toàn bộ lịch sử" → cộng cả khoản cũ (Ăn uống 45k + 120k + 50k = 215.000): Toàn bộ lịch sử · tổng chi 822.000 ₫ (ngân sách tháng chỉ hiện khi xem theo tháng)
+  ✓ Theo người dùng chung khoảng thời gian với Theo danh mục
+  ✓ Xu hướng mặc định vẫn là khoảng gần nhất (như cũ): 12 tháng qua
+  ✓ Xu hướng tự chọn 01/09–30/09 theo ngày → 30 ngày, chỉ cộng khoản trong khoảng (45.000): 01/09/2026 – 30/09/2026 (30 ngày): tổng thu 0 ₫, tổng chi 45.000 ₫, chi trung bình 1.500 ₫
+  ✓ Xu hướng tự chọn từ 01/09 tới hôm nay theo tháng → tổng chi 822.000: 01/09/2026 – 12/12/2026 (4 tháng): tổng thu 0 ₫, tổng chi 822.000 ₫, chi trung bình 205.50
+  ✓ Xu hướng: kỳ đang chọn (tháng này) có bảng "Các khoản" liệt kê từng khoản: Các khoản · Tháng 12/2026Mở trong Sổ ghi ›6 khoản · chi 777.
+  ✓ chạm kỳ tháng 9 → liệt kê khoản ngày 17/9 (45.000), đọc từ máy chủ vì không phải tháng đang xem: Các khoản · Tháng 9/2026Mở trong Sổ ghi ›1 khoản · chi 45.000 ₫T5, 17/9−45.000 ₫Ăn uốngBé 
+  ✓ "Mở trong Sổ ghi ›" → Sổ ghi lọc đúng 01/09–30/09, có khoản 45.000 để sửa/xoá: 01/09/2026 – 30/09/2026 · 1 khoản · thu 0 ₫ · chi 45.000 ₫
+  ✓ Xu hướng: chạm ô Chi → Các khoản chỉ còn khoản chi (6/6), ô Chi được tô viền
+  ✓ chạm ô Chi lần nữa → hiện lại tất cả các khoản
+  ✓ chạm ô Thu → chỉ khoản thu (0)
+  ✓ ấn giữ ô Thu → sao chép số tiền, không đổi bộ lọc
+  ✓ chạm ô Thu lần nữa → tất cả
+  ✓ lọc "Tự ghi từ tin nhắn ngân hàng" → 3 khoản app tự ghi; hôm nay nền màu 1, hôm qua nền màu 2, 3 ngày trước như thường; dòng nhỏ "tự ghi từ BIDV": {"smsT1":"au0","smsY1":"au1","smsO1":"-"}
+  ✓ khoản ghi tay không tô màu
+  ✓ #72 dòng nhỏ "tự ghi từ BIDV …8294"; nút "2 khoản chưa phân loại · Xem"
+  ✓ #72 bấm → chỉ khoản app tự ghi còn "Chưa phân loại"
+  ✓ đang xem "Hôm nay": chưa thấy khoản hôm qua, nhưng vẫn có nút "App tự ghi hôm qua"
+  ✓ chạm "App tự ghi hôm qua" → hiện ngay đúng khoản app tự ghi hôm qua (không cần đổi ngày): ["smsY1"]
+  ✓ #71 đang lọc → hiện rõ thanh "Đang xem: App tự ghi hôm qua … · ✕ Bỏ lọc"
+  ✓ chạm "App tự ghi hôm nay" → chỉ khoản app tự ghi hôm nay
+  ✓ chạm lại → về danh sách "Hôm nay" như cũ
+  ✓ #71 bấm "✕ Bỏ lọc" → về danh sách đang chọn
+  ✓ #71 đang lọc mà đổi khoảng thời gian → tự bỏ lọc
+  ✓ #71 đang lọc mà sang trang khác rồi quay lại → tự bỏ lọc (không kẹt)
+  ✓ #71 đang lọc mà đổi tháng → tự bỏ lọc, Sổ chi hiện đủ khoản tháng đó
+  ✓ #68 số tiền khoản chi màu đỏ
+  ✓ sửa khoản tự ghi → nhắc chọn danh mục
+  ✓ chọn danh mục Ăn uống → lưu, vẫn giữ dấu tự ghi (auto, bank, tài khoản, số dư theo tin) và đúng giờ giao dịch
+  ✓ #72 ghi tay trùng khoản app tự ghi → hiện "App đã tự ghi khoản giống vậy…"
+  ✓ #72 "Cập nhật vào khoản app đã ghi" → sửa đúng khoản đó (danh mục, nội dung), vẫn là khoản tự ghi
+  ✓ #72 Cài đặt › Số dư: "Tài khoản ngân hàng (theo tin nhắn)" BIDV …8294 5.000.000
+  ✓ APK cũ (chưa có chức năng) → công tắc mờ, nhắc cài bản app 2.9.7
+  ✓ APK 2.9.7: công tắc bật sẵn, hiện quyền Truy cập thông báo + lần tự ghi gần nhất
+  ✓ tắt công tắc → app ngừng tự ghi
+  ✓ bật lại
+  ✓ #72 APK 2.9.8 → nhắc cài bản 2.9.9 để quét tin nhắn cũ
+  ✓ #72 APK 2.9.9: bấm "Quét 7 ngày qua" → hiện kết quả quét
+  ✓ Xu hướng có ô lọc theo người, mặc định "Mọi người"
+  ✓ lọc "Bố Tuấn" → chỉ tính khoản của Bố (200.000 + 77.000): 12 tháng gần nhất · Bố Tuấn: tổng thu 0 ₫, tổng chi 277.000 ₫, chi trung bình 23.083,33 ₫/
+  ✓ Theo nhóm khi lọc Bố chỉ có danh mục của Bố (Đi lại, Mua sắm), không có Tiết kiệm của Mẹ
+  ✓ chọn lại "Mọi người" → như cũ
+G9. Số dư: Tiền chi tiêu + Tiết kiệm
+  ✓ chưa nhập số dư → Ghi chép có ô "Nhập số dư", Sổ ghi chưa hiện số dư
+  ✓ bấm "Nhập số dư ›" → mở Cài đặt › Số dư (chưa có Chuyển quỹ)
+  ✓ ô số dư tự chấm nghìn: 3.045.228
+  ✓ lưu số dư → Tiền chi tiêu 3.045.228 ₫, Tiết kiệm 22.467.764 ₫; các khoản đã ghi trước đó KHÔNG cộng trừ thêm
+  ✓ sổ chung: máy Bố cũng thấy đúng số dư
+  ✓ ghi Thu 500.000 + Chi 50.000 → Tiền chi tiêu 3.495.228, Tiết kiệm KHÔNG đổi
+  ✓ ghi Chi "Tiết kiệm" 1.000.000 → Tiền chi tiêu 2.495.228, Tiết kiệm 23.467.764
+  ✓ sửa khoản chi 50.000 → 80.000 → Tiền chi tiêu tự tính lại 2.465.228
+  ✓ Sổ ghi hiện số dư ở đầu + mức nên tiêu mỗi ngày đến hết tháng
+  ✓ đã có số dư → có Chuyển quỹ, nút đổi thành "Chỉnh số dư"
+  ✓ Chuyển quỹ 200.000 từ Tiết kiệm → Tiền chi tiêu 2.665.228, Tiết kiệm 23.267.764, có dòng lịch sử
+  ✓ Chỉnh số dư Tiền chi tiêu = 1.000.000 → Tiết kiệm giữ nguyên, Tổng chi tháng không đổi
+  ✓ sau khi chỉnh, khoản chi mới 30.000 → Tiền chi tiêu 970.000 (khoản cũ không tính lại)
+  ✓ chạm khoản "sau chinh sd" → dưới khoản hiện "Số dư ngay sau khoản này": Tiền chi tiêu · Tiết kiệm · Tổng: Số dư ngay sau khoản nàyTiền chi tiêu 1.090.000 ₫Tiết kiệm 23.267.764 ₫Tổng 24.357.764 ₫
+  ✓ chạm "bo tiet kiem sd" (trước đó 1 khoản) → bỏ thêm khoản chi 30.000 và lần Chuyển quỹ 200.000 Tiết kiệm → Chi tiêu ở giữa (dù đã Chỉnh số dư sau đó): Tiền chi tiêu −170.000, Tiết kiệm +200.000; chỉ mở 1 khoản: Số dư ngay sau khoản nàyTiền chi tiêu 920.000 ₫Tiết kiệm 23.467.764 ₫Tổng 24.387.764 ₫
+  ✓ chạm lại khoản đó → ẩn số dư
+  ✓ dưới số tiền mỗi khoản có số nhỏ "còn …" = Tiền chi tiêu ngay sau khoản đó (khớp khung chạm); khoản Tiết kiệm có thêm "TK …": còn 1.090.000 ₫ / còn 920.000 ₫ | TK 23.467.764 ₫
+  ✓ tính lùi theo ngày + lúc tạo: bỏ khoản ngày sau (bỏ tiết kiệm 30), chuyển quỹ sau đó (kể cả trước lần chốt lại: 10) và lãi sau đó (7); giữ khoản ghi sau nhưng ngày trước (thu 200) và chuyển quỹ trước khoản (999): {"spend":940,"save":553,"total":1493,"later":1,"moves":2,"interest":7}
+  ✓ "Còn lại tháng này" = Tiền chi tiêu 970.000 (khớp Số dư); dòng nhỏ vẫn ghi Thu − Chi trong tháng: Khớp Tiền chi tiêu ở Số dư · Thu − Chi trong tháng: −1.387.000 ₫
+  ✓ xem tháng trước → "Còn lại" là Thu − Chi của tháng đó như cũ (0 ₫)
+  ✓ Cài đặt › Số dư có ô "Lãi suất (%/năm)", chưa tính lãi
+  ✓ lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; lãi hôm nay trả sáng mai nên Tiết kiệm chưa đổi (23.267.764)
+  ✓ tính lãi theo ngày lịch: 1.000.000 × 3,65%/năm → +100/ngày trả 3 giờ sáng hôm sau (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% từ ngày 3 thì ngày đó không lãi (200); bỏ thêm 1.000.000 ngày 2 → có lãi từ ngày 3 (tổng 400); rút 500.000 trong ngày 2 → ngày 2 chỉ lãi trên 500.000 (tổng 300): {"a":[1000300,300,3],"c":200,"b":[2000400,400],"ba":{"spend":-1000000,"save":2000100,"total":1000100,"later":0,"moves":0,"interest":300},"w":[1500300,300]}
+  ✓ khớp "Tiền lời hằng ngày" thật của ví (4,8%/năm): nạp 11tr, 1,5tr, 4.088.024, rút 4.069.800, nạp 44.988 → lãi 505 · 505 · 1.417 · 2.151 đúng từng đồng: {"lai":[505,505,1417,2151],"save":16408590}
+  ✓ mới có 1 sổ: chọn danh mục Tiết kiệm vẫn hiện ô "Vào sổ tiết kiệm" (Tiết kiệm chung + số dư) và nút "Mở sổ mới"
+  ✓ danh mục khác → không có ô chọn sổ
+  ✓ Cài đặt › Số dư có mục "Sổ tiết kiệm": mới có sổ chung; Chuyển quỹ chưa có ô chọn sổ
+  ✓ mở sổ "Ví sinh lời" 4,8%/năm 500.000 lấy từ Tiền chi tiêu → Tiền chi tiêu 470.000, Tiết kiệm (tổng các sổ) 23.767.764
+  ✓ chọn loại "Có kỳ hạn" → hiện ô Kỳ hạn + Ngày gửi
+  ✓ mở sổ kỳ hạn 6 tháng 5,5% 10.000.000 tiền có sẵn → Tiền chi tiêu giữ nguyên, Tiết kiệm 33.767.764; hiện ngày đến hạn + lãi đến hạn (~274 nghìn) + "tự gửi tiếp"; ô số dư ghi "3 sổ"
+  ✓ máy Bố cũng thấy các sổ mới (Tiết kiệm 33.767.764)
+  ✓ ô Số dư (Ghi chép/Sổ ghi): Tiết kiệm hiện tổng + từng sổ (tên, lãi suất / kỳ hạn, số tiền): Tiết kiệm chunglãi 4,5%/năm23.267.764 ₫Ví sinh lờilãi 4,8%/năm500.000 ₫Sổ VCB 6 thángkỳ hạn 6 tháng · đến hạn 02/06/2027
+  ✓ ghi Chi "Tiết kiệm" → có ô "Vào sổ tiết kiệm" (chỉ sổ lãi hằng ngày; sổ kỳ hạn không bỏ thêm được)
+  ✓ chi "Tiết kiệm" 300.000 vào Ví sinh lời → sổ đó 800.000, Tiền chi tiêu 170.000, tổng Tiết kiệm 34.067.764
+  ✓ có ≥ 2 sổ lãi hằng ngày → Chuyển quỹ có ô chọn sổ
+  ✓ Chuyển quỹ 100.000 từ Ví sinh lời → Tiền chi tiêu 270.000, sổ còn 700.000; lịch sử ghi tên sổ + dòng "Mở sổ"
+  ✓ Chuyển quỹ chiều bỏ vào: ô "Bỏ vào sổ" chỉ có sổ lãi hằng ngày
+  ✓ bấm "Rút bớt" ở sổ VCB → Chuyển quỹ tự chọn "Tiết kiệm → Tiền chi tiêu" + "Rút từ sổ: Sổ VCB…" + nhắc phần còn lại vẫn gửi kỳ hạn
+  ✓ rút quá số trong sổ → nhắc, không chuyển
+  ✓ rút bớt 1.000.000 từ sổ VCB → sổ còn 9.000.000 (vẫn kỳ hạn, lãi tính trên gốc còn lại), Tiền chi tiêu 1.270.000, Tiết kiệm 32.967.764; lịch sử ghi tên sổ
+  ✓ bấm "Rút & đóng sổ" → ô số tiền nhận về điền sẵn số trong sổ
+  ✓ rút bớt 1.000.000 rồi đóng sổ VCB nhận về 9.010.000 → Tiền chi tiêu 10.280.000, Tiết kiệm còn 23.967.764 (sổ chung + Ví 700.000), sổ hiện ở "Đã đóng"
+  ✓ Sửa sổ → chỉ đổi tên + lãi suất
+  ✓ đổi lãi suất Ví sinh lời → 5%/năm (tính từ hôm nay)
+  ✓ có nhiều sổ → ô Chỉnh số dư "Tiết kiệm – Tiết kiệm chung" là số của sổ chung
+  ✓ Chỉnh số dư sổ chung = 23.000.000 → Ví sinh lời giữ nguyên 700.000, tổng 23.700.000; sổ đã đóng bỏ khỏi danh sách
+  ✓ bấm "Gộp vào sổ khác" ở Ví sinh lời → chọn sổ nhận (Tiết kiệm chung), số tiền điền sẵn 700.000, nhắc sổ sẽ đóng
+  ✓ gộp xong: Ví sinh lời đóng, Tiết kiệm chung 23.700.000, tổng Tiết kiệm và Tiền chi tiêu (10.280.000) không đổi, lịch sử 1 dòng "Gộp Ví sinh lời vào Tiết kiệm chung", không tính thu/chi
+  ✓ gộp 300.000 từ sổ chung sang Ví: sổ chung −300.000, Ví +300.000, Tiền chi tiêu không đổi: [1000000,2500000,1700000,800000]
+  ✓ #72 bấm "Chỉnh số dư" ở Tiết kiệm chung → ô số tiền thật điền sẵn 23.700.000
+  ✓ #72 chỉnh xong: Tiết kiệm chung 23.650.000, Tiền chi tiêu vẫn 10.280.000, lịch sử có "Chỉnh số dư Tiết kiệm chung −50.000"
+  ✓ #72 Excel có sheet "Số dư": Tiền chi tiêu, từng sổ (Ví 500.000), Tổng cộng 3.500.000, tài khoản BIDV …8294 theo tin nhắn: [["Quỹ / Sổ","Loại","Lãi suất (%/năm)","Số dư","Lãi đã cộng","Đến hạn","Ghi chú"],["Tiền chi tiêu","Tiền để tiêu","",1000000,"","",""],["Tiết kiệm chung","Lãi hằng ngày",0,2000000,0,"",""],["Ví","Lãi hằng ngày",0,500000,0,"",""],["Tổng tiết kiệm","2 sổ","",2500000,0,"",""],["Tổng cộng","Tiền chi tiêu + Tiết kiệm","",3500000,"","",""],[]]
+  ✓ #72 tính: chỉnh sổ Ví −20.000, sổ chung +15.000, Tiền chi tiêu không đổi; số dư ngân hàng lấy tin mới nhất mỗi tài khoản: [1000000,2015000,480000,1,9]
+  ✓ sổ kỳ hạn 3 tháng 6%/năm 10.000.000 gửi 15/01: đến hạn 15/04 lãi 147.945 (90 ngày) tự gửi tiếp cả gốc lẫn lãi → 15/07 lãi 151.802 (91 ngày) → đang gửi kỳ 15/07–15/10: {"ev":[147945,151802],"save":10299747,"start":"2026-07-15","mat":"2026-10-15","renewed":2}
+  ✓ rút bớt sổ kỳ hạn: rút 2.000.000 ngày 10/02 → kỳ đó lãi trên 8.000.000 (118.356), kỳ sau 121.442, sổ chung không bị trừ; rút 1.000.000 trong kỳ đang gửi → gốc còn 9.299.747, lãi đến hạn 140.643: {"a":[[118356,121442],8239798,2000000,0],"c":[[147945,151802],9299747,140643]}
+G10. Chia 1 khoản cho nhiều danh mục
+  ✓ bấm "☑ Chọn nhiều danh mục" → chip vẫn hiện, Ăn uống sáng; phần 1 = Ăn uống 1.000.000 (lấy từ số tiền), thêm phần 2 trống
+  ✓ phần 2 "Quà tặng" 400.000 → phần 1 tự còn 600.000, báo "Đã chia đủ"
+  ✓ lưu → báo đã chia 2 danh mục, ô nhập trở lại 1 danh mục
+  ✓ Sổ ghi có 2 khoản riêng: Ăn uống 600.000 và Quà tặng 400.000, ghi "Chia …/2 của 1.000.000 ₫": Quà tặngChia 2/2 của 1.000.000 ₫ · Mẹ Na · mua vang chia · Tiền mặt−400.000 ₫còn 9.400.000 ₫ | Ăn uốngChia 1/2 của 1.000.000 ₫ · Mẹ Na · mua
+  ✓ danh mục mới "Quà tặng" thêm vào sổ; Tổng chi tăng đúng 1.000.000
+  ✓ đang chọn nhiều: chạm chip "Đi lại" → thêm phần Đi lại, cả Ăn uống và Đi lại cùng sáng
+  ✓ chạm lại chip "Đi lại" → bỏ phần đó
+  ✓ chạm chip "Quà tặng" → phần 2 = Quà tặng, gõ ngay số tiền
+  ✓ tự sửa phần 1 = 300.000 → báo "Còn 100.000 ₫ chưa chia · vẫn lưu được"
+  ✓ chia chưa đủ mà bấm Lưu → vẫn lưu, báo "còn 100.000 ₫ chưa chia đủ"
+  ✓ lưu 3 khoản: Ăn uống 300.000, Quà tặng 100.000, "⚠ Chưa chia" 100.000 (3/3); Tổng chi tăng đủ 500.000: Quà tặngChia 2/3 của 500.000 ₫ · Mẹ Na · chia thieu · Tiền mặt−100.000 ₫còn 8.900.000 ₫ | ⚠ Chưa chiaChia 3/3 của 500.000 ₫ · chưa chọn danh mục · Mẹ Na · chia 
+  ✓ Sổ ghi hiện nút "⚠ 1 khoản chưa chia đủ · Xem"
+  ✓ bấm nút → bộ lọc "Chưa chia đủ": chỉ hiện 3 phần của khoản đó
+  ✓ sửa phần "Chưa chia" → mở 100.000, có nút "☑ Chọn nhiều danh mục"
+  ✓ chia tiếp 100.000: Quà tặng 40.000 → Ăn uống tự còn 60.000
+  ✓ lưu → báo "Đã chia xong"
+  ✓ lọc "Chưa chia đủ" giờ trống, nút ⚠ biến mất
+  ✓ nhóm thành 4 phần "Chia …/4 của 500.000 ₫", không còn "Chưa chia"; Tổng chi vẫn đúng 500.000: Quà tặngChia 4/4 của 500.000 ₫ · Mẹ Na · chia thieu · Tiền mặt−40.000 ₫còn 8.900.000 ₫ | Quà tặngChia 2/4 của 500.000 ₫ · Mẹ Na · chia thieu · Tiền mặt−100.000 
+  ✓ sửa khoản thường (Ăn uống 200.000) → có "☑ Chọn nhiều danh mục"
+  ✓ chạm chip Quà tặng, gõ 50.000 → Ăn uống tự còn 150.000
+  ✓ khoản cũ thành 2 khoản "Chia 1/2, 2/2 của 200.000 ₫" (Ăn uống 150.000 + Quà tặng 50.000); Tổng chi không đổi: Quà tặngChia 2/2 của 200.000 ₫ · Mẹ Na · vang thu · Tiền mặt−50.000 ₫còn 8.700.000 ₫ | Ăn uốngChia 1/2 của 200.000 ₫ · Mẹ Na · vang thu · Tiền mặt−150.000 ₫còn 
+  ✓ chọn 2 danh mục mà phần 2 chưa có số tiền → nhắc tích "Không nhớ số tiền từng phần", chưa lưu
+  ✓ tích "Không nhớ số tiền từng phần" → ẩn ô số tiền từng phần, ghi "Ghi chung 300.000 ₫ cho 2 danh mục"
+  ✓ lưu → "Đã lưu 300.000 ₫ · ghi chung: Ăn uống + Mua sắm"
+  ✓ Sổ ghi có 1 khoản "Ăn uống + Mua sắm" · ghi chung 300.000; Tổng chi tăng 300.000: Ăn uống + Mua sắmghi chung · Mẹ Na · qua chung · Tiền mặt−300.000 ₫còn 8.400.000 ₫
+  ✓ lọc "Ghi chung nhiều danh mục" → chỉ hiện khoản ghi chung
+  ✓ sửa khoản ghi chung → mở sẵn 2 danh mục, đang tích "ghi chung"
+  ✓ nhớ ra: bỏ tích, Mua sắm 100.000 → Ăn uống tự còn 200.000
+  ✓ khoản ghi chung thành 2 khoản chia cụ thể; Tổng chi không đổi: Mua sắmChia 2/2 của 300.000 ₫ · Mẹ Na · qua chung · Tiền mặt−100.000 ₫còn 8.400.000 ₫ | Ăn uốngChia 1/2 của 300.000 ₫ · Mẹ Na · qua chung · Tiền mặt−200.000 ₫cò
+  ✓ Số dư: khoản ghi chung có Tiết kiệm chỉ trừ Tiền chi tiêu (không biết phần tiết kiệm) — spend 850, save 50: {"spend":850,"save":50,"count":2,"interest":0,"ev":[],"rate":0,"pockets":[{"bal":50,"interest":0,"ev":[],"rate":0,"id":"","name":"Tiết kiệm chung","kind":"daily","closed":"","since":"2000-01-01T00:00:00.000Z"}]}
+  ✓ "Bỏ chia, về 1 danh mục" → trở lại chọn 1 danh mục như cũ
+G11. Sửa trong file Google Sheet → "Đồng bộ ngay" lấy về app (không cần dán link)
+  ✓ app tự cập nhật file như cũ (mỗi lần đều đọc file trước để không ghi đè chỗ đã sửa)
+  ✓ nút "Đồng bộ ngay" + hướng dẫn sửa thẳng trong file, không cần link hay mã
+  ✓ bấm "Đồng bộ ngay" → "Đã lấy từ Google Sheet về sổ: 1 sửa · 1 thêm · 1 xoá", báo bỏ qua dòng thiếu số tiền, rồi cập nhật lại file
+  ✓ Sổ ghi đổi theo file: 31.000 → 33.000 kèm ghi chú, có khoản mới 34.000 "gs moi" (Đi lại), khoản "gs xoa" đã xoá
+  ✓ file Google Sheet được ghi lại khớp sổ: dòng mới có mã app ở cột Z, dòng hỏng bị bỏ, ghi chú gộp vào cột Nội dung
+  ✓ ghi thêm trong app → file có thêm khoản mới, các sửa đổi từ file vẫn giữ (không bị ghi đè ngược)
+H. Mời ra, đăng xuất
+  ✓ chủ sổ không có nút tự mời mình ra
+  ✓ Mẹ mời Bố ra khỏi sổ → máy Bố tự chuyển về sổ cá nhân
+  ✓ Bố không còn thấy dữ liệu sổ nhà
+  ✓ Bố bị mời ra → file Google Sheet chung tự gỡ quyền xem của Bố
+  ✓ đăng xuất → về màn hình đăng nhập
+  ✓ đăng nhập lại → mở đúng sổ đang dùng lần trước
+  ✓ không có lỗi giao diện bên Mẹ
+  ✓ không có lỗi giao diện bên Bố
+  ✓ không có lỗi giao diện bên Người lạ
+
+APP E2E: 260 đạt, 0 lỗi
+[32m[1m✔ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator

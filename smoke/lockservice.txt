@@ -1,0 +1,4 @@
+  * ServiceRecord{a21be2c u0 vn.sochitieu.giadinh/vn.sochitieu.LockService}
+    intent={cmp=vn.sochitieu.giadinh/vn.sochitieu.LockService}
+    infoAllowStartForeground=[callingPackage: vn.sochitieu.giadinh; callingUid: 10192; uidState: TPSL; uidBFSL: n/a; intent: Intent { cmp=vn.sochitieu.giadinh/vn.sochitieu.LockService }; code:ACTIVITY_STARTER; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+    isForeground=true foregroundId=7 types=40000000 foregroundNoti=Notification(channel=quick_add_lock shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff1240e0 category=status vis=PUBLIC)
