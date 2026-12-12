@@ -81,15 +81,13 @@ public class MainActivity extends Activity {
             return;
         }
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        // Giao diện mới (#65, unslop): thanh trên cùng màu nền thẻ (trắng / xám than), không còn dải xanh → thanh trạng thái cùng màu, biểu tượng tối khi nền sáng
-        getWindow().setStatusBarColor(dark ? 0xFF1B1B1D : 0xFFFFFFFF);
-        getWindow().setNavigationBarColor(dark ? 0xFF141415 : 0xFFFAFAFA);
-        if (!dark) {
-            android.view.View dv = getWindow().getDecorView();
-            dv.setSystemUiVisibility(dv.getSystemUiVisibility() | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        }
+        // Giữ giao diện cũ (#70: chủ app thấy bản cũ dễ nhìn hơn): thanh trạng thái xanh cobalt như dải xanh trên cùng, chữ/biểu tượng trắng
+        getWindow().setStatusBarColor(0xFF1240E0);
+        getWindow().setNavigationBarColor(dark ? 0xFF0A0D18 : 0xFFFFFFFF);
+        android.view.View dv = getWindow().getDecorView();
+        dv.setSystemUiVisibility(dv.getSystemUiVisibility() & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         web = new WebView(this);
-        web.setBackgroundColor(dark ? 0xFF141415 : 0xFFFAFAFA);
+        web.setBackgroundColor(dark ? 0xFF0A0D18 : 0xFFFFFFFF);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
