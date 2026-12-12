@@ -606,6 +606,19 @@ try {
       'lọc "Tự ghi từ tin nhắn ngân hàng" → 3 khoản app tự ghi; hôm nay nền màu 1, hôm qua nền màu 2, 3 ngày trước như thường; dòng nhỏ "tự ghi từ BIDV": ' + JSON.stringify(cl));
     await A.selectOption('#fType', ''); await A.waitForTimeout(300);
     ok(await A.evaluate(() => [...document.querySelectorAll('#list .tx:not([data-id^="sms"])')].every(e => !e.classList.contains('au0') && !e.classList.contains('au1'))), 'khoản ghi tay không tô màu');
+    // #69 chạm "App tự ghi hôm nay / hôm qua" → hiện ngay khoản app tự ghi ngày đó, dù đang chọn khoảng thời gian nào (VD "Hôm nay"); chạm lại → về như cũ
+    { const ids = () => A.evaluate(() => [...document.querySelectorAll('#list .tx')].map(e => e.dataset.id));
+      await A.selectOption('#hRng select', 'today'); await A.waitForTimeout(600);
+      ok(await A.isVisible('#hAuto [data-af="au1"]') && !(await ids()).includes('smsY1'), 'đang xem "Hôm nay": chưa thấy khoản hôm qua, nhưng vẫn có nút "App tự ghi hôm qua"');
+      await A.click('#hAuto [data-af="au1"]'); await A.waitForTimeout(300);
+      ok(JSON.stringify(await ids()) === '["smsY1"]' && /^App tự ghi hôm qua \(\d\d\/\d\d\) · 1 khoản · thu 654\.321/.test(await text(A, '#hSum')) && (await A.getAttribute('#hAuto [data-af="au1"]', 'aria-pressed')) === 'true',
+        'chạm "App tự ghi hôm qua" → hiện ngay đúng khoản app tự ghi hôm qua (không cần đổi ngày): ' + JSON.stringify(await ids()));
+      await A.click('#hAuto [data-af="au0"]'); await A.waitForTimeout(300);
+      ok(JSON.stringify(await ids()) === '["smsT1"]', 'chạm "App tự ghi hôm nay" → chỉ khoản app tự ghi hôm nay');
+      await A.click('#hAuto [data-af="au0"]'); await A.waitForTimeout(300);
+      ok((await ids()).includes('smsT1') && !(await ids()).includes('smsY1') && !/^App tự ghi/.test(await text(A, '#hSum')), 'chạm lại → về danh sách "Hôm nay" như cũ');
+      ok(await A.evaluate(() => { const a = document.querySelector('#list .tx[data-id="smsT1"] .a'), c = getComputedStyle(a).color; return c === getComputedStyle(document.documentElement).getPropertyValue('--red').trim() || /rgb\(200, 50, 31\)|rgb\(240, 98, 90\)/.test(c); }), '#68 số tiền khoản chi màu đỏ');
+      await A.selectOption('#hRng select', 'all'); await A.waitForTimeout(600); }
     // sửa khoản tự ghi (chọn danh mục) → vẫn là khoản tự ghi
     const tT = A.locator('#list .tx[data-id="smsT1"]'); await tT.scrollIntoViewIfNeeded(); const bx = await tT.boundingBox();
     await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up();

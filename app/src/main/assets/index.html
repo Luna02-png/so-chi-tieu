@@ -88,7 +88,7 @@ input:focus,select:focus{outline:2px solid var(--cobi);outline-offset:1px}
 .trtx .tx{-webkit-user-select:none;user-select:none}
 .day{margin-top:16px}.day h3{font-size:13px;font-weight:500;color:var(--mute);margin:0;padding:0 2px 4px;border-bottom:1px solid var(--line2);display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 .tx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
-.tx.au0,.tx.au1{margin:2px -8px;padding:12px 8px;border-radius:10px;border-bottom-color:transparent}.tx.au0{background:var(--au0)}.tx.au1{background:var(--au1)}.auleg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:4px 0 0}.auleg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.tx.au0,.tx.au1{margin:2px -8px;padding:12px 8px;border-radius:10px;border-bottom-color:transparent}.tx.au0{background:var(--au0)}.tx.au1{background:var(--au1)}.auleg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.auleg button{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--mute);font:400 13px Roboto,sans-serif}.auleg button b{font-weight:500;margin-left:6px;color:var(--ink);font-variant-numeric:tabular-nums}.auleg button[aria-pressed=true]{border-color:var(--cobi);color:var(--cobi);box-shadow:inset 0 0 0 1px var(--cobi)}.auleg button[aria-pressed=true] b{color:var(--cobi)}.auleg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
 .tx i{width:8px;height:8px;border-radius:50%}.tx .t small{display:block;color:var(--mute);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-amt]{cursor:copy;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:6px;transition:background .25s}[data-amt].copied{background:var(--zone);box-shadow:0 0 0 2px var(--cobi)}
 .tx .a{font-weight:500;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.tx .a small.rb{display:block;font-size:12px;font-weight:400;color:var(--mute);margin-top:2px}.tx .a small.rb.neg{color:var(--red)}.tx .a small.rb.sv{color:var(--grn)}.tx .a{color:var(--red)}.tx .a.in,.tx .a.sv{color:var(--grn)}   /* #68 tiền chi màu đỏ; thu và tiết kiệm xanh lá */
@@ -259,7 +259,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
   <h2>Sổ ghi</h2>
   <div class="panel fund" id="fundS" hidden></div>
   <div class="rng" id="hRng"></div>
-  <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option><option value="__left">Chưa chia đủ</option><option value="__mix">Ghi chung nhiều danh mục</option><option value="__auto">Tự ghi từ tin nhắn ngân hàng</option></select></div><p class="auleg" id="hAuto" hidden><span><i style="background:var(--au0)"></i>App tự ghi hôm nay</span><span><i style="background:var(--au1)"></i>App tự ghi hôm qua</span></p>
+  <div class="tools"><input id="q" placeholder="Tìm ghi chú, danh mục…"><select id="fWho"></select><select id="fType"><option value="">Thu và chi</option><option value="chi">Chỉ chi</option><option value="thu">Chỉ thu</option><option value="__left">Chưa chia đủ</option><option value="__mix">Ghi chung nhiều danh mục</option><option value="__auto">Tự ghi từ tin nhắn ngân hàng</option></select></div><div class="auleg" id="hAuto" hidden><button type="button" data-af="au0" aria-pressed="false"><i style="background:var(--au0)"></i>App tự ghi hôm nay<b></b></button><button type="button" data-af="au1" aria-pressed="false"><i style="background:var(--au1)"></i>App tự ghi hôm qua<b></b></button></div>
   <div class="leftbar"><button type="button" class="chip sm warn" id="hLeft" hidden></button></div>
   <p class="cap" id="hSum"></p>
   <div id="list"></div>
@@ -435,6 +435,12 @@ function rangeOf(R){const t=today();
 const mLabel=()=>{const [y,m]=S.month.split('-');return 'T'+Number(m)+'/'+y};
 function rangeLabel(R){const r=rangeOf(R);if(r==='month')return 'Tháng '+mLabel().slice(1);if(!r)return 'Toàn bộ lịch sử';return r.from===r.to?viD(r.from):viD(r.from)+' – '+viD(r.to)}
 const rangeRows=R=>rangeOf(R)==='month'?S.rows:R.rows;
+/* #69 theo dõi riêng khoản của hôm qua + hôm nay (ít lượt đọc) để "App tự ghi hôm nay / hôm qua" bấm là hiện ngay, khoảng thời gian nào cũng được */
+const AF={spec:'',rows:[],ready:false,unsub:null};
+function afDay(k){const d=new Date();if(k==='au1')d.setDate(d.getDate()-1);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function watchAF(){const d0=afDay('au1'),d1=afDay('au0'),spec=BOOK&&BOOK.id?BOOK.id+'|'+d0:'';if(spec===AF.spec)return;
+  if(AF.unsub)try{AF.unsub()}catch(e){}AF.unsub=null;AF.spec=spec;AF.rows=[];AF.ready=false;if(!spec)return;const id=BOOK.id;
+  AF.unsub=DB.watchRange(id,d0,d1,rows=>{if(AF.spec!==spec)return;AF.rows=rows;AF.ready=true;drawList()},()=>{})}
 function stopRange(R){if(R.unsub){try{R.unsub()}catch(e){}}R.unsub=null;R.spec='';R.rows=[];R.ready=false}
 /** Bật/đổi theo dõi đúng khoảng đang chọn (không đổi thì thôi). */
 function watchRangeFor(R,draw){
@@ -987,20 +993,25 @@ const autoOf=E=>E&&E.auto?{auto:E.auto,...(E.bank?{bank:E.bank}:{})}:{};   // s�
 function autoCls(r){if(!isAuto(r))return '';const t=today(),y=new Date();y.setDate(y.getDate()-1);return r.date===t?'au0':r.date===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate())?'au1':''}
 function txSmall(r){return [isAuto(r)?'tự ghi'+(r.bank?' từ '+r.bank:''):'',r.grp&&r.grpN?'Chia '+r.grpI+'/'+r.grpN+' của '+vnd(r.grpTotal):'',isLeft(r)?'chưa chọn danh mục':'',isMix(r)?'ghi chung':'',r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · ')}
 function drawList(){
-  watchRangeFor(H,drawList);drawRangeBar($('hRng'),H);
+  watchRangeFor(H,drawList);drawRangeBar($('hRng'),H);watchAF();
   const isM=rangeOf(H)==='month',src=rangeRows(H),curY=today().slice(0,4);
   const q=$('q').value.trim().toLowerCase(),fw=$('fWho').value,ft=$('fType').value,onlyLeft=ft==='__left';
   // #53 lọc "Chưa chia đủ": hiện cả nhóm (các phần đã chia + phần "Chưa chia") để biết khoản gốc là gì
   const gLeft=new Set(src.filter(isLeft).map(r=>r.grp)),hl=$('hLeft');
   hl.hidden=!gLeft.size||onlyLeft;if(gLeft.size)hl.innerHTML=WARN+gLeft.size+' khoản chưa chia đủ · Xem';
-  const rows=src.filter(r=>(!fw||r.who===fw)&&(onlyLeft?gLeft.has(r.grp):ft==='__mix'?isMix(r):ft==='__auto'?isAuto(r):!ft||r.type===ft)&&(!q||((r.note||'')+' '+r.cat+' '+(r.who||'')).toLowerCase().includes(q)))
+  const qOk=r=>(!fw||r.who===fw)&&(!q||((r.note||'')+' '+r.cat+' '+(r.who||'')).toLowerCase().includes(q));
+  // #69 "App tự ghi hôm nay / hôm qua": đếm và lọc trên khoản 2 ngày đó (theo dõi riêng), không phụ thuộc khoảng thời gian đang chọn
+  const nAu={au0:0,au1:0};AF.rows.forEach(r=>{const c=autoCls(r);if(c&&qOk(r))nAu[c]++});if(H.af&&!nAu[H.af]&&AF.ready)H.af='';
+  const rows=(H.af?AF.rows.filter(r=>autoCls(r)===H.af&&qOk(r)):src.filter(r=>qOk(r)&&(onlyLeft?gLeft.has(r.grp):ft==='__mix'?isMix(r):ft==='__auto'?isAuto(r):!ft||r.type===ft)))
     .sort((a,b)=>DB.afterTx(a,b)?-1:DB.afterTx(b,a)?1:0);   // mới trước: ngày + lúc tạo (trùng thì theo mã) — cùng thứ tự với "số dư sau khoản này"
   if(S.bal&&S.bal.st!=='load'){const n=fundNow();if(balFp(n)!==S.bal.fp){const r=src.find(x=>x.id===S.bal.id);if(r)setTimeout(()=>balShow(r),0)}}   // số liệu đổi → tính lại
   const tI=rows.reduce((a,r)=>a+(r.type==='thu'?+r.amount||0:0),0),tO=rows.reduce((a,r)=>a+(r.type==='chi'?+r.amount||0:0),0);
-  $('hSum').textContent=(!isM&&!H.ready)?'Đang tải…':rangeLabel(H)+' · '+rows.length+' khoản · thu '+vnd(tI)+' · chi '+vnd(tO);
+  $('hSum').textContent=H.af?'App tự ghi '+(H.af==='au0'?'hôm nay':'hôm qua')+' ('+afDay(H.af).slice(8,10)+'/'+afDay(H.af).slice(5,7)+') · '+rows.length+' khoản · thu '+vnd(tI)+' · chi '+vnd(tO)+' · chạm lại để xem tất cả'
+    :(!isM&&!H.ready)?'Đang tải…':rangeLabel(H)+' · '+rows.length+' khoản · thu '+vnd(tI)+' · chi '+vnd(tO);
+  $('hAuto').hidden=!nAu.au0&&!nAu.au1&&!H.af;$('hAuto').querySelectorAll('[data-af]').forEach(b=>{const k=b.dataset.af;b.hidden=!nAu[k]&&H.af!==k;b.setAttribute('aria-pressed',H.af===k);b.querySelector('b').textContent=nAu[k]||''});
   if(!rows.length){$('list').innerHTML=`<div class="empty">${(!isM&&!H.ready)?'Đang tải…':ft==='__mix'?'Không có khoản ghi chung nào'+(rangeOf(H)?' trong khoảng này':'')+'.':ft==='__auto'?'Chưa có khoản nào app tự ghi từ tin nhắn ngân hàng'+(rangeOf(H)?' trong khoảng này':'')+'.':onlyLeft?'Không còn khoản nào chưa chia đủ'+(rangeOf(H)?' trong khoảng này (chọn "Toàn bộ lịch sử" ở trên để xem mọi tháng)':'')+'.':src.length?'Không có khoản nào khớp.':isM?'Tháng này chưa ghi khoản nào.':rangeOf(H)?'Chưa ghi khoản nào trong khoảng này.':'Sổ chưa ghi khoản nào.'}</div>`;return}
   // nhiều khoản (toàn bộ lịch sử) → hiện dần từng 300 khoản, bấm "Xem thêm"
-  const shown=rows.slice(0,H.limit),rest=rows.length-shown.length;$('hAuto').hidden=!shown.some(r=>autoCls(r));
+  const shown=rows.slice(0,H.limit),rest=rows.length-shown.length;
   try{rbUpdate(shown)}catch(e){RB.bal={}}
   const days={};shown.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   $('list').innerHTML=Object.entries(days).map(([d,rs])=>{const sum=rs.reduce((a,r)=>a+(r.type==='chi'?-1:1)*(+r.amount||0),0);const dt=new Date(d+'T00:00');
@@ -1122,6 +1133,7 @@ $('list').onclick=async e=>{
 $('tUndo').onclick=async()=>{if(!lastDel)return;const r={...lastDel};delete r._wait;lastDel=null;const res=await sendRow(r);if(res.ok)toast('Đã khôi phục')};
 ['q','fWho','fType'].forEach(id=>$(id).addEventListener('input',()=>{H.limit=300;drawList()}));
 $('hLeft').onclick=()=>{$('fType').value='__left';H.limit=300;drawList()};
+$('hAuto').onclick=e=>{const b=e.target.closest('[data-af]');if(!b)return;H.af=H.af===b.dataset.af?'':b.dataset.af;H.limit=300;drawList();if(H.af)$('hSum').scrollIntoView({block:'nearest'})};
 bindRange($('hRng'),H,()=>{H.limit=300;drawList()});bindRange($('kRng1'),K,drawStats);bindRange($('kRng2'),K,drawStats);
 function shiftMonth(k){const [y,m]=S.month.split('-').map(Number),d=new Date(y,m-1+k,1);S.month=d.getFullYear()+'-'+pad(d.getMonth()+1);load()}
 $('mPrev').onclick=()=>shiftMonth(-1);$('mNext').onclick=()=>shiftMonth(1);
