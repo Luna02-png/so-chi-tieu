@@ -701,7 +701,7 @@ async function saveSplit(){
     if(!E&&b0.method!==CFG.method){setCfg({method:b0.method});CFG.method=b0.method}
     if(adds.length){applyLists({[k]:[...S[k].filter(x=>x!==OTHER),...adds]});adds.forEach(c=>DB.addCategory(BOOK.id,ty,c).catch(e=>toast('Chưa thêm được danh mục: '+(e.code||e.message))))}
     const r={...b0,id:E?E.id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),amount:total,cat:cs.join(' + ').slice(0,60),mix:cs,
-      ...(E&&E.at?{at:E.at}:{}),...(E&&E.grp?{grp:E.grp,grpI:E.grpI,grpN:E.grpN,grpTotal:E.grpTotal}:{})};
+      ...(E&&E.at?{at:E.at}:{}),...(E&&E.grp?{grp:E.grp,grpI:E.grpI,grpN:E.grpN,grpTotal:E.grpTotal}:{}),...autoOf(E)};
     resetForm();const res=await sendRow(r);
     if(res.ok)toast((E?'Đã cập nhật':'Đã lưu '+vnd(total))+' · ghi chung: '+cs.join(' + '));
     return}
@@ -726,7 +726,7 @@ async function saveSplit(){
   let out;
   const newGrp=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   if(E){   // sửa 1 khoản rồi chia (#54; phần "Chưa chia" #53): phần đầu giữ mã + lúc tạo của khoản đó, phần mới cùng lúc tạo (Số dư không đổi)
-    const all=[...rows];if(hasLeft)all.push({cat:LEFT,amt:left});const at=E.at?{at:E.at}:{};
+    const all=[...rows];if(hasLeft)all.push({cat:LEFT,amt:left});const at={...(E.at?{at:E.at}:{}),...autoOf(E)};
     if(E.grp){   // khoản này vốn là 1 phần của khoản đã chia → nối thêm phần vào cùng nhóm
       const oldN=+E.grpN||1,N=oldN+all.length-1,grpTotal=r2((+E.grpTotal||0)-(+E.amount||0)+total),g={grp:E.grp,grpN:N,grpTotal};
       out=all.map((p,j)=>({...base,...at,id:j?nid(j):E.id,amount:p.amt,cat:p.cat,grpI:j?oldN+j:E.grpI,...g}));
@@ -759,6 +759,7 @@ $('f').addEventListener('submit',async e=>{
   const r={id:S.editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),type:S.type,amount,cat,who:$('who').value,note:$('note').value.trim(),method:$('method').value,date};
   if(S.editId&&S.editAt)r.at=S.editAt;   // sửa khoản: giữ lúc tạo (số dư chỉ tính khoản ghi sau lúc chốt)
   if(S.editId&&S.editGrp)Object.assign(r,S.editGrp);   // sửa 1 phần của khoản đã chia: giữ thông tin "Chia 1/2…"
+  if(S.editId)Object.assign(r,autoOf(S.editRow));   // #65 khoản app tự ghi từ tin ngân hàng: sửa vẫn giữ dấu (auto, bank)
   if(!$('pkRow').hidden&&$('pkSel').value)r.pk=$('pkSel').value;   // #62 bỏ vào sổ tiết kiệm nào
   if(!S.editId&&r.method!==CFG.method){setCfg({method:r.method});CFG.method=r.method}
   if(!BOOK||!BOOK.id){toast('Sổ chưa mở xong, thử lại sau giây lát');return}
@@ -973,6 +974,7 @@ function drawStats(){
 }
 /* dòng nhỏ dưới tên danh mục: (Chia 1/2 của 10.000.000 ₫) · người · nội dung · phương thức */
 const SMSCAT='Chưa phân loại';const isAuto=r=>!!(r&&r.auto);
+const autoOf=E=>E&&E.auto?{auto:E.auto,...(E.bank?{bank:E.bank}:{})}:{};   // sửa khoản app tự ghi: giữ dấu tự ghi
 /* #65 khoản app tự ghi từ tin nhắn ngân hàng: hôm nay / hôm qua tô 2 màu nền */
 function autoCls(r){if(!isAuto(r))return '';const t=today(),y=new Date();y.setDate(y.getDate()-1);return r.date===t?'au0':r.date===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate())?'au1':''}
 function txSmall(r){return [isAuto(r)?'tự ghi'+(r.bank?' từ '+r.bank:''):'',r.grp&&r.grpN?'Chia '+r.grpI+'/'+r.grpN+' của '+vnd(r.grpTotal):'',isLeft(r)?'chưa chọn danh mục':'',isMix(r)?'ghi chung':'',r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · ')}

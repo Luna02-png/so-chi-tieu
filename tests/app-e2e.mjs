@@ -611,8 +611,10 @@ try {
     await A.mouse.move(bx.x + 40, bx.y + bx.height / 2); await A.mouse.down(); await A.waitForTimeout(1500); await A.mouse.up();
     await tT.locator('[data-edit]').click();
     ok(/Khoản app tự ghi từ tin BIDV: chọn danh mục/.test(await text(A, '#tMsg')) && (await A.inputValue('#amt')) === '123.456', 'sửa khoản tự ghi → nhắc chọn danh mục');
-    await A.click('#cats [data-c="Ăn uống"]'); await A.click('#save'); await A.waitForTimeout(800);
-    const after = (await fsDoc(`books/${bk}/tx/smsT1`)).fields;
+    await A.click('#cats [data-c="Ăn uống"]'); await A.click('#save');
+    let after = {};
+    for (let i = 0; i < 20; i++) { await A.waitForTimeout(400); after = (await fsDoc(`books/${bk}/tx/smsT1`)).fields || {}; if (after.cat && after.cat.stringValue === 'Ăn uống') break; }
+    if (!(after.auto && after.bank)) console.log('    (sau khi sửa: ' + JSON.stringify(after).slice(0, 300) + ')');
     ok(after.cat.stringValue === 'Ăn uống' && after.auto && after.auto.stringValue === 'sms' && after.bank.stringValue === 'BIDV' && after.at.stringValue === dT + 'T03:08:00.000Z', 'chọn danh mục Ăn uống → lưu, vẫn giữ dấu tự ghi (auto, bank) và đúng giờ giao dịch');
     // Cài đặt › Ghi nhanh: công tắc "Tự ghi từ tin nhắn ngân hàng" (APK cũ → nhắc cài bản mới; APK mới → bật/tắt + quyền Truy cập thông báo)
     await A.showFor('#smsBox');
