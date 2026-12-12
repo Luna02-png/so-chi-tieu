@@ -592,10 +592,12 @@ try {
     ok((await cnt())[0] === all, 'chạm ô Thu lần nữa → tất cả'); }
   // #65 khoản app tự ghi từ tin nhắn ngân hàng (APK ghi thẳng lên Firestore, auto = "sms"): hôm nay / hôm qua tô 2 màu nền, khoản cũ hơn và khoản ghi tay như thường
   { const fsDoc = (path, method = 'GET', body) => fetch(`http://${EMU.firestore}/v1/projects/so-chi-tieu-eb0c0/databases/(default)/documents/${path}`, { method, headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).then(r => r.json());
-    const bk = (await fsDoc('users/me-na')).fields.activeBookId.stringValue;
+    const myUid = await A.evaluate(() => window.DB.authUid()), ud = await fsDoc('users/' + myUid);
+    if (!ud.fields) throw new Error('Không đọc được hồ sơ người dùng từ trình giả lập: ' + JSON.stringify(ud).slice(0, 200));
+    const bk = ud.fields.activeBookId.stringValue;
     const [dT, dY, dO] = await A.evaluate(() => { const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); const d = new Date(), y = new Date(), o = new Date(); y.setDate(d.getDate() - 1); o.setDate(d.getDate() - 3); return [f(d), f(y), f(o)]; });
     const S_ = v => ({ stringValue: v });
-    const put = (id, type, amount, date, cat, note) => fsDoc(`books/${bk}/tx/${id}`, 'PATCH', { fields: { type: S_(type), amount: { integerValue: String(amount) }, cat: S_(cat), note: S_(note), who: S_('Mẹ Na'), method: S_('Ngân hàng'), date: S_(date), month: S_(date.slice(0, 7)), by: S_('me-na'), at: S_(date + 'T03:08:00.000Z'), updatedAt: S_(new Date().toISOString()), auto: S_('sms'), bank: S_('BIDV') } });
+    const put = (id, type, amount, date, cat, note) => fsDoc(`books/${bk}/tx/${id}`, 'PATCH', { fields: { type: S_(type), amount: { integerValue: String(amount) }, cat: S_(cat), note: S_(note), who: S_('Mẹ Na'), method: S_('Ngân hàng'), date: S_(date), month: S_(date.slice(0, 7)), by: S_(myUid), at: S_(date + 'T03:08:00.000Z'), updatedAt: S_(new Date().toISOString()), auto: S_('sms'), bank: S_('BIDV') } });
     await put('smsT1', 'chi', 123456, dT, 'Chưa phân loại', 'TT QR cafe'); await put('smsY1', 'thu', 654321, dY, 'Chưa phân loại', 'NGUYEN VAN A chuyen tien'); await put('smsO1', 'chi', 11111, dO, 'Ăn uống', 'Grab');
     await A.selectOption('#hRng select', 'all'); await A.selectOption('#fType', '__auto'); await A.showFor('#list');
     await A.waitForFunction(() => document.querySelectorAll('#list .tx[data-id^="sms"]').length === 3, null, { timeout: 15000 }).catch(() => {});
