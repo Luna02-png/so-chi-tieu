@@ -168,8 +168,13 @@ final class QuickAdd {
         return write(c, thu, amount, cat, note, newCategory, method, null);
     }
 
-    /** pk = mã sổ tiết kiệm nhận tiền (chi Tiết kiệm, #72); null / "" = sổ chung. */
     static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory, String method, String pk) throws Exception {
+        return write(c, thu, amount, cat, note, newCategory, method, pk, null);
+    }
+
+    /** pk = mã sổ tiết kiệm nhận tiền (Chi "Tiết kiệm" #72, từ #78 cả Thu "Tiết kiệm" #77); null / "" = sổ chung.
+     *  when = PickTime.when(…) + chữ báo (#78: ngày / giờ chọn trên bảng); null = hôm nay, lúc bấm Lưu (như trước). */
+    static Result write(Context c, boolean thu, double amount, String cat, String note, boolean newCategory, String method, String pk, String[] when) throws Exception {
         amount = Math.round(amount * 100) / 100.0;   // số lẻ tối đa 2 chữ số
         if (amount <= 0) return new Result(false, "Số tiền không hợp lệ");
         FirebaseUser u = Fb.auth(c).getCurrentUser();
@@ -177,7 +182,8 @@ final class QuickAdd {
         if (u == null || bookId.isEmpty()) return new Result(false, "Mở app và đăng nhập Google trước đã (chỉ cần 1 lần).");
         cat = trim(cat == null || cat.trim().isEmpty() ? "Khác" : cat.trim(), 60);
         String id = Store.newId();
-        String date = Store.today();
+        String date = when != null && PickTime.valid(when[0]) ? when[0] : Store.today();
+        String whenTxt = when != null && when.length > 3 && when[3] != null ? when[3] : "";
         Object amtObj = amount == Math.floor(amount) ? (Object) (long) amount : (Object) amount;
         String meth = trim(method != null && !method.trim().isEmpty() ? method.trim() : Store.get(c, "method", "Tiền mặt"), 40);
         // #72 hôm nay app đã tự ghi từ tin ngân hàng đúng khoản này (cùng loại, cùng số tiền) mà còn "Chưa phân loại" / app đoán
@@ -198,7 +204,7 @@ final class QuickAdd {
                     up.put("method", meth);
                     up.put("updatedAt", iso0.format(new Date()));
                     up.put("cg", FieldValue.delete());
-                    if (!thu && pk != null && !pk.isEmpty()) up.put("pk", trim(pk, 40));
+                    if (pk != null && !pk.isEmpty()) up.put("pk", trim(pk, 40));
                     Task<Void> t2 = x.getReference().update(up);
                     if (newCategory) addCat(c, thu, cat, bookId);
                     if (!Store.get(c, "url", "").isEmpty()) {   // Apps Script (Nâng cao): ghi đè đúng dòng đó
@@ -212,7 +218,7 @@ final class QuickAdd {
                         Api.addRow(c, sr);
                     }
                     String bank = x.getString("bank");
-                    String what = (thu ? "+" : "−") + money(amount) + " ₫ · " + cat;
+                    String what = (thu ? "+" : "−") + money(amount) + " ₫ · " + cat + whenTxt;
                     try { Tasks.await(t2, 6, TimeUnit.SECONDS); } catch (Exception ignored) {}
                     return new Result(true, "✓ " + Store.hhmm() + " đã ghi vào khoản app tự ghi" + (bank == null || bank.isEmpty() ? "" : " từ " + bank) + ": " + what);
                 }
@@ -231,9 +237,10 @@ final class QuickAdd {
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));
         String now = iso.format(new Date());
-        d.put("at", now);
+        d.put("at", when != null && when.length > 1 && when[1] != null && !when[1].isEmpty() ? when[1] : now);   // #78 chọn giờ → đúng giờ đó
+        if (when != null && when.length > 2 && "1".equals(when[2])) d.put("tset", true);
         d.put("updatedAt", now);
-        if (!thu && pk != null && !pk.isEmpty()) d.put("pk", trim(pk, 40));
+        if (pk != null && !pk.isEmpty()) d.put("pk", trim(pk, 40));
         Task<Void> t = Fb.db(c).collection("books").document(bookId).collection("tx").document(id).set(d);
 
         // Danh mục mới ("Khác…") → thêm vào danh sách của sổ để lần sau chọn được luôn
@@ -248,7 +255,7 @@ final class QuickAdd {
             Api.addRow(c, sr);
         }
 
-        String what = (thu ? "+" : "−") + money(amount) + " ₫ · " + cat + (note == null || note.isEmpty() ? "" : " (" + note + ")");
+        String what = (thu ? "+" : "−") + money(amount) + " ₫ · " + cat + (note == null || note.isEmpty() ? "" : " (" + note + ")") + whenTxt;
         try {
             Tasks.await(t, 6, TimeUnit.SECONDS);
             return new Result(true, "✓ " + Store.hhmm() + " đã ghi " + what);

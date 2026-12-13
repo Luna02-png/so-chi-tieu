@@ -149,6 +149,39 @@ T2=$(grep -oE 'text="[0-9]{2}:[0-9]{2}"' smoke/qa4.xml | head -1); NOW=$(adb she
 echo "GIO_TREN_BANG $T1 -> $T2 (may: $NOW0..$NOW)" | tee -a smoke/result.txt
 grep -oE 'text="(Thứ|Chủ Nhật)[^"]*"' smoke/qa4.xml | head -1 | tee -a smoke/result.txt
 if [ -n "$T1" ] && [ "$T1" != "$T2" ] && [ "$T2" = "text=\"$NOW\"" ]; then echo "DONG_HO_CHAY_THAT" | tee -a smoke/result.txt; else echo "DONG_HO_KHONG_CHAY" | tee -a smoke/result.txt; exit 1; fi
+# #78 Ô Ngày + Giờ trên bảng màn hình khoá: mặc định "Hôm nay dd/mm" + "Giờ: lúc bấm Lưu"; chạm → hộp chọn (máy vẫn khoá); chọn giờ → "Giờ: HH:MM" + nút ✕
+tapRx() { python3 - "$1" <<'PY'
+import re,sys,subprocess
+x=open('smoke/qa.xml',encoding='utf-8').read()
+m=re.search(sys.argv[1]+r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+if m:
+  a,b,c,d=map(int,m.groups()[-4:]);subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)]);print('tap',sys.argv[1])
+else: print('khong thay',sys.argv[1])
+PY
+}
+dumpQa() { adb shell uiautomator dump /sdcard/qa.xml >/dev/null 2>&1; adb pull /sdcard/qa.xml smoke/qa.xml >/dev/null 2>&1; }
+dumpQa
+if grep -q 'content-desc="Chọn ngày"' smoke/qa.xml && grep -qE 'text="Hôm nay [0-9]{2}/[0-9]{2}"' smoke/qa.xml && grep -q 'text="Giờ: lúc bấm Lưu"' smoke/qa.xml; then echo "BANG_KHOA_CO_O_NGAY_GIO" | tee -a smoke/result.txt
+else echo "BANG_KHOA_THIEU_O_NGAY_GIO" | tee -a smoke/result.txt; exit 1; fi
+tapRx 'text="Giờ: lúc bấm Lưu"'; sleep 2; dumpQa
+adb exec-out screencap -p > smoke/06b-chon-gio.png
+keyguardOn() { adb shell dumpsys activity activities | grep -iE "KeyguardShowing=true|mKeyguardShowing=true" | head -1 | grep -q .; }
+if grep -qE 'TimePicker|RadialTimePickerView' smoke/qa.xml && keyguardOn; then echo "BANG_KHOA_MO_HOP_CHON_GIO_KHI_MAY_KHOA" | tee -a smoke/result.txt
+else echo "BANG_KHOA_KHONG_MO_HOP_CHON_GIO" | tee -a smoke/result.txt; grep -oE 'class="[^"]+"' smoke/qa.xml | sort | uniq -c | sort -rn | head -8 | tee -a smoke/result.txt; exit 1; fi
+tapRx 'text="OK"'; sleep 2; dumpQa
+if grep -qE 'text="Giờ: [0-9]{2}:[0-9]{2}"' smoke/qa.xml && grep -q 'content-desc="Bỏ giờ đã chọn"' smoke/qa.xml; then echo "BANG_KHOA_CHON_GIO_XONG $(grep -oE 'text="Giờ: [0-9]{2}:[0-9]{2}"' smoke/qa.xml | head -1)" | tee -a smoke/result.txt
+else echo "BANG_KHOA_CHON_GIO_KHONG_DOI" | tee -a smoke/result.txt; exit 1; fi
+adb exec-out screencap -p > smoke/06c-da-chon-gio.png
+tapRx 'content-desc="Bỏ giờ đã chọn"'; sleep 1; dumpQa
+grep -q 'text="Giờ: lúc bấm Lưu"' smoke/qa.xml && echo "BANG_KHOA_BO_GIO_DA_CHON" | tee -a smoke/result.txt || { echo "BANG_KHOA_KHONG_BO_DUOC_GIO" | tee -a smoke/result.txt; exit 1; }
+tapRx 'content-desc="Chọn ngày"'; sleep 2; dumpQa
+adb exec-out screencap -p > smoke/06d-chon-ngay.png
+if grep -qE 'DatePicker|DayPickerView|text="Cancel"' smoke/qa.xml; then echo "BANG_KHOA_MO_HOP_CHON_NGAY" | tee -a smoke/result.txt
+else echo "BANG_KHOA_KHONG_MO_HOP_CHON_NGAY" | tee -a smoke/result.txt; exit 1; fi
+tapRx 'text="Cancel"'; sleep 1; dumpQa
+grep -qE 'text="Hôm nay [0-9]{2}/[0-9]{2}"' smoke/qa.xml && echo "BANG_KHOA_HUY_CHON_NGAY_GIU_HOM_NAY" | tee -a smoke/result.txt || { echo "BANG_KHOA_HUY_CHON_NGAY_SAI" | tee -a smoke/result.txt; exit 1; }
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | grep -q "QuickAddActivity" && echo "BANG_KHOA_VAN_HIEN_SAU_CHON_NGAY_GIO" | tee -a smoke/result.txt || { echo "BANG_KHOA_MAT_SAU_CHON_NGAY_GIO" | tee -a smoke/result.txt; exit 1; }
+if adb logcat -d | grep -E "FATAL EXCEPTION"; then echo "CRASH_CHON_NGAY_GIO" | tee -a smoke/result.txt; exit 1; fi
 # Thông báo ghim chỉ ghi "Sổ chi tiêu · Chạm để ghi nhanh": không số tiền, không nút số tiền cố định
 adb shell dumpsys notification --noredact > smoke/noti-dump.txt 2>&1
 grep -A80 "pkg=vn.sochitieu.giadinh" smoke/noti-dump.txt | head -120 > smoke/noti-ghim.txt

@@ -52,6 +52,11 @@ public class QuickAddActivity extends Activity {
     private Spinner spCat, spMeth, spPk;
     private LinearLayout rowPk;                       // #72 "Vào sổ" khi chi Tiết kiệm (có nhiều sổ không kỳ hạn)
     private final List<String> pkIds = new ArrayList<>();
+    private final List<String> pkNames = new ArrayList<>();
+    // #78 ngày + giờ: pickDay null = hôm nay (tính lúc bấm Lưu), pickMin -1 = lúc bấm Lưu
+    private String pickDay = null;
+    private int pickMin = -1;
+    private TextView tvDay, tvTime, tvTimeX;
     private EditText etNew, etAmt, etNote;
     private TextView btnCatList;
     private TextView tvMsg;
@@ -112,7 +117,7 @@ public class QuickAddActivity extends Activity {
         if (i != null && i.getBooleanExtra("lock", false)) lockMode = true;
     }
 
-    @Override protected void onResume() { super.onResume(); shown = true; QuickNotify.ensure(this); NotiListener.onChange = this::refreshNoti; refreshNoti(); android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
+    @Override protected void onResume() { super.onResume(); if (tvDay != null) { drawPick(); loadPk(); } shown = true; QuickNotify.ensure(this); NotiListener.onChange = this::refreshNoti; refreshNoti(); android.util.Log.i("SoChiTieuLock", "panel resumed lock=" + lockMode); }
     @Override protected void onPause() { super.onPause(); shown = false; QuickNotify.ensure(this); if (NotiListener.onChange != null) NotiListener.onChange = null; }
 
     @Override
@@ -244,6 +249,11 @@ public class QuickAddActivity extends Activity {
         etNew = input("Gõ danh mục mới", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 16);
         etNew.setSingleLine(true);
         etNew.setContentDescription("Gõ tên danh mục mới");
+        etNew.addTextChangedListener(new TextWatcher() {   // #78 gõ "Tiết kiệm" ở ô Khác → hiện ô "Vào sổ"
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable x) { showPk(); }
+        });
         etNew.setVisibility(View.GONE);
         catBox.addView(etNew, new LinearLayout.LayoutParams(0, dp(48), 1f));
         btnCatList = new TextView(this);
@@ -292,17 +302,7 @@ public class QuickAddActivity extends Activity {
         LinearLayout.LayoutParams lpPs = new LinearLayout.LayoutParams(0, dp(48), 1f);
         lpPs.setMargins(dp(8), 0, 0, 0);
         rowPk.addView(spPk, lpPs);
-        List<String> pkNames = new ArrayList<>();
-        try {
-            org.json.JSONArray pa = new org.json.JSONArray(Store.get(this, "pockets", "[]"));
-            for (int i = 0; i < pa.length(); i++) {
-                org.json.JSONObject o = pa.optJSONObject(i);
-                if (o == null) continue;
-                pkIds.add(o.optString("id"));
-                pkNames.add(o.optString("name"));
-            }
-        } catch (Exception ignored) { }
-        spPk.setAdapter(darkAdapter(pkNames));
+        loadPk();
         spCat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
                 boolean other = OTHER.equals(p.getItemAtPosition(pos));
@@ -365,6 +365,29 @@ public class QuickAddActivity extends Activity {
         LinearLayout.LayoutParams lpNote = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpNote.setMargins(0, dp(8), 0, 0);
         col.addView(etNote, lpNote);
+
+        // #78 Ngày + giờ (giống ô Ngày, ô Giờ ở Ghi chép): mặc định hôm nay, lúc bấm Lưu; chạm để chọn
+        LinearLayout rowDt = new LinearLayout(this);
+        rowDt.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lpDt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        lpDt.setMargins(0, dp(8), 0, 0);
+        col.addView(rowDt, lpDt);
+        tvDay = pickBox("Chọn ngày");
+        rowDt.addView(tvDay, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        tvTime = pickBox("Chọn giờ");
+        LinearLayout.LayoutParams lpT = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        lpT.setMargins(dp(8), 0, 0, 0);
+        rowDt.addView(tvTime, lpT);
+        tvTimeX = pickBox("Bỏ giờ đã chọn");
+        tvTimeX.setText("✕");
+        tvTimeX.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lpX = new LinearLayout.LayoutParams(dp(40), dp(44));
+        lpX.setMargins(dp(6), 0, 0, 0);
+        rowDt.addView(tvTimeX, lpX);
+        tvDay.setOnClickListener(v -> pickDate());
+        tvTime.setOnClickListener(v -> pickTime());
+        tvTimeX.setOnClickListener(v -> { pickMin = -1; drawPick(); });
+        drawPick();
 
         tvMsg = new TextView(this);
         tvMsg.setTextSize(14);
@@ -677,12 +700,86 @@ public class QuickAddActivity extends Activity {
         showPk();
     }
 
-    /** #72 hiện hàng "Vào sổ" khi: Chi + danh mục Tiết kiệm + sổ có từ 2 sổ tiết kiệm nhận thêm tiền trở lên. */
+    /** Hàng "Vào sổ" (#72): danh mục Tiết kiệm + đã có Số dư (app gửi xuống danh sách sổ nhận tiền).
+     *  Từ #78: cả Khoản thu "Tiết kiệm" (#77: tiền vào thẳng sổ) và cả khi mới có 1 sổ (giống ô "Vào sổ tiết kiệm" ở Ghi chép, #66). */
     private void showPk() {
         if (rowPk == null || spCat == null) return;
         Object c = spCat.getSelectedItem();
-        boolean on = !thu && pkIds.size() >= 2 && c != null && BankSms.plain(String.valueOf(c)).contains("tiet kiem");
+        String cs = c == null ? "" : String.valueOf(c);
+        if (OTHER.equals(cs) && etNew != null) cs = etNew.getText().toString();   // "Khác" → gõ "Tiết kiệm"
+        boolean on = pkIds.size() >= 1 && BankSms.plain(cs).contains("tiet kiem");
         rowPk.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    /** Danh sách sổ tiết kiệm nhận tiền (app lưu ở "pockets" mỗi khi số dư đổi); giữ sổ đang chọn. */
+    private void loadPk() {
+        if (spPk == null) return;
+        String cur = spPk.getSelectedItemPosition() >= 0 && spPk.getSelectedItemPosition() < pkIds.size() ? pkIds.get(spPk.getSelectedItemPosition()) : null;
+        List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+        try {
+            org.json.JSONArray pa = new org.json.JSONArray(Store.get(this, "pockets", "[]"));
+            for (int i = 0; i < pa.length(); i++) {
+                org.json.JSONObject o = pa.optJSONObject(i);
+                if (o == null) continue;
+                ids.add(o.optString("id"));
+                names.add(o.optString("name"));
+            }
+        } catch (Exception ignored) { }
+        if (ids.equals(pkIds) && names.equals(pkNames) && spPk.getAdapter() != null) { showPk(); return; }
+        pkIds.clear(); pkIds.addAll(ids);
+        pkNames.clear(); pkNames.addAll(names);
+        spPk.setAdapter(darkAdapter(new ArrayList<>(pkNames)));
+        int i = cur == null ? -1 : pkIds.indexOf(cur);
+        if (i >= 0) spPk.setSelection(i, false);
+        showPk();
+    }
+
+    /** Ô chọn ngày / giờ: cùng kiểu ô trắng viền như ô Danh mục. */
+    private TextView pickBox(String desc) {
+        TextView v = new TextView(this);
+        v.setTextColor(INK);
+        v.setTextSize(15);
+        v.setGravity(Gravity.CENTER);
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v.setPadding(dp(8), 0, dp(8), 0);
+        v.setBackground(box(Color.WHITE, LINE));
+        v.setContentDescription(desc);
+        return v;
+    }
+
+    private void drawPick() {
+        if (tvDay == null) return;
+        java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        long now = System.currentTimeMillis();
+        if (pickDay != null && pickDay.equals(PickTime.dayOf(now, tz))) pickDay = null;   // chọn đúng hôm nay = như mặc định
+        tvDay.setText(PickTime.dayLabel(pickDay, now, tz));
+        tvDay.setTypeface(pickDay != null ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        tvTime.setText(PickTime.timeLabel(pickMin));
+        tvTime.setTypeface(pickMin >= 0 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        tvTime.setTextColor(pickMin >= 0 ? INK : MUTE);
+        tvTimeX.setVisibility(pickMin >= 0 ? View.VISIBLE : View.GONE);
+        if (pickMin >= 0 && PickTime.future(pickDay, pickMin, now, tz)) msg(MUTE, "Lưu ý: giờ đã chọn chưa tới.");
+        else if (tvMsg != null && "Lưu ý: giờ đã chọn chưa tới.".contentEquals(tvMsg.getText())) tvMsg.setVisibility(View.GONE);
+    }
+
+    private void pickDate() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        if (pickDay != null) {
+            c.set(Integer.parseInt(pickDay.substring(0, 4)), Integer.parseInt(pickDay.substring(5, 7)) - 1, Integer.parseInt(pickDay.substring(8, 10)));
+        }
+        android.app.DatePickerDialog d = new android.app.DatePickerDialog(this, (v, y, m, dd) -> {
+            pickDay = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m + 1, dd);
+            drawPick();
+        }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH));
+        d.getDatePicker().setMaxDate(System.currentTimeMillis());   // không ghi trước cho ngày chưa tới
+        d.show();
+    }
+
+    private void pickTime() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int h = pickMin >= 0 ? pickMin / 60 : c.get(java.util.Calendar.HOUR_OF_DAY), mi = pickMin >= 0 ? pickMin % 60 : c.get(java.util.Calendar.MINUTE);
+        new android.app.TimePickerDialog(this, (v, hh, mm) -> { pickMin = hh * 60 + mm; drawPick(); }, h, mi, true).show();
     }
 
     private ArrayAdapter<String> darkAdapter(List<String> items) {
@@ -755,12 +852,17 @@ public class QuickAddActivity extends Activity {
         final String fMeth = spMeth != null && spMeth.getSelectedItem() != null ? String.valueOf(spMeth.getSelectedItem()) : null;
         final String fPk = rowPk != null && rowPk.getVisibility() == View.VISIBLE && spPk.getSelectedItemPosition() >= 0 && spPk.getSelectedItemPosition() < pkIds.size()
                 ? pkIds.get(spPk.getSelectedItemPosition()) : null;
+        // #78 ngày + giờ đã chọn (không chọn = hôm nay, lúc bấm Lưu)
+        final long nowMs = System.currentTimeMillis();
+        final java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        final String[] w0 = PickTime.when(pickDay, pickMin, nowMs, tz);
+        final String[] fWhen = pickDay == null && pickMin < 0 ? null : new String[]{w0[0], w0[1], w0[2], PickTime.note(pickDay, pickMin, nowMs, tz)};
         final Context app = getApplicationContext();
         new Thread(() -> {
             String msg;
             boolean ok;
             try {
-                QuickAdd.Result r = QuickAdd.write(app, thu, amount, fCat, note, isNew, fMeth, fPk);
+                QuickAdd.Result r = QuickAdd.write(app, thu, amount, fCat, note, isNew, fMeth, fPk, fWhen);
                 ok = r.ok;
                 msg = r.message;
             } catch (Exception e) {
@@ -780,6 +882,7 @@ public class QuickAddActivity extends Activity {
                         etNote.setText("");
                         etNew.setText("");
                         if (etNew.getVisibility() == View.VISIBLE) refreshCats(fCat);   // chọn sẵn danh mục vừa gõ
+                        pickDay = null; pickMin = -1; drawPick();   // #78 khoản sau lại mặc định hôm nay, lúc bấm Lưu
                         msg(GREEN, fMsg);
                         bSave.setEnabled(true);
                     } else finish();
