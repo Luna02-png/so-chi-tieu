@@ -288,7 +288,7 @@ export function pocketsOf(f) {
 /** Sổ lãi hằng ngày (#61): theo NGÀY LỊCH (giờ điện thoại) — lãi của ngày d = (số dư lúc 0 giờ ngày d − tiền rút ra trong ngày d, không âm)
  *  × r/100/365, làm tròn tới đồng, trả lúc ~3 giờ sáng ngày d+1 và cộng vào sổ (lãi nhập gốc: có lãi từ ngày d+2).
  *  Dò từ lịch sử "Tiền lời hằng ngày" thật của chủ app: khớp từng đồng ở 4,8%/năm. evs = [{t, d}] bỏ vào (+) / rút ra (−) theo lúc ghi. */
-function dailyCalc(p, evs, nowMs) {
+function dailyCalc(p, evs, nowMs, preIn = 0) {   // preIn (#76): tiền bỏ vào sổ trong ngày chốt nhưng TRƯỚC lúc chốt (số chốt đã gồm)
   const rs = sortRates(p.rates), start = Date.parse(p.since), closedAt = p.closed ? Date.parse(p.closed) : Infinity;
   evs = evs.slice().sort((a, b) => a.t - b.t);
   let total = 0;
@@ -299,7 +299,9 @@ function dailyCalc(p, evs, nowMs) {
     for (let d = midnightOf(start); guard++ < 20000 && d < closedAt; d = midnightOf(d + DAY + 3 * 36e5)) {
       const e = midnightOf(d + DAY + 3 * 36e5), pay = e + 3 * 36e5;
       if (pay > nowMs) break;
-      const open = bal;   // số dư lúc 0 giờ (ngày mở / chốt: số lúc đó)
+      // số dư lúc 0 giờ. Ngày mở / chốt: số lúc đó trừ tiền đã bỏ vào trước lúc chốt trong cùng ngày (#76 — ví chỉ tính lãi
+      // trên số lúc 0 giờ, tiền bỏ vào trong ngày có lãi từ hôm sau; VD chốt 19.407.712 lúc tối 12/12 sau khi nạp 3.000.000 → lãi 12/12 tính trên 16.407.712)
+      const open = d === midnightOf(start) ? Math.max(0, bal - (Number(preIn) || 0)) : bal;
       let out = 0;
       if (paid) bal += paid;   // lãi hôm trước vào lúc 3 giờ sáng hôm nay → tính lãi từ ngày mai
       while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d < 0) out -= x.d; }
@@ -345,10 +347,14 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
   if (!f || !f.since) return null;
   const ps = pocketsOf(f), known = new Set(ps.map(p => p.id)), pk = x => known.has(String(x && x.pk || '')) ? String(x.pk || '') : '';
   let spend = Number(f.spend) || 0, n = 0;
-  const evOf = new Map(ps.map(p => [p.id, []]));
+  const evOf = new Map(ps.map(p => [p.id, []])), pre = new Map(ps.map(p => [p.id, 0])), ds = new Date(midnightOf(Date.parse(f.since))).toISOString();
   for (const r of rows || []) {
     const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
-    if (!ISO_AT.test(at) || !(at > f.since)) continue;
+    if (!ISO_AT.test(at)) continue;
+    if (!(at > f.since)) {   // #76 Chi "Tiết kiệm" trong ngày chốt, trước lúc chốt: không cộng thêm (số chốt đã gồm) nhưng ngày đó chưa có lãi
+      if (at >= ds && r.type !== 'thu' && isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.set(p.id, pre.get(p.id) + (Number(r.amount) || 0)); }
+      continue;
+    }
     const v = Number(r.amount) || 0; n++;
     if (r.type === 'thu') { spend += v; continue; }
     spend -= v;
@@ -374,7 +380,7 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
   let save = 0, interest = 0;
   const ev = [], pockets = [];
   for (const p of ps) {
-    const c = p.kind === 'term' ? termCalc(p, nowMs, evOf.get(p.id)) : dailyCalc(p, evOf.get(p.id), nowMs);
+    const c = p.kind === 'term' ? termCalc(p, nowMs, evOf.get(p.id)) : dailyCalc(p, evOf.get(p.id), nowMs, pre.get(p.id));
     save += c.bal; interest += c.interest; ev.push(...c.ev);
     pockets.push({ ...c, id: p.id, name: p.name, kind: p.kind, termM: p.termM, src: p.src, closed: p.closed || '', since: p.since });
   }

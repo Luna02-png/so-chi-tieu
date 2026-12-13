@@ -848,7 +848,8 @@ function stopFunds(){if(FD.unsub){try{FD.unsub()}catch(e){}}FD.unsub=null;FD.sin
 function watchFunds(){const f=BOOK&&BOOK.funds,since=f&&f.since||'';
   if(since===FD.since&&(FD.unsub||!since))return;
   stopFunds();FD.since=since;if(!since)return;const id=BOOK.id;
-  FD.unsub=DB.watchSince(id,since,rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
+  const d0=new Date(since);d0.setHours(0,0,0,0);   // #76 lấy cả khoản từ 0 giờ ngày chốt (để tính đúng lãi ngày chốt); fundBalances vẫn chỉ cộng trừ khoản sau lúc chốt
+  FD.unsub=DB.watchSince(id,d0.toISOString(),rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
 const FNm={f:null,rows:null,min:0,v:null};   // tính lãi theo từng khoản có thể nhiều vòng → nhớ kết quả trong 1 phút nếu số liệu không đổi
 function fundNow(){const f=BOOK&&BOOK.funds;if(!f||!f.since)return null;const min=Math.floor(Date.now()/6e4);
   if(FNm.f===f&&FNm.rows===FD.rows&&FNm.min===min)return FNm.v;

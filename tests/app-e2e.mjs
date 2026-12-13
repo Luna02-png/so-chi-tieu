@@ -877,6 +877,14 @@ try {
         return DB.intEvents(f, DB.fundBalances(f, [], new Date(2026, 0, 6, 12).getTime())).reverse().map(e => [e.date, e.b0, e.amount, e.b1, e.day, e.name]); });
       ok(ie.length === 5 && JSON.stringify(ie[0]) === '["2026-01-02",10000000,1315,10001315,"2026-01-01","Tiết kiệm chung"]' && ie[1][1] === 11001315 && ie.every(x => x[1] + x[2] === x[3]),
         '#73 lịch sử tiền lãi: 02/01 Tiết kiệm chung 10.000.000 + 1.315 = 10.001.315 (lãi ngày 01/01); 03/01 trước = 11.001.315 (gồm 1.000.000 bỏ vào 0:19): ' + JSON.stringify(ie.slice(0, 2)));
+      // #76 chốt số dư buổi tối sau khi đã nạp 3.000.000 vào ví trong ngày: lãi ngày chốt tính trên số lúc 0 giờ (như ZaloPay), không tính trên số chốt
+      const fx = await A.evaluate(() => { const L = (d, h, mi = 0) => new Date(2026, 11, d, h, mi).toISOString();
+        const f = { since: L(12, 21), spend: 2931872, save: 19407712, rates: [{ at: L(11, 9), r: 4.8 }], moves: [] };
+        const pre = [{ id: 'a', type: 'chi', cat: 'Tiết kiệm', amount: 2000000, date: '2026-12-12', at: L(12, 8, 31) }, { id: 'b', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-12-12', at: L(12, 9, 5) }, { id: 'o', type: 'chi', cat: 'Tiết kiệm', amount: 500000, date: '2026-12-11', at: L(11, 22) }];
+        const cur = [{ id: 'c', type: 'thu', cat: 'Kinh doanh', amount: 700000, date: '2026-12-13', at: L(13, 0, 19) }, { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 700000, date: '2026-12-13', at: L(13, 0, 20) }];
+        const now = new Date(2026, 11, 13, 14, 30).getTime(), a = DB.fundBalances(f, [...pre, ...cur], now), b = DB.fundBalances(f, [...pre, ...cur], new Date(2026, 11, 15, 4).getTime());
+        return [a.save, a.spend, a.interest, b.save]; });
+      ok(JSON.stringify(fx) === '[20109870,2931872,2158,20115067]', '#76 chốt tối 12/12 (19.407.712, đã nạp 3.000.000 trong ngày) + 700.000 lúc 0:19 → sáng 13/12 lãi 2.158 như ZaloPay, Tiết kiệm 20.109.870; 15/12: ' + JSON.stringify(fx));
       await A.showFor('#liSvg'); await A.waitForTimeout(300);
       ok(await A.isVisible('#liSvg') && /Chưa có tiền lãi nào|Trung bình \+/.test(await text(A, '#liSum')) && /gần nhất/.test(await text(A, '#liLbl')), '#73 Thống kê › Tiền lãi mở được: ' + (await text(A, '#liLbl')) + ' | ' + (await text(A, '#liSum')).slice(0, 60));
       // #72 Excel có sheet "Số dư" (Tiền chi tiêu, từng sổ, tổng); Google Sheet thêm tab SO_DU
