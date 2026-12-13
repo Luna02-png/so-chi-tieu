@@ -632,16 +632,16 @@ $('dupBox').addEventListener('click',e=>{const b=e.target.closest('[data-dup]');
   if(b.dataset.dup==='into')S.dupInto=S.dupCand;else S.dupOk=S.dupCand.id;$('dupBox').hidden=true;$('f').requestSubmit()});
 /* #62: chi "Tiết kiệm" → chọn bỏ vào sổ nào (chỉ hiện khi có từ 2 sổ lãi hằng ngày đang mở; sổ kỳ hạn không nhận thêm tiền) */
 function pkOpen(){const b=BOOK&&BOOK.funds&&BOOK.funds.since?fundNow():null;return b?b.pockets.filter(p=>!p.closed&&p.kind!=='term'):[]}
-/* Chi "Tiết kiệm" → chọn bỏ vào sổ nào (#62; từ #66 luôn hiện khi đã có Số dư, kể cả mới có 1 sổ) */
+/* Chi "Tiết kiệm" (từ #77 cả Thu "Tiết kiệm": tiền vào thẳng sổ) → chọn bỏ vào sổ nào (#62; từ #66 luôn hiện khi đã có Số dư, kể cả mới có 1 sổ) */
 function drawPkSel(){const row=$('pkRow');if(!row)return;
-  const c=S.cat===OTHER?normCat($('newCat').value):S.cat,ps=pkOpen(),on=S.type==='chi'&&!S.split&&ps.length>0&&isSave(c);
+  const c=S.cat===OTHER?normCat($('newCat').value):S.cat,ps=pkOpen(),on=!S.split&&ps.length>0&&isSave(c);   // #77 cả Thu "Tiết kiệm" (tiền vào thẳng sổ)
   row.hidden=!on;if(!on)return;
   const sel=$('pkSel'),cur=S.editPk||sel.value||'',b=fundNow(),terms=b?b.pockets.filter(p=>!p.closed&&p.kind==='term'):[];
   sel.innerHTML=ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.rate?' · '+String(p.rate).replace('.',',')+'%/năm':''} · ${vnd(p.bal)}</option>`).join('');
   sel.value=ps.some(p=>p.id===cur)?cur:'';
   const n=$('pkNote');n.hidden=ps.length>1&&!terms.length;
   n.textContent=terms.length?'Sổ có kỳ hạn ('+terms.map(p=>p.name).join(', ')+') không gửi thêm được — gửi khoản mới thì bấm "Mở sổ mới".':'Mới có 1 sổ. Có ví sinh lời hay sổ ngân hàng khác thì bấm "Mở sổ mới" để thêm, mỗi sổ một lãi suất.'}
-$('pkGo').onclick=()=>{window.showFor('#pkBox');pkShowForm(null);const a=amtVal();if(a>0){$('pkAmt').value=fmtIn(a);$('pkSrc').value='spend'}$('pkBox').scrollIntoView({block:'start'})};
+$('pkGo').onclick=()=>{window.showFor('#pkBox');pkShowForm(null);const a=amtVal();if(a>0){$('pkAmt').value=fmtIn(a);$('pkSrc').value=S.type==='thu'?'have':'spend'}$('pkBox').scrollIntoView({block:'start'})};
 $('quick').innerHTML=[10e3,20e3,50e3,100e3,200e3,500e3].map(v=>`<button type="button" class="chip sm" data-q="${v}">+${short(v)}</button>`).join('')+'<button type="button" class="chip sm" data-q="x">×1.000</button><button type="button" class="chip sm" data-q="0">Xoá</button><button type="button" class="chip sm" data-q="paste" aria-label="Dán số tiền đã sao chép">Dán</button>';
 /* Số tiền có số lẻ (từ sau 2.9.4): dấu "," là dấu thập phân (tối đa 2 chữ số), "." tự chèn ngăn nghìn.
    Gõ "." (bàn phím máy tiếng Anh) hay "," đều thành dấu thập phân; đã có phần lẻ thì bỏ dấu gõ thêm. */
@@ -882,7 +882,7 @@ function rbUpdate(shown){const f=BOOK&&BOOK.funds,now=fundNow();
   RB.bal=DB.runningBalances(f,now,[...live.filter(r=>r.date>=RB.from),...RB.rows])}
 function rbLine(r){const b=RB.bal[r.id];if(!b||r.date<RB.from)return '';
   return `<small class="rb${b.spend<0?' neg':''}" data-amt="${Math.abs(b.spend)}" title="Tiền chi tiêu còn lại ngay sau khoản này">còn ${sgn(b.spend)}</small>`
-    +(r.type==='chi'&&isSave(r.cat)&&!isMix(r)?`<small class="rb sv" data-amt="${Math.abs(b.save)}" title="Tiết kiệm ngay sau khoản này">TK ${sgn(b.save)}</small>`:'')}
+    +(isSave(r.cat)&&!isMix(r)?`<small class="rb sv" data-amt="${Math.abs(b.save)}" title="Tiết kiệm ngay sau khoản này">TK ${sgn(b.save)}</small>`:'')}
 /* #72 Chi "Tiết kiệm" vào 1 sổ (sổ có nhiều sổ): số dư của sổ đó ngay sau khoản này — tính tới lúc ghi khoản (từ lúc chốt số dư) */
 function pkAfter(r){try{const f=BOOK&&BOOK.funds,t=String(r.at||'');if(!f||!f.since||!(t>f.since)||!pkName(r))return null;
   const fc={...f,moves:(f.moves||[]).filter(m=>String(m.at||'')<=t),pockets:(f.pockets||[]).filter(p=>String(p.since||'')<=t).map(p=>p.closed&&p.closed>t?{...p,closed:''}:p)};
@@ -1155,7 +1155,7 @@ function drawStats(){
 const SMSCAT='Chưa phân loại';const isAuto=r=>!!(r&&r.auto);
 const autoOf=E=>E&&E.auto?{auto:E.auto,...(E.bank?{bank:E.bank}:{}),...(E.acct?{acct:E.acct}:{}),...(E.bankBal!=null?{bankBal:E.bankBal}:{})}:{};   // sửa khoản app tự ghi: giữ dấu tự ghi (+ tài khoản, số dư theo tin #72; bỏ dấu "app đoán")
 /* #72 khoản Chi "Tiết kiệm" vào sổ nào (sổ có nhiều sổ tiết kiệm) */
-function pkName(r){const f=BOOK&&BOOK.funds;if(!f||!f.since||r.type!=='chi'||!isSave(r.cat)||isMix(r))return '';const ps=DB.pocketsOf(f);if(ps.length<2)return '';const p=ps.find(x=>x.id===(r.pk||''))||ps[0];return p.name}
+function pkName(r){const f=BOOK&&BOOK.funds;if(!f||!f.since||!isSave(r.cat)||isMix(r))return '';const ps=DB.pocketsOf(f);if(ps.length<2)return '';const p=ps.find(x=>x.id===(r.pk||''))||ps[0];return p.name}
 /* #65 khoản app tự ghi từ tin nhắn ngân hàng: hôm nay / hôm qua tô 2 màu nền */
 function autoCls(r){if(!isAuto(r))return '';const t=today(),y=new Date();y.setDate(y.getDate()-1);return r.date===t?'au0':r.date===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate())?'au1':''}
 function txSmall(r){const pn=pkName(r);return [r.tset&&r.at&&!isNaN(new Date(r.at))?'lúc '+pad(new Date(r.at).getHours())+':'+pad(new Date(r.at).getMinutes()):'',isAuto(r)?'tự ghi'+(r.bank?' từ '+r.bank:'')+(r.acct?' '+r.acct:'')+(r.cg?' · app đoán danh mục':''):'',pn?'vào '+pn:'',r.grp&&r.grpN?'Chia '+r.grpI+'/'+r.grpN+' của '+vnd(r.grpTotal):'',isLeft(r)?'chưa chọn danh mục':'',isMix(r)?'ghi chung':'',r.who,r.note!==r.cat?r.note:'',r.method].filter(Boolean).join(' · ')}

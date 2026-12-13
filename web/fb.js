@@ -352,13 +352,13 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
     const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
     if (!ISO_AT.test(at)) continue;
     if (!(at > f.since)) {   // #76 Chi "Tiết kiệm" trong ngày chốt, trước lúc chốt: không cộng thêm (số chốt đã gồm) nhưng ngày đó chưa có lãi
-      if (at >= ds && r.type !== 'thu' && isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.set(p.id, pre.get(p.id) + (Number(r.amount) || 0)); }
+      if (at >= ds && isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.set(p.id, pre.get(p.id) + (Number(r.amount) || 0)); }
       continue;
     }
-    const v = Number(r.amount) || 0; n++;
-    if (r.type === 'thu') { spend += v; continue; }
-    spend -= v;
-    if (isSaveCat(r.cat) && !sameMix(r)) {   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
+    const v = Number(r.amount) || 0, sv = isSaveCat(r.cat) && !sameMix(r); n++;
+    if (r.type === 'thu') { if (!sv) { spend += v; continue; } }   // #77 Thu "Tiết kiệm": tiền vào thẳng sổ đã chọn, không qua Tiền chi tiêu
+    else spend -= v;
+    if (sv) {   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
       const p = ps.find(x => x.id === pk(r));
       if (p.kind === 'term' || (p.id && !(at > String(p.since || '')))) evOf.get('').push({ t: Date.parse(at), d: v });   // sổ kỳ hạn không nhận thêm → vào sổ chung
       else evOf.get(p.id).push({ t: Date.parse(at), d: v });
@@ -406,8 +406,9 @@ export function balanceAfter(f, now, rows, t) {
   for (const r of rows || []) {
     if (!r || seen.has(r.id) || !afterTx(r, t)) continue; seen.add(r.id);
     const v = Number(r.amount) || 0; later++;
-    if (r.type === 'thu') spend -= v;
-    else { spend += v; if (isSaveCat(r.cat) && !(Array.isArray(r.mix) && r.mix.length > 1)) save -= v; }
+    const sv = isSaveCat(r.cat) && !(Array.isArray(r.mix) && r.mix.length > 1);
+    if (r.type === 'thu') { if (sv) save -= v; else spend -= v; }   // #77 Thu "Tiết kiệm" vào thẳng sổ
+    else { spend += v; if (sv) save -= v; }
   }
   const tk = txKey(t);
   let interest = 0;
@@ -439,7 +440,8 @@ export function runningBalances(f, now, rows) {
     if (it.r) {
       out[it.r.id] = { spend: r2(spend), save: r2(save) };
       const v = Number(it.r.amount) || 0;
-      if (it.r.type === 'thu') spend -= v; else { spend += v; if (isSaveCat(it.r.cat) && !sameMix(it.r)) save -= v; }
+      const sv = isSaveCat(it.r.cat) && !sameMix(it.r);
+      if (it.r.type === 'thu') { if (sv) save -= v; else spend -= v; } else { spend += v; if (sv) save -= v; }   // #77 Thu "Tiết kiệm" vào thẳng sổ
     } else {
       const v = Number(it.m.amount) || 0;
       if (it.m.from === 'interest' || it.m.adj) save -= v; else if (it.m.from === 'save') { save += it.m.close && it.m.sv != null ? Number(it.m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }
