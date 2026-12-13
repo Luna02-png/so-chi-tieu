@@ -205,7 +205,8 @@ function cleanTx(r) {
     ...(r.auto ? { auto: String(r.auto).slice(0, 10), ...(r.bank ? { bank: String(r.bank).slice(0, 40) } : {}),
       // #72 tài khoản (đã che "…8294") + số dư tài khoản sau giao dịch theo tin nhắn
       ...(r.acct ? { acct: String(r.acct).slice(0, 16) } : {}), ...(r.bankBal != null && isFinite(Number(r.bankBal)) ? { bankBal: r2(Number(r.bankBal)) } : {}) } : {}),
-    ...(r.auto && r.cg ? { cg: true } : {})   // #72 app đoán danh mục (sửa lại → bỏ dấu này)
+    ...(r.auto && r.cg ? { cg: true } : {}),   // #72 app đoán danh mục (sửa lại → bỏ dấu này)
+    ...(r.tset ? { tset: true } : {})   // #74 giờ do người dùng chọn (at = ngày + giờ đó), không phải lúc bấm Lưu
   };
 }
 /** Ghi (thêm hoặc sửa) — không chờ máy chủ: mất mạng vẫn ghi, có mạng tự gửi. */
@@ -304,7 +305,11 @@ function dailyCalc(p, evs, nowMs) {
       while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d < 0) out -= x.d; }
       const r = rateAt(e - 1), x = r > 0 ? Math.round(Math.max(0, open - out) * r / 100 / 365) : 0;
       paid = x > 0 ? x : null;
-      if (x > 0) { total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
+      if (x > 0) {   // #73 ghi rõ: số trong sổ ngay trước lúc cộng lãi (3 giờ sáng hôm sau) + lãi = số sau
+        let b0 = bal;
+        for (let j = i; j < evs.length && evs[j].t < pay; j++) b0 += evs[j].d;
+        total += x; ev.push({ at: new Date(pay).toISOString(), amount: x, pk: p.id || '', b0: r2(b0), b1: r2(b0 + x), day: ymdLocal(d) });
+      }
     }
   }
   const bal = (Number(p.bal) || 0) + evs.reduce((a, x) => a + (x.t <= nowMs ? x.d : 0), 0) + total;
@@ -327,7 +332,7 @@ function termCalc(p, nowMs, wds = []) {
     if (pay > nowMs || pay > closedAt) break;
     while (wi < W.length && W[wi].t < pay) P += W[wi++].d;   // rút bớt trong kỳ → gốc còn lại
     const x = Math.round(Math.max(0, P) * rateAt(t) / 100 * Math.round((mat - t) / DAY) / 365);
-    if (x > 0) { P += x; total += x; ev.push({ at: new Date(pay).toISOString(), amount: x }); }
+    if (x > 0) { ev.push({ at: new Date(pay).toISOString(), amount: x, pk: p.id || '', b0: r2(P), b1: r2(P + x), pf: ymdLocal(t), pt: ymdLocal(mat) }); P += x; total += x; }   // #73 trước + lãi kỳ = sau
     t = mat; k++;
   }
   while (wi < W.length) P += W[wi++].d;
@@ -445,7 +450,9 @@ export function setFunds(bookId, spend, save, rates, hist, extra) {
   const f = { since: new Date().toISOString(), spend: r2(Number(spend) || 0), save: r2(Number(save) || 0), moves: [], by: me ? me.uid : '' };
   if (Array.isArray(rates) && rates.length) f.rates = rates.slice(-1);   // chốt lại vẫn giữ lãi suất đang dùng
   // chuyển quỹ + lãi trước lúc chốt lại: không tính vào số dư nữa, chỉ giữ để "số dư ngay sau khoản" tính lùi qua lúc chốt (#56)
-  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-300).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}) }));
+  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-800).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}),
+    // #73 lần cộng lãi giữ sổ nào, số trước / sau, lãi của ngày / kỳ nào → Lịch sử tiền lãi vẫn đủ sau khi chốt lại số dư
+    ...(m.from === 'interest' && m.b0 != null ? { pk: String(m.pk || '').slice(0, 40), b0: r2(Number(m.b0) || 0), b1: r2(Number(m.b1) || 0), ...(m.day ? { day: String(m.day).slice(0, 10) } : {}), ...(m.pt ? { pf: String(m.pf || '').slice(0, 10), pt: String(m.pt).slice(0, 10) } : {}) } : {}) }));
   if (extra && extra.mainName) f.mainName = String(extra.mainName).slice(0, 40);
   if (extra && Array.isArray(extra.pockets) && extra.pockets.length) f.pockets = extra.pockets.slice(0, 30);
   return updateDoc(bookRef(bookId), { funds: f }).then(() => f);
@@ -548,6 +555,19 @@ export function interestIn(f, now, from, to) {
   let v = 0;
   for (const e of evs) { const d = dayOf(e.at); if (!d || (from && d < from) || (to && d > to)) continue; v += Number(e.amount) || 0; }
   return r2(v);
+}
+
+/** #73 Mọi lần cộng lãi (mới nhất trước): từ lúc chốt số dư (now.ev) + trước lần chốt lại (f.hist). Mỗi lần:
+ *  { at, date (ngày nhận, giờ điện thoại), amount, pk, name (sổ), b0 (số trong sổ trước), b1 (sau), day (lãi của ngày — sổ lãi hằng ngày) | pf/pt (kỳ — sổ kỳ hạn) }. */
+export function intEvents(f, now) {
+  const names = new Map();
+  for (const p of pocketsOf(f || {})) names.set(p.id, p.name);
+  for (const p of (now && now.pockets) || []) names.set(p.id, p.name);
+  const nm = id => names.get(String(id || '')) || (id ? 'Sổ đã đóng' : (f && f.mainName) || 'Tiết kiệm chung');
+  const out = [];
+  for (const e of (now && now.ev) || []) out.push({ ...e, date: dayOf(e.at), name: nm(e.pk) });
+  for (const m of (f && f.hist) || []) if (m.from === 'interest') out.push({ at: m.at, amount: Number(m.amount) || 0, date: dayOf(m.at), pk: m.pk || '', name: m.b0 != null ? nm(m.pk) : '', ...(m.b0 != null ? { b0: m.b0, b1: m.b1 } : {}), ...(m.day ? { day: m.day } : {}), ...(m.pt ? { pf: m.pf, pt: m.pt } : {}) });
+  return out.filter(e => e.date && e.amount > 0).sort((a, b) => String(b.at).localeCompare(String(a.at)) || String(a.name).localeCompare(String(b.name)));
 }
 
 /* ---------------- Xu hướng (tuần/tháng/quý/năm) — cùng cách tính với Code.gs ---------------- */

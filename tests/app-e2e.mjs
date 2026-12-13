@@ -670,6 +670,14 @@ try {
     await A.click('#smsBox [data-scan="7"]'); await A.waitForTimeout(4000);
     ok(/Đã quét 7 ngày: đọc được 4 tin ngân hàng · ghi thêm 1 khoản/.test(await text(A, '#smsBox')), '#72 APK 2.9.9: bấm "Quét 7 ngày qua" → hiện kết quả quét');
     for (const id of ['smsT1', 'smsY1', 'smsO1']) await fsDoc(`books/${bk}/tx/${id}`, 'DELETE');
+    // #74 ô Giờ ở Ghi chép: chọn 00:19 → lưu đúng ngày + giờ đó (tset); bỏ trống → lúc bấm Lưu như cũ
+    { await A.showFor('#f'); await A.click('#tOut'); await A.fill('#amt', '4321'); await A.click('#cats [data-c="Ăn uống"]'); await A.fill('#time', '00:19'); await A.dispatchEvent('#time', 'input');
+      ok(/^Lưu đúng 00:19 ngày \d\d\/\d\d\/\d{4}$/.test(await text(A, '#timeH')) && await A.isVisible('#timeX'), '#74 chọn giờ 00:19 → ghi rõ "Lưu đúng 00:19 ngày …", có nút "Bỏ giờ đã chọn"');
+      await A.click('#save');
+      const want = await A.evaluate(d => new Date(d + 'T00:19:00').toISOString(), dT);
+      let hit = null; for (let i = 0; i < 20 && !hit; i++) { await A.waitForTimeout(400); const ls = await fsDoc(`books/${bk}/tx?pageSize=500`); hit = (ls.documents || []).find(d => d.fields && d.fields.amount && Number(d.fields.amount.integerValue) === 4321); }
+      ok(hit && hit.fields.at.stringValue === want && hit.fields.tset && hit.fields.tset.booleanValue === true && (await A.inputValue('#time')) === '', '#74 lưu đúng giờ đã chọn (' + want + '), ô Giờ trống lại sau khi lưu: ' + (hit && hit.fields.at.stringValue));
+      if (hit) await fetch(`http://${EMU.firestore}/v1/${hit.name}`, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } }); }
     await A.selectOption('#hRng select', 'month'); await A.showFor('#list');
     await A.waitForFunction(() => !document.querySelector('#list .tx[data-id^="sms"]'), null, { timeout: 15000 }).catch(() => {});
     await A.showFor('#trend'); }
@@ -863,6 +871,14 @@ try {
           moves: [{ id: 'a', adj: true, amount: -20000, pk: 'v', at: L(2026, 1, 10) }, { id: 'b', adj: true, amount: 15000, at: L(2026, 1, 11) }] };
         const r = DB.fundBalances(f, [], now), bb = DB.bankBalances([{ id: 'x', auto: 'sms', bank: 'BIDV', acct: '…8294', bankBal: 7, at: L(2026, 1, 3) }, { id: 'y', auto: 'sms', bank: 'BIDV', acct: '…8294', bankBal: 9, at: L(2026, 1, 4) }]);
         return [r.spend, r.pockets[0].bal, r.pockets[1].bal, bb.length, bb[0].bal]; });
+      // #73 mỗi lần cộng lãi: ngày · số trong sổ trước + lãi = sau (tiền bỏ vào 0:19 nằm trong "trước" của lần cộng 3 giờ sáng hôm đó)
+      const ie = await A.evaluate(() => { const L = (y, m, d, h = 0, mi = 0) => new Date(y, m - 1, d, h, mi).toISOString();
+        const f = { since: L(2026, 1, 1), spend: 0, save: 10000000, rates: [{ at: L(2026, 1, 1), r: 4.8 }], moves: [{ id: 'm', from: 'spend', amount: 1000000, at: L(2026, 1, 3, 0, 19) }] };
+        return DB.intEvents(f, DB.fundBalances(f, [], new Date(2026, 0, 6, 12).getTime())).reverse().map(e => [e.date, e.b0, e.amount, e.b1, e.day, e.name]); });
+      ok(ie.length === 5 && JSON.stringify(ie[0]) === '["2026-01-02",10000000,1315,10001315,"2026-01-01","Tiết kiệm chung"]' && ie[1][1] === 11001315 && ie.every(x => x[1] + x[2] === x[3]),
+        '#73 lịch sử tiền lãi: 02/01 Tiết kiệm chung 10.000.000 + 1.315 = 10.001.315 (lãi ngày 01/01); 03/01 trước = 11.001.315 (gồm 1.000.000 bỏ vào 0:19): ' + JSON.stringify(ie.slice(0, 2)));
+      await A.showFor('#liSvg'); await A.waitForTimeout(300);
+      ok(await A.isVisible('#liSvg') && /Chưa có tiền lãi nào|Trung bình \+/.test(await text(A, '#liSum')) && /gần nhất/.test(await text(A, '#liLbl')), '#73 Thống kê › Tiền lãi mở được: ' + (await text(A, '#liLbl')) + ' | ' + (await text(A, '#liSum')).slice(0, 60));
       // #72 Excel có sheet "Số dư" (Tiền chi tiêu, từng sổ, tổng); Google Sheet thêm tab SO_DU
       const xb = await A.evaluate(() => { const b = DB.fundBalances({ since: '2026-01-01T00:00:00.000Z', spend: 1000000, save: 2000000, pockets: [{ id: 'v', name: 'Ví', kind: 'daily', since: '2026-01-01T00:00:00.000Z', bal: 500000, rates: [] }] }, [], Date.parse('2026-01-05T00:00:00Z'));
         return EXP.buildXlsx([{ id: 'a', type: 'chi', amount: 1000, cat: 'Ăn uống', date: '2026-01-02' }], { bookName: 'Sổ', funds: EXP.fundSheet(b, { banks: [{ bank: 'BIDV', acct: '…8294', bal: 777, at: '2026-01-04T03:00:00.000Z' }] }) }); });
