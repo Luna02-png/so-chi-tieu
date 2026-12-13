@@ -176,10 +176,18 @@ tapRx 'content-desc="Bỏ giờ đã chọn"'; sleep 1; dumpQa
 grep -q 'text="Giờ: lúc bấm Lưu"' smoke/qa.xml && echo "BANG_KHOA_BO_GIO_DA_CHON" | tee -a smoke/result.txt || { echo "BANG_KHOA_KHONG_BO_DUOC_GIO" | tee -a smoke/result.txt; exit 1; }
 tapRx 'content-desc="Chọn ngày"'; sleep 2; dumpQa
 adb exec-out screencap -p > smoke/06d-chon-ngay.png
-if grep -qE 'DatePicker|DayPickerView|text="Cancel"' smoke/qa.xml; then echo "BANG_KHOA_MO_HOP_CHON_NGAY" | tee -a smoke/result.txt
+if grep -qE 'DatePicker|DayPickerView|text="CANCEL"|text="Cancel"' smoke/qa.xml; then echo "BANG_KHOA_MO_HOP_CHON_NGAY" | tee -a smoke/result.txt
 else echo "BANG_KHOA_KHONG_MO_HOP_CHON_NGAY" | tee -a smoke/result.txt; exit 1; fi
-tapRx 'text="Cancel"'; sleep 1; dumpQa
-grep -qE 'text="Hôm nay [0-9]{2}/[0-9]{2}"' smoke/qa.xml && echo "BANG_KHOA_HUY_CHON_NGAY_GIU_HOM_NAY" | tee -a smoke/result.txt || { echo "BANG_KHOA_HUY_CHON_NGAY_SAI" | tee -a smoke/result.txt; exit 1; }
+# chọn hôm qua (ngày trong tháng − 1) rồi OK → "Hôm qua dd/mm"; ngày 1 thì bấm CANCEL → vẫn "Hôm nay"
+DOM=$(adb shell date +%d | tr -d '\r' | sed 's/^0//')
+if [ "${DOM:-1}" -gt 1 ]; then
+  tapRx "text=\"$((DOM-1))\""; sleep 1; tapRx 'text="OK"'; sleep 2; dumpQa
+  grep -qE 'text="Hôm qua [0-9]{2}/[0-9]{2}"' smoke/qa.xml && echo "BANG_KHOA_CHON_NGAY_HOM_QUA $(grep -oE 'text="Hôm qua [0-9/]+"' smoke/qa.xml | head -1)" | tee -a smoke/result.txt || { echo "BANG_KHOA_CHON_NGAY_KHONG_DOI" | tee -a smoke/result.txt; grep -oE 'text="[^"]+"' smoke/qa.xml | head -30 | tr '\n' ' ' | tee -a smoke/result.txt; exit 1; }
+  adb exec-out screencap -p > smoke/06e-da-chon-hom-qua.png
+else
+  tapRx 'text="(CANCEL|Cancel)"'; sleep 1; dumpQa
+  grep -qE 'text="Hôm nay [0-9]{2}/[0-9]{2}"' smoke/qa.xml && echo "BANG_KHOA_HUY_CHON_NGAY_GIU_HOM_NAY" | tee -a smoke/result.txt || { echo "BANG_KHOA_HUY_CHON_NGAY_SAI" | tee -a smoke/result.txt; exit 1; }
+fi
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 | grep -q "QuickAddActivity" && echo "BANG_KHOA_VAN_HIEN_SAU_CHON_NGAY_GIO" | tee -a smoke/result.txt || { echo "BANG_KHOA_MAT_SAU_CHON_NGAY_GIO" | tee -a smoke/result.txt; exit 1; }
 if adb logcat -d | grep -E "FATAL EXCEPTION"; then echo "CRASH_CHON_NGAY_GIO" | tee -a smoke/result.txt; exit 1; fi
 # Thông báo ghim chỉ ghi "Sổ chi tiêu · Chạm để ghi nhanh": không số tiền, không nút số tiền cố định
