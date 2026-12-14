@@ -264,7 +264,9 @@ export async function importTx(bookId, rows, onProgress) {
  *   Thu → cộng Tiền chi tiêu · Chi → trừ Tiền chi tiêu · Chi danh mục "Tiết kiệm" → trừ Tiền chi tiêu, cộng Tiết kiệm
  *   Chuyển quỹ (moves) → chuyển giữa 2 quỹ, không tính thu/chi. "Chỉnh số dư" = chốt lại (since mới, moves rỗng). */
 const noDia = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-export const isSaveCat = c => noDia(c).includes('tiet kiem');
+// danh mục có chữ "tiết kiệm" = bỏ tiền vào tiết kiệm; riêng danh mục có chữ "rút" (VD "Rút tiền tiết kiệm cho mượn") là khoản chi thường,
+// không phải bỏ vào (#79 — trước đó app cộng nhầm vào Tiết kiệm). Rút tiết kiệm ra thì dùng Chuyển quỹ.
+export const isSaveCat = c => { const s = noDia(c); return s.includes('tiet kiem') && !/(^|[^a-z])rut([^a-z]|$)/.test(s); };
 const r2 = v => Math.round(v * 100) / 100;
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T/;
 const sameMix = r => Array.isArray(r.mix) && r.mix.length > 1;

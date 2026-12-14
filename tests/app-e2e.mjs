@@ -893,6 +893,16 @@ try {
         const now = new Date(2026, 11, 13, 14, 30).getTime(), a = DB.fundBalances(f, [...pre, x, y], now), ba = DB.balanceAfter(f, a, [x, y], x);
         return [a.spend, a.pockets[0].bal, a.pockets[1].bal, a.interest, ba.spend, ba.save]; });
       ok(JSON.stringify(t77) === '[2931872,20109870,1050000,2158,2931872,21107712]', '#77 Thu "Tiết kiệm" 700.000 → vào thẳng sổ chung, 50.000 chọn sổ Ví → vào sổ Ví; Tiền chi tiêu giữ nguyên; nạp bằng Thu trước lúc chốt cũng chưa có lãi ngày đó; ngay sau khoản 0:19 Tiết kiệm 21.107.712 (lãi 3 giờ sáng chưa cộng): ' + JSON.stringify(t77));
+      // #79 Chi danh mục "Rút tiền tiết kiệm cho mượn" (có chữ "rút") là khoản chi thường, không cộng vào Tiết kiệm; rút thật bằng Chuyển quỹ
+      const t79 = await A.evaluate(() => { const L = (d, h, mi = 0) => new Date(2026, 11, d, h, mi).toISOString();
+        const f = { since: L(12, 21), spend: 2931872, save: 19407712, rates: [{ at: L(11, 9), r: 4.8 }], moves: [{ id: 'm', from: 'save', amount: 4000000, at: L(14, 12, 30) }] };
+        const rows = [{ id: 'p1', type: 'chi', cat: 'Tiết kiệm', amount: 2000000, date: '2026-12-12', at: L(12, 8, 31) }, { id: 'p2', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-12-12', at: L(12, 9, 5) },
+          { id: 'k', type: 'chi', cat: 'Kinh doanh', amount: 700000, date: '2026-12-13', at: L(13, 13, 40) }, { id: 't', type: 'thu', cat: 'Tiết kiệm', amount: 700000, date: '2026-12-13', at: L(13, 13, 41) },
+          { id: 'q', type: 'thu', cat: 'Kinh doanh', amount: 6231000, date: '2026-12-13', at: L(13, 15) }, { id: 'h', type: 'chi', cat: 'Tiền hàng', amount: 6080000, date: '2026-12-13', at: L(13, 16) }, { id: 'c', type: 'chi', cat: 'Cho mượn', amount: 500000, date: '2026-12-13', at: L(13, 19, 44) },
+          { id: 'r', type: 'chi', cat: 'Rút tiền tiết kiệm cho mượn', amount: 2000000, date: '2026-12-14', at: L(14, 0, 22) }, { id: 'c2', type: 'chi', cat: 'Cho mượn', amount: 2000000, date: '2026-12-14', at: L(14, 2, 28) }];
+        const a = DB.fundBalances(f, rows, new Date(2026, 11, 14, 12, 40).getTime()), ev = DB.intEvents(f, a)[0];
+        return [a.spend, a.save, ev.b0, ev.b1, DB.isSaveCat('Rút tiền tiết kiệm cho mượn'), DB.isSaveCat('Tiết kiệm'), DB.isSaveCat('Tiết kiệm trả trước')]; });
+      ok(JSON.stringify(t79) === '[1882872,16112422,20109870,20112422,false,true,true]', '#79 "Rút tiền tiết kiệm cho mượn" không cộng vào Tiết kiệm: lãi 14/12 20.109.870 + 2.552, rút 4.000.000 → Tiết kiệm 16.112.422, Tiền chi tiêu 1.882.872: ' + JSON.stringify(t79));
       await A.showFor('#liSvg'); await A.waitForTimeout(300);
       ok(await A.isVisible('#liSvg') && /Chưa có tiền lãi nào|Trung bình \+/.test(await text(A, '#liSum')) && /gần nhất/.test(await text(A, '#liLbl')), '#73 Thống kê › Tiền lãi mở được: ' + (await text(A, '#liLbl')) + ' | ' + (await text(A, '#liSum')).slice(0, 60));
       // #72 Excel có sheet "Số dư" (Tiền chi tiêu, từng sổ, tổng); Google Sheet thêm tab SO_DU

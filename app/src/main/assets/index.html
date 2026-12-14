@@ -415,7 +415,7 @@ function isLeft(r){return !!(r&&r.grp&&r.cat===LEFT)}
 function isMix(r){return !!(r&&Array.isArray(r.mix)&&r.mix.length>1)}
 /** Danh mục tiết kiệm: tên có chữ "tiết kiệm" (không phân biệt dấu, hoa thường) — luôn màu xanh lá. */
 const noDia=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
-const isSave=c=>noDia(c).includes('tiet kiem');
+const isSave=c=>{const s=noDia(c);return s.includes('tiet kiem')&&!/(^|[^a-z])rut([^a-z]|$)/.test(s)};   // #79 danh mục có chữ "rút" không phải bỏ vào tiết kiệm
 /** Màu của danh mục: "Khác" xám, Tiết kiệm xanh lá (--s6, dành riêng), còn lại theo vị trí trong danh sách xoay vòng 7 màu còn lại. */
 const SLOTS=[1,2,3,4,5,7,8];
 const slotOf=(list,c)=>{if(c===OTHER)return 0;if(isSave(c))return 6;const l=list.filter(x=>x!==OTHER&&!isSave(x));return SLOTS[Math.max(0,l.indexOf(c))%SLOTS.length]};
