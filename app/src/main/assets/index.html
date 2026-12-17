@@ -308,7 +308,7 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
     <div class="actions"><button class="btn" id="fdSet" type="button">Lưu số dư</button></div>
     <div id="rtBox" hidden>
       <b style="display:block;margin-top:18px">Lãi tiết kiệm</b>
-      <p class="note">Tiết kiệm gửi có lãi hằng ngày thì nhập lãi suất <b>%/năm</b> (như ngân hàng / ví ghi). Tính theo <b>số tiền thật từng ngày</b> như ví / ngân hàng: lãi của 1 ngày = (Tiết kiệm lúc 0 giờ ngày đó − tiền rút ra trong ngày) × lãi suất ÷ 365, làm tròn tới đồng, cộng vào Tiết kiệm khoảng 3 giờ sáng hôm sau (lãi nhập gốc). Bỏ tiền vào hôm nay → có lãi từ ngày mai (nhận sáng ngày kia); rút ra trong ngày → ngày đó mất lãi phần rút. Lãi suất nhập lần đầu tính từ lúc chốt số dư; đổi lãi suất thì áp dụng từ ngày đổi. Nhập 0 = thôi tính lãi. Lệch vài đồng với số thật thì bấm "Chỉnh số dư".</p>
+      <p class="note">Tiết kiệm gửi có lãi hằng ngày thì nhập lãi suất <b>%/năm</b> (như ngân hàng / ví ghi). Tính theo <b>số tiền thật từng ngày</b> như ví / ngân hàng: lãi của 1 ngày = (số tiền đang có lãi − tiền rút ra trong ngày) × lãi suất ÷ 365, làm tròn lên tới đồng, cộng vào Tiết kiệm khoảng 3 giờ sáng hôm sau (lãi nhập gốc). Bỏ tiền vào <b>thứ 2 – thứ 5</b> → có lãi từ ngày mai; bỏ vào <b>thứ 6, thứ 7, Chủ nhật</b> → có lãi từ thứ 2 (nhận sáng thứ 3); gặp ngày lễ → từ ngày làm việc sau lễ. Rút ra trong ngày → ngày đó mất lãi phần rút. Lãi suất nhập lần đầu tính từ lúc chốt số dư; đổi lãi suất thì áp dụng từ ngày đổi. Nhập 0 = thôi tính lãi. Lệch vài đồng với số thật thì bấm "Chỉnh số dư".</p>
       <div class="two"><div><label for="rtVal">Lãi suất (%/năm)</label><input id="rtVal" inputmode="decimal" placeholder="VD 4,5"></div><div class="rtbtn"><button class="btn ghost" id="rtSet" type="button">Lưu lãi suất</button></div></div>
       <p class="note" id="rtInfo"></p>
     </div>
@@ -848,7 +848,7 @@ function stopFunds(){if(FD.unsub){try{FD.unsub()}catch(e){}}FD.unsub=null;FD.sin
 function watchFunds(){const f=BOOK&&BOOK.funds,since=f&&f.since||'';
   if(since===FD.since&&(FD.unsub||!since))return;
   stopFunds();FD.since=since;if(!since)return;const id=BOOK.id;
-  const d0=new Date(since);d0.setHours(0,0,0,0);   // #76 lấy cả khoản từ 0 giờ ngày chốt (để tính đúng lãi ngày chốt); fundBalances vẫn chỉ cộng trừ khoản sau lúc chốt
+  const d0=new Date(since);d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-7);   // #76, #80 lấy cả khoản 7 ngày trước ngày chốt (tiền nạp cuối tuần / trước lễ chưa có lãi); fundBalances vẫn chỉ cộng trừ khoản sau lúc chốt
   FD.unsub=DB.watchSince(id,d0.toISOString(),rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
 const FNm={f:null,rows:null,min:0,v:null};   // tính lãi theo từng khoản có thể nhiều vòng → nhớ kết quả trong 1 phút nếu số liệu không đổi
 function fundNow(){const f=BOOK&&BOOK.funds;if(!f||!f.since)return null;const min=Math.floor(Date.now()/6e4);

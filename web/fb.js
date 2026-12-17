@@ -258,7 +258,7 @@ export async function importTx(bookId, rows, onProgress) {
 /* ---------------- Số dư: Tiền chi tiêu + Tiết kiệm ----------------
  * books/{b}.funds = { since: ISO lúc chốt, spend, save, moves: [{id, from:'save'|'spend', amount, note, at}], rates: [{at, r: %/năm}],
  *   hist: [{from:'save'|'spend'|'interest', amount, at}] (chuyển quỹ + lãi trước lần chốt gần nhất, chỉ để tính lùi #56), by }
- * Lãi tiết kiệm (#57, #61): xem savingInterest — theo ngày lịch: lãi ngày d = (số dư 0 giờ ngày d − tiền rút trong ngày d) × r/100/365, trả 3 giờ sáng d+1.
+ * Lãi tiết kiệm (#57, #61, #80): xem dailyCalc — lãi ngày d = (số trong sổ − tiền nạp chưa tới ngày có lãi) × r/100/365, trả 3 giờ sáng d+1; nạp T6–CN có lãi từ thứ 2.
  *   Lãi suất đầu tiên tính từ lúc chốt; đổi lãi suất → áp dụng từ ngày đổi. r = 0 → thôi tính lãi.
  * Số dư = số chốt + các khoản GHI SAU lúc chốt (theo `at` = lúc tạo khoản, sửa không đổi):
  *   Thu → cộng Tiền chi tiêu · Chi → trừ Tiền chi tiêu · Chi danh mục "Tiết kiệm" → trừ Tiền chi tiêu, cộng Tiết kiệm
@@ -287,28 +287,36 @@ export function pocketsOf(f) {
   return [{ id: '', name: f.mainName || 'Tiết kiệm chung', kind: 'daily', since: f.since, bal: Number(f.save) || 0, rates: f.rates || [] },
     ...(Array.isArray(f.pockets) ? f.pockets.filter(p => p && p.id) : [])];
 }
-/** Sổ lãi hằng ngày (#61): theo NGÀY LỊCH (giờ điện thoại) — lãi của ngày d = (số dư lúc 0 giờ ngày d − tiền rút ra trong ngày d, không âm)
- *  × r/100/365, làm tròn tới đồng, trả lúc ~3 giờ sáng ngày d+1 và cộng vào sổ (lãi nhập gốc: có lãi từ ngày d+2).
- *  Dò từ lịch sử "Tiền lời hằng ngày" thật của chủ app: khớp từng đồng ở 4,8%/năm. evs = [{t, d}] bỏ vào (+) / rút ra (−) theo lúc ghi. */
-function dailyCalc(p, evs, nowMs, preIn = 0) {   // preIn (#76): tiền bỏ vào sổ trong ngày chốt nhưng TRƯỚC lúc chốt (số chốt đã gồm)
+/** Ngày bắt đầu có lãi của tiền nạp ngày t (#80): ngày làm việc kế tiếp — nạp T2–T5 → hôm sau; nạp T6, T7, CN → thứ 2; gặp ngày lễ cố định → ngày làm việc sau lễ.
+ *  (Tết âm lịch / Giỗ Tổ đổi ngày mỗi năm nên chưa tính: khi đó lệch thì Chỉnh số dư.) Trả mốc 0 giờ. */
+const LE = new Set(['1-1', '4-30', '5-1', '9-2']);
+export function earnFrom(t) {
+  const d = new Date(midnightOf(t));
+  do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6 || LE.has((d.getMonth() + 1) + '-' + d.getDate()));
+  return d.getTime();
+}
+/** Sổ lãi hằng ngày (#61, sửa ở #80 theo lịch sử "Tiền lời" thật 07–16/12/2026): lãi của ngày d, trả ~3 giờ sáng d+1 =
+ *  (số trong sổ cuối ngày d — đã trừ tiền rút trong ngày, gồm lãi nhận sáng d — trừ tiền nạp CHƯA TỚI ngày có lãi, không âm) × r/100/365, làm tròn LÊN tới đồng.
+ *  Tiền nạp có lãi từ earnFrom(lúc nạp). Rút thì trừ vào phần đang có lãi trước. Chỉnh số dư 1 sổ (adj, tăng) có lãi từ hôm sau.
+ *  evs = [{t, d, adj?}] sau lúc chốt; pre = [{t, d}] tiền nạp TRƯỚC lúc chốt (số chốt đã gồm, chỉ dùng để biết phần chưa có lãi — #76). */
+function dailyCalc(p, evs, nowMs, pre = []) {
   const rs = sortRates(p.rates), start = Date.parse(p.since), closedAt = p.closed ? Date.parse(p.closed) : Infinity;
   evs = evs.slice().sort((a, b) => a.t - b.t);
   let total = 0;
   const ev = [];
   if (rs.length && isFinite(start)) {
-    const rateAt = rateFn(rs);
-    let bal = Number(p.bal) || 0, i = 0, guard = 0, paid = null;   // paid = lãi hôm trước, trả lúc 3 giờ sáng hôm nay
-    for (let d = midnightOf(start); guard++ < 20000 && d < closedAt; d = midnightOf(d + DAY + 3 * 36e5)) {
-      const e = midnightOf(d + DAY + 3 * 36e5), pay = e + 3 * 36e5;
+    const rateAt = rateFn(rs), nextDay = t => midnightOf(midnightOf(t) + DAY + 3 * 36e5);
+    let wait = pre.map(x => ({ s: earnFrom(x.t), d: x.d }));   // tiền đã nằm trong sổ nhưng chưa tới ngày có lãi
+    let bal = Number(p.bal) || 0, i = 0, guard = 0, paid = 0;   // paid = lãi hôm trước, trả lúc 3 giờ sáng hôm nay
+    for (let d = midnightOf(start); guard++ < 20000 && d < closedAt; d = nextDay(d)) {
+      const e = nextDay(d), pay = e + 3 * 36e5;
       if (pay > nowMs) break;
-      // số dư lúc 0 giờ. Ngày mở / chốt: số lúc đó trừ tiền đã bỏ vào trước lúc chốt trong cùng ngày (#76 — ví chỉ tính lãi
-      // trên số lúc 0 giờ, tiền bỏ vào trong ngày có lãi từ hôm sau; VD chốt 19.407.712 lúc tối 12/12 sau khi nạp 3.000.000 → lãi 12/12 tính trên 16.407.712)
-      const open = d === midnightOf(start) ? Math.max(0, bal - (Number(preIn) || 0)) : bal;
-      let out = 0;
-      if (paid) bal += paid;   // lãi hôm trước vào lúc 3 giờ sáng hôm nay → tính lãi từ ngày mai
-      while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d < 0) out -= x.d; }
-      const r = rateAt(e - 1), x = r > 0 ? Math.round(Math.max(0, open - out) * r / 100 / 365) : 0;
-      paid = x > 0 ? x : null;
+      bal += paid;
+      while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d > 0) wait.push({ s: x.adj ? nextDay(x.t) : earnFrom(x.t), d: x.d }); }
+      wait = wait.filter(x => x.s > d);
+      const r = rateAt(e - 1), base = Math.max(0, bal - wait.reduce((a, x) => a + x.d, 0));
+      const x = r > 0 ? Math.ceil(base * r / 100 / 365 - 1e-6) : 0;
+      paid = x;
       if (x > 0) {   // #73 ghi rõ: số trong sổ ngay trước lúc cộng lãi (3 giờ sáng hôm sau) + lãi = số sau
         let b0 = bal;
         for (let j = i; j < evs.length && evs[j].t < pay; j++) b0 += evs[j].d;
@@ -349,12 +357,12 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
   if (!f || !f.since) return null;
   const ps = pocketsOf(f), known = new Set(ps.map(p => p.id)), pk = x => known.has(String(x && x.pk || '')) ? String(x.pk || '') : '';
   let spend = Number(f.spend) || 0, n = 0;
-  const evOf = new Map(ps.map(p => [p.id, []])), pre = new Map(ps.map(p => [p.id, 0])), ds = new Date(midnightOf(Date.parse(f.since))).toISOString();
+  const evOf = new Map(ps.map(p => [p.id, []])), pre = new Map(ps.map(p => [p.id, []]));
   for (const r of rows || []) {
     const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
     if (!ISO_AT.test(at)) continue;
-    if (!(at > f.since)) {   // #76 Chi "Tiết kiệm" trong ngày chốt, trước lúc chốt: không cộng thêm (số chốt đã gồm) nhưng ngày đó chưa có lãi
-      if (at >= ds && isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.set(p.id, pre.get(p.id) + (Number(r.amount) || 0)); }
+    if (!(at > f.since)) {   // #76, #80 tiền bỏ vào trước lúc chốt (gồm mấy ngày trước đó, VD cuối tuần): không cộng thêm (số chốt đã gồm) nhưng có thể chưa tới ngày có lãi
+      if (isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.get(p.id).push({ t: Date.parse(at), d: Number(r.amount) || 0 }); }
       continue;
     }
     const v = Number(r.amount) || 0, sv = isSaveCat(r.cat) && !sameMix(r); n++;
@@ -366,11 +374,15 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
       else evOf.get(p.id).push({ t: Date.parse(at), d: v });
     }
   }
+  for (const m of f.hist || []) if (m.from === 'spend' && !m.adj) {   // #80 chuyển quỹ vào sổ trước lúc chốt
+    const p = ps.find(x => x.id === pk(m)); if (p.kind !== 'term' && p.since === f.since) pre.get(p.id).push({ t: Date.parse(m.at), d: Number(m.amount) || 0 });
+  }
+  for (const p of ps) if (p.id && p.kind !== 'term' && p.src === 'spend' && p.since !== f.since) pre.get(p.id).push({ t: Date.parse(p.since), d: Number(p.bal) || 0 });   // mở sổ bằng Tiền chi tiêu = nạp lúc mở
   for (const m of f.moves || []) {
     const v = Number(m.amount) || 0;
     if (m.adj) {   // #72 chỉnh số dư 1 sổ: chỉ đổi số tiền trong sổ (amount có dấu), không đụng Tiền chi tiêu
       const p = ps.find(x => x.id === pk(m));
-      if (p && !p.closed) evOf.get(p.id).push({ t: Date.parse(m.at), d: v });
+      if (p && !p.closed) evOf.get(p.id).push({ t: Date.parse(m.at), d: v, adj: true });
       continue;
     }
     spend += m.from === 'save' ? v : -v;
@@ -460,7 +472,7 @@ export function setFunds(bookId, spend, save, rates, hist, extra) {
   const f = { since: new Date().toISOString(), spend: r2(Number(spend) || 0), save: r2(Number(save) || 0), moves: [], by: me ? me.uid : '' };
   if (Array.isArray(rates) && rates.length) f.rates = rates.slice(-1);   // chốt lại vẫn giữ lãi suất đang dùng
   // chuyển quỹ + lãi trước lúc chốt lại: không tính vào số dư nữa, chỉ giữ để "số dư ngay sau khoản" tính lùi qua lúc chốt (#56)
-  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-800).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}),
+  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-800).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.pk && m.from !== 'interest' ? { pk: String(m.pk).slice(0, 40) } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}),
     // #73 lần cộng lãi giữ sổ nào, số trước / sau, lãi của ngày / kỳ nào → Lịch sử tiền lãi vẫn đủ sau khi chốt lại số dư
     ...(m.from === 'interest' && m.b0 != null ? { pk: String(m.pk || '').slice(0, 40), b0: r2(Number(m.b0) || 0), b1: r2(Number(m.b1) || 0), ...(m.day ? { day: String(m.day).slice(0, 10) } : {}), ...(m.pt ? { pf: String(m.pf || '').slice(0, 10), pt: String(m.pt).slice(0, 10) } : {}) } : {}) }));
   if (extra && extra.mainName) f.mainName = String(extra.mainName).slice(0, 40);

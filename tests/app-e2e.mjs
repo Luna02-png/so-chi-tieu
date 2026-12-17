@@ -771,18 +771,26 @@ try {
     await A.fill('#rtVal', '4,5'); await A.click('#rtSet');
     await waitText(A, '#rtInfo', /Đang tính 4,5%\/năm/, 8000);
     ok(/23\.267\.764/.test(await text(A, '#fdSaveG')), 'lưu lãi suất 4,5%/năm → "Đang tính 4,5%/năm"; lãi hôm nay trả sáng mai nên Tiết kiệm chưa đổi (23.267.764)');
-    const it = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 4, 12).getTime();
-      const f = { since: L(2026, 1, 1, 12), spend: 0, save: 1000000, rates: [{ at: L(2026, 1, 1, 12), r: 3.65 }] };
-      const dep = { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-01-02', at: L(2026, 1, 2, 5) };
-      const a = DB.fundBalances(f, [], now), c = DB.fundBalances({ ...f, rates: [...f.rates, { at: L(2026, 1, 3, 6), r: 0 }] }, [], now), b = DB.fundBalances(f, [dep], now);
-      const w = DB.fundBalances({ ...f, moves: [{ from: 'save', amount: 500000, at: L(2026, 1, 2, 13) }] }, [dep], now);
-      return { a: [a.save, a.interest, a.ev.length], c: c.interest, b: [b.save, b.interest], ba: DB.balanceAfter(f, b, [dep], dep), w: [w.save, w.interest] }; });
-    ok(JSON.stringify(it.a) === '[1000300,300,3]' && it.c === 200 && JSON.stringify(it.b) === '[2000400,400]' && it.ba.save === 2000100 && it.ba.interest === 300 && JSON.stringify(it.w) === '[1500300,300]',
-      'tính lãi theo ngày lịch: 1.000.000 × 3,65%/năm → +100/ngày trả 3 giờ sáng hôm sau (nhập gốc, tròn đồng), 3 ngày = 300; đổi 0% từ ngày 3 thì ngày đó không lãi (200); bỏ thêm 1.000.000 ngày 2 → có lãi từ ngày 3 (tổng 400); rút 500.000 trong ngày 2 → ngày 2 chỉ lãi trên 500.000 (tổng 300): ' + JSON.stringify(it));
-    const real = await A.evaluate(() => { const L = (y, m, d, h = 0, mi = 0) => new Date(y, m - 1, d, h, mi).toISOString();
-      const b = DB.fundBalances({ since: L(2026, 12, 7), spend: 0, save: 3840800, rates: [{ at: L(2026, 12, 7), r: 4.8 }], moves: [{ from: 'spend', amount: 11000000, at: L(2026, 12, 8, 9, 24) }, { from: 'spend', amount: 1500000, at: L(2026, 12, 9, 0, 23) }, { from: 'spend', amount: 4088024, at: L(2026, 12, 9, 13, 33) }, { from: 'save', amount: 4069800, at: L(2026, 12, 9, 14, 53) }, { from: 'spend', amount: 44988, at: L(2026, 12, 10, 8, 38) }] }, [], new Date(2026, 11, 11, 14, 23).getTime());
-      return { lai: b.ev.map(e => e.amount), save: b.save }; });
-    ok(JSON.stringify(real.lai) === '[505,505,1417,2151]' && real.save === 16408590, 'khớp "Tiền lời hằng ngày" thật của ví (4,8%/năm): nạp 11tr, 1,5tr, 4.088.024, rút 4.069.800, nạp 44.988 → lãi 505 · 505 · 1.417 · 2.151 đúng từng đồng: ' + JSON.stringify(real));
+    // thứ 2 05/01/2026 → thứ 5 08/01
+    const it = await A.evaluate(() => { const L = (y, m, d, h = 0) => new Date(y, m - 1, d, h).toISOString(), now = new Date(2026, 0, 8, 12).getTime();
+      const f = { since: L(2026, 1, 5, 12), spend: 0, save: 1000000, rates: [{ at: L(2026, 1, 5, 12), r: 3.65 }] };
+      const dep = { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-01-06', at: L(2026, 1, 6, 5) };
+      const a = DB.fundBalances(f, [], now), c = DB.fundBalances({ ...f, rates: [...f.rates, { at: L(2026, 1, 7, 6), r: 0 }] }, [], now), b = DB.fundBalances(f, [dep], now);
+      const w = DB.fundBalances({ ...f, moves: [{ from: 'save', amount: 500000, at: L(2026, 1, 6, 13) }] }, [dep], now);
+      return { a: a.ev.map(e => e.amount), as: a.save, c: c.ev.map(e => e.amount), b: b.ev.map(e => e.amount), ba: DB.balanceAfter(f, b, [dep], dep).save, w: w.ev.map(e => e.amount) }; });
+    ok(JSON.stringify(it) === '{"a":[100,101,101],"as":1000302,"c":[100,101],"b":[100,101,201],"ba":2000100,"w":[100,51,151]}',
+      'tính lãi theo ngày: 1.000.000 × 3,65%/năm → 100 · 101 · 101 (nhập gốc, làm tròn lên); đổi 0% từ ngày 3 → ngày đó không lãi; bỏ thêm 1.000.000 thứ 3 → có lãi từ thứ 4; rút 500.000 cùng ngày → trừ vào phần đang có lãi: ' + JSON.stringify(it));
+    // #80 lịch sử "Tiền lời" thật 07–16/12/2026: nạp T7, CN chỉ có lãi từ thứ 2
+    const real = await A.evaluate(() => { const L = (d, h = 0, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), m = (from, amount, at) => ({ from, amount, at }), rates = [{ at: L(7), r: 4.8 }];
+      const moves = [m('spend', 11000000, L(8, 9, 24)), m('spend', 1500000, L(9, 0, 23)), m('spend', 4088024, L(9, 13, 33)), m('save', 4069800, L(9, 14, 53)), m('spend', 44988, L(10, 8, 38)), m('spend', 1000000, L(12, 10)), m('spend', 2000000, L(12, 18, 9)),
+        m('spend', 700000, L(13, 12, 19)), m('save', 2000000, L(14, 12, 22)), m('spend', 1500000, L(15, 13, 24)), m('spend', 500000, L(16, 18, 38)), m('save', 130000, L(16, 23, 21)), m('spend', 130000, L(16, 23, 21))];
+      const b = DB.fundBalances({ since: L(7), spend: 0, save: 3837764, rates, moves }, [], new Date(2026, 11, 17, 14).getTime());
+      const cn = DB.fundBalances({ since: L(13, 20), spend: 0, save: 20109870, rates, moves: [], hist: [m('spend', 700000, L(13, 12, 19))] }, [{ id: 'x', type: 'chi', cat: 'Tiết kiệm', amount: 3000000, date: '2026-12-12', at: L(12, 10) }], new Date(2026, 11, 15, 9).getTime());
+      const ef = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-31'].map(x => new Date(DB.earnFrom(new Date(x + 'T12:00').getTime())).getDate());
+      return { lai: b.ev.map(e => e.amount), save: b.save, cn: cn.ev.map(e => e.amount), ef }; });
+    const that = [505, 505, 1417, 2151, 2158, 2158, 2159, 2382, 2383, 2564];
+    ok(real.lai.length === 10 && real.lai.every((x, i) => Math.abs(x - that[i]) <= 1) && real.lai.filter((x, i) => x === that[i]).length === 8 && real.save === 20119358, '#80 khớp "Tiền lời" thật 10 ngày (lệch tối đa 1 ₫, số dư cuối đúng 20.119.358): ' + JSON.stringify(real));
+    ok(JSON.stringify(real.cn) === '[2159,2645]' && JSON.stringify(real.ef) === '[18,21,21,21,4]', '#80 chốt số dư tối CN sau khi nạp T7, CN → lãi CN chưa tính 3.700.000, thứ 2 mới tính; ngày có lãi: T5→T6, T6/T7/CN→T2, 31/12→04/01: ' + JSON.stringify(real));
     // #66 chi "Tiết kiệm" luôn có ô chọn sổ (kể cả mới có 1 sổ), có nút "Mở sổ mới"
     await A.showFor('#amt'); await A.click('#tOut'); await A.click('#cats [data-c="Tiết kiệm"]');
     ok(await A.isVisible('#pkRow') && (await A.locator('#pkSel option').allTextContents()).length === 1 && /^Tiết kiệm chung/.test((await A.locator('#pkSel option').allTextContents())[0]) && /Mới có 1 sổ/.test(await text(A, '#pkNote')) && await A.isVisible('#pkGo'),
@@ -875,16 +883,16 @@ try {
       const ie = await A.evaluate(() => { const L = (y, m, d, h = 0, mi = 0) => new Date(y, m - 1, d, h, mi).toISOString();
         const f = { since: L(2026, 1, 1), spend: 0, save: 10000000, rates: [{ at: L(2026, 1, 1), r: 4.8 }], moves: [{ id: 'm', from: 'spend', amount: 1000000, at: L(2026, 1, 3, 0, 19) }] };
         return DB.intEvents(f, DB.fundBalances(f, [], new Date(2026, 0, 6, 12).getTime())).reverse().map(e => [e.date, e.b0, e.amount, e.b1, e.day, e.name]); });
-      ok(ie.length === 5 && JSON.stringify(ie[0]) === '["2026-01-02",10000000,1315,10001315,"2026-01-01","Tiết kiệm chung"]' && ie[1][1] === 11001315 && ie.every(x => x[1] + x[2] === x[3]),
-        '#73 lịch sử tiền lãi: 02/01 Tiết kiệm chung 10.000.000 + 1.315 = 10.001.315 (lãi ngày 01/01); 03/01 trước = 11.001.315 (gồm 1.000.000 bỏ vào 0:19): ' + JSON.stringify(ie.slice(0, 2)));
+      ok(ie.length === 5 && JSON.stringify(ie[0]) === '["2026-01-02",10000000,1316,10001316,"2026-01-01","Tiết kiệm chung"]' && ie[1][1] === 11001316 && ie.every(x => x[1] + x[2] === x[3]),
+        '#73 lịch sử tiền lãi: 02/01 Tiết kiệm chung 10.000.000 + 1.316 = 10.001.316 (lãi ngày 01/01); 03/01 trước = 11.001.316 (gồm 1.000.000 bỏ vào 0:19): ' + JSON.stringify(ie.slice(0, 2)));
       // #76 chốt số dư buổi tối sau khi đã nạp 3.000.000 vào ví trong ngày: lãi ngày chốt tính trên số lúc 0 giờ (như ZaloPay), không tính trên số chốt
       const fx = await A.evaluate(() => { const L = (d, h, mi = 0) => new Date(2026, 11, d, h, mi).toISOString();
         const f = { since: L(12, 21), spend: 2931872, save: 19407712, rates: [{ at: L(11, 9), r: 4.8 }], moves: [] };
-        const pre = [{ id: 'a', type: 'chi', cat: 'Tiết kiệm', amount: 2000000, date: '2026-12-12', at: L(12, 8, 31) }, { id: 'b', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-12-12', at: L(12, 9, 5) }, { id: 'o', type: 'chi', cat: 'Tiết kiệm', amount: 500000, date: '2026-12-11', at: L(11, 22) }];
+        const pre = [{ id: 'a', type: 'chi', cat: 'Tiết kiệm', amount: 2000000, date: '2026-12-12', at: L(12, 8, 31) }, { id: 'b', type: 'chi', cat: 'Tiết kiệm', amount: 1000000, date: '2026-12-12', at: L(12, 9, 5) }, { id: 'o', type: 'chi', cat: 'Tiết kiệm', amount: 500000, date: '2026-12-10', at: L(10, 22) }];
         const cur = [{ id: 'c', type: 'thu', cat: 'Kinh doanh', amount: 700000, date: '2026-12-13', at: L(13, 0, 19) }, { id: 'd', type: 'chi', cat: 'Tiết kiệm', amount: 700000, date: '2026-12-13', at: L(13, 0, 20) }];
         const now = new Date(2026, 11, 13, 14, 30).getTime(), a = DB.fundBalances(f, [...pre, ...cur], now), b = DB.fundBalances(f, [...pre, ...cur], new Date(2026, 11, 15, 4).getTime());
         return [a.save, a.spend, a.interest, b.save]; });
-      ok(JSON.stringify(fx) === '[20109870,2931872,2158,20115067]', '#76 chốt tối 12/12 (19.407.712, đã nạp 3.000.000 trong ngày) + 700.000 lúc 0:19 → sáng 13/12 lãi 2.158 như ZaloPay, Tiết kiệm 20.109.870; 15/12: ' + JSON.stringify(fx));
+      ok(JSON.stringify(fx) === '[20109870,2931872,2158,20114674]', '#76 chốt tối 12/12 (19.407.712, đã nạp 3.000.000 trong ngày) + 700.000 lúc 0:19 → sáng 13/12 lãi 2.158 như ZaloPay, Tiết kiệm 20.109.870; 15/12: ' + JSON.stringify(fx));
       // #77 Thu danh mục "Tiết kiệm" → tiền vào thẳng sổ (không qua Tiền chi tiêu); số dư sau khoản (balanceAfter) khớp
       const t77 = await A.evaluate(() => { const L = (d, h, mi = 0) => new Date(2026, 11, d, h, mi).toISOString();
         const f = { since: L(12, 21), spend: 2931872, save: 19407712, rates: [{ at: L(11, 9), r: 4.8 }], moves: [], pockets: [{ id: 'v', name: 'Ví', kind: 'daily', since: L(12, 21), bal: 1000000, rates: [{ at: L(12, 21), r: 0 }], src: 'have' }] };
@@ -902,7 +910,7 @@ try {
           { id: 'r', type: 'chi', cat: 'Rút tiền tiết kiệm cho mượn', amount: 2000000, date: '2026-12-14', at: L(14, 0, 22) }, { id: 'c2', type: 'chi', cat: 'Cho mượn', amount: 2000000, date: '2026-12-14', at: L(14, 2, 28) }];
         const a = DB.fundBalances(f, rows, new Date(2026, 11, 14, 12, 40).getTime()), ev = DB.intEvents(f, a)[0];
         return [a.spend, a.save, ev.b0, ev.b1, DB.isSaveCat('Rút tiền tiết kiệm cho mượn'), DB.isSaveCat('Tiết kiệm'), DB.isSaveCat('Tiết kiệm trả trước')]; });
-      ok(JSON.stringify(t79) === '[1882872,16112422,20109870,20112422,false,true,true]', '#79 "Rút tiền tiết kiệm cho mượn" không cộng vào Tiết kiệm: lãi 14/12 20.109.870 + 2.552, rút 4.000.000 → Tiết kiệm 16.112.422, Tiền chi tiêu 1.882.872: ' + JSON.stringify(t79));
+      ok(JSON.stringify(t79) === '[1882872,16112029,20109870,20112029,false,true,true]', '#79 "Rút tiền tiết kiệm cho mượn" không cộng vào Tiết kiệm: lãi 14/12 20.109.870 + 2.159 (tiền nạp T7, CN chưa có lãi, đúng như ví), rút 4.000.000 → Tiết kiệm 16.112.029, Tiền chi tiêu 1.882.872: ' + JSON.stringify(t79));
       await A.showFor('#liSvg'); await A.waitForTimeout(300);
       ok(await A.isVisible('#liSvg') && /Chưa có tiền lãi nào|Trung bình \+/.test(await text(A, '#liSum')) && /gần nhất/.test(await text(A, '#liLbl')), '#73 Thống kê › Tiền lãi mở được: ' + (await text(A, '#liLbl')) + ' | ' + (await text(A, '#liSum')).slice(0, 60));
       // #72 Excel có sheet "Số dư" (Tiền chi tiêu, từng sổ, tổng); Google Sheet thêm tab SO_DU
