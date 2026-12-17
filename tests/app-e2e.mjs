@@ -791,6 +791,14 @@ try {
     const that = [505, 505, 1417, 2151, 2158, 2158, 2159, 2382, 2383, 2564];
     ok(real.lai.length === 10 && real.lai.every((x, i) => Math.abs(x - that[i]) <= 1) && real.lai.filter((x, i) => x === that[i]).length === 8 && real.save === 20119358, '#80 khớp "Tiền lời" thật 10 ngày (lệch tối đa 1 ₫, số dư cuối đúng 20.119.358): ' + JSON.stringify(real));
     ok(JSON.stringify(real.cn) === '[2159,2645]' && JSON.stringify(real.ef) === '[18,21,21,21,4]', '#80 chốt số dư tối CN sau khi nạp T7, CN → lãi CN chưa tính 3.700.000, thứ 2 mới tính; ngày có lãi: T5→T6, T6/T7/CN→T2, 31/12→04/01: ' + JSON.stringify(real));
+    // #82 ghi bù khoản nạp hôm trước + chỉnh số dư 1 sổ: sáng hôm sau lãi vẫn đúng như ví
+    const bu = await A.evaluate(() => { const L = (d, h = 0, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), now = new Date(2026, 11, 18, 9).getTime();
+      const f = { since: L(15, 9), spend: 2000000, save: 18114411, rates: [{ at: L(15, 9), r: 4.8 }], moves: [{ from: 'spend', amount: 1500000, at: L(15, 13, 24) }] };
+      const thu = { id: 't', type: 'thu', cat: 'Tiết kiệm', amount: 500000, date: '2026-12-16', at: L(17, 15) };
+      const a = DB.fundBalances(f, [thu], now), b = DB.fundBalances({ ...f, moves: [...f.moves, { adj: true, amount: 499984, at: L(17, 15) }] }, [], now);
+      const c = DB.fundBalances({ ...f, since: L(16, 9) }, [{ ...thu, date: '2026-12-12' }], now);
+      return { a: [a.ev.map(e => e.amount), a.save, a.spend], b: [b.ev.map(e => e.amount), b.save], c: c.save > 0 && c.ev.length }; });
+    ok(JSON.stringify(bu) === '{"a":[[2383,2580,2646],20122020,500000],"b":[[2383,2580,2646],20122004],"c":2}', '#82 ghi bù 500.000 nạp hôm trước / Chỉnh số dư 1 sổ → lãi hôm nay 2.646 như ví: ' + JSON.stringify(bu));
     // #66 chi "Tiết kiệm" luôn có ô chọn sổ (kể cả mới có 1 sổ), có nút "Mở sổ mới"
     await A.showFor('#amt'); await A.click('#tOut'); await A.click('#cats [data-c="Tiết kiệm"]');
     ok(await A.isVisible('#pkRow') && (await A.locator('#pkSel option').allTextContents()).length === 1 && /^Tiết kiệm chung/.test((await A.locator('#pkSel option').allTextContents())[0]) && /Mới có 1 sổ/.test(await text(A, '#pkNote')) && await A.isVisible('#pkGo'),

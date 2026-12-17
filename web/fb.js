@@ -297,7 +297,7 @@ export function earnFrom(t) {
 }
 /** Sổ lãi hằng ngày (#61, sửa ở #80 theo lịch sử "Tiền lời" thật 07–16/12/2026): lãi của ngày d, trả ~3 giờ sáng d+1 =
  *  (số trong sổ cuối ngày d — đã trừ tiền rút trong ngày, gồm lãi nhận sáng d — trừ tiền nạp CHƯA TỚI ngày có lãi, không âm) × r/100/365, làm tròn LÊN tới đồng.
- *  Tiền nạp có lãi từ earnFrom(lúc nạp). Rút thì trừ vào phần đang có lãi trước. Chỉnh số dư 1 sổ (adj, tăng) có lãi từ hôm sau.
+ *  Tiền nạp có lãi từ earnFrom(lúc nạp). Rút thì trừ vào phần đang có lãi trước. Chỉnh số dư 1 sổ (adj) = số thật đang có trong ví → tính lãi ngay trong ngày (#82).
  *  evs = [{t, d, adj?}] sau lúc chốt; pre = [{t, d}] tiền nạp TRƯỚC lúc chốt (số chốt đã gồm, chỉ dùng để biết phần chưa có lãi — #76). */
 function dailyCalc(p, evs, nowMs, pre = []) {
   const rs = sortRates(p.rates), start = Date.parse(p.since), closedAt = p.closed ? Date.parse(p.closed) : Infinity;
@@ -312,7 +312,7 @@ function dailyCalc(p, evs, nowMs, pre = []) {
       const e = nextDay(d), pay = e + 3 * 36e5;
       if (pay > nowMs) break;
       bal += paid;
-      while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d > 0) wait.push({ s: x.adj ? nextDay(x.t) : earnFrom(x.t), d: x.d }); }
+      while (i < evs.length && evs[i].t < e) { const x = evs[i++]; bal += x.d; if (x.d > 0 && !x.adj) wait.push({ s: earnFrom(x.t), d: x.d }); }
       wait = wait.filter(x => x.s > d);
       const r = rateAt(e - 1), base = Math.max(0, bal - wait.reduce((a, x) => a + x.d, 0));
       const x = r > 0 ? Math.ceil(base * r / 100 / 365 - 1e-6) : 0;
@@ -353,6 +353,9 @@ function termCalc(p, nowMs, wds = []) {
   return { bal: p.closed ? 0 : r2(P), interest: total, ev, rate: r, cur: r2(P), start: ymdLocal(t), maturity: ymdLocal(next),
     accrued: Math.round(Math.max(0, P) * r / 100 * ran / 365), atMaturity: Math.round(Math.max(0, P) * r / 100 * Math.round((next - t) / DAY) / 365), renewed: k };
 }
+/** #82 Lúc tiền thật sự vào sổ: khoản ghi bù cho ngày trước (ngày của khoản < ngày ghi) → lấy trưa ngày đó, không sớm hơn lúc chốt / mở sổ (`min`). */
+const paidAt = (r, min = 0) => { const t = Date.parse(r.at), m = String(r.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m && r.date < ymdLocal(t) ? Math.max(min, new Date(+m[1], +m[2] - 1, +m[3], 12).getTime()) : t; };
 export function fundBalances(f, rows, nowMs = Date.now()) {
   if (!f || !f.since) return null;
   const ps = pocketsOf(f), known = new Set(ps.map(p => p.id)), pk = x => known.has(String(x && x.pk || '')) ? String(x.pk || '') : '';
@@ -362,7 +365,7 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
     const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
     if (!ISO_AT.test(at)) continue;
     if (!(at > f.since)) {   // #76, #80 tiền bỏ vào trước lúc chốt (gồm mấy ngày trước đó, VD cuối tuần): không cộng thêm (số chốt đã gồm) nhưng có thể chưa tới ngày có lãi
-      if (isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.get(p.id).push({ t: Date.parse(at), d: Number(r.amount) || 0 }); }
+      if (isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.get(p.id).push({ t: paidAt(r), d: Number(r.amount) || 0 }); }
       continue;
     }
     const v = Number(r.amount) || 0, sv = isSaveCat(r.cat) && !sameMix(r); n++;
@@ -370,8 +373,8 @@ export function fundBalances(f, rows, nowMs = Date.now()) {
     else spend -= v;
     if (sv) {   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
       const p = ps.find(x => x.id === pk(r));
-      if (p.kind === 'term' || (p.id && !(at > String(p.since || '')))) evOf.get('').push({ t: Date.parse(at), d: v });   // sổ kỳ hạn không nhận thêm → vào sổ chung
-      else evOf.get(p.id).push({ t: Date.parse(at), d: v });
+      if (p.kind === 'term' || (p.id && !(at > String(p.since || '')))) evOf.get('').push({ t: paidAt(r, Date.parse(f.since)), d: v });   // sổ kỳ hạn không nhận thêm → vào sổ chung
+      else evOf.get(p.id).push({ t: paidAt(r, Date.parse(p.since)), d: v });
     }
   }
   for (const m of f.hist || []) if (m.from === 'spend' && !m.adj) {   // #80 chuyển quỹ vào sổ trước lúc chốt
