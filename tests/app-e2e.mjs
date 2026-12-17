@@ -919,6 +919,23 @@ try {
         const a = DB.fundBalances(f, rows, new Date(2026, 11, 14, 12, 40).getTime()), ev = DB.intEvents(f, a)[0];
         return [a.spend, a.save, ev.b0, ev.b1, DB.isSaveCat('Rút tiền tiết kiệm cho mượn'), DB.isSaveCat('Tiết kiệm'), DB.isSaveCat('Tiết kiệm trả trước')]; });
       ok(JSON.stringify(t79) === '[1882872,16112029,20109870,20112029,false,true,true]', '#79 "Rút tiền tiết kiệm cho mượn" không cộng vào Tiết kiệm: lãi 14/12 20.109.870 + 2.159 (tiền nạp T7, CN chưa có lãi, đúng như ví), rút 4.000.000 → Tiết kiệm 16.112.029, Tiền chi tiêu 1.882.872: ' + JSON.stringify(t79));
+      // #83 chuyển quỹ chọn ngày giờ; chỉnh số dư 1 sổ giữ số thật khi ghi bù khoản trước đó
+      const t83 = await A.evaluate(() => { const L = (d, h = 0, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), now = new Date(2026, 11, 24, 9).getTime();
+        const f = { since: L(17, 15), spend: 1000000, save: 20119358, rates: [{ at: L(1), r: 4.8 }], moves: [] }, go = (moves, rows = []) => DB.fundBalances({ ...f, moves }, rows, now);
+        const mv = at => [{ id: 'm', from: 'save', amount: 1000000, at }], aj = [{ id: 'a', adj: true, amount: 500000, real: 20627297, at: L(20, 9) }];
+        const bu = { id: 't', type: 'thu', cat: 'Tiết kiệm', amount: 500000, date: '2026-12-18', at: L(18, 10), tset: true };
+        const r = go(mv(L(18, 10))), o = go(mv(L(16, 10))), x = go(aj), y = go(aj, [bu]), k = go([]);
+        return { rut: [r.spend, r.ev.map(e => e.amount)], cu: [o.spend === k.spend, o.save === k.save], aj: [x.adjs.a, y.adjs.a, x.save - y.save], ba: DB.balanceAfter({ ...f, moves: aj }, y, [bu], bu).save }; });
+      ok(JSON.stringify(t83) === '{"rut":[2000000,[2646,2515,2516,2516,2516,2516,2517]],"cu":[true,true],"aj":[499999,-1,66],"ba":20622004}', '#83 rút tiết kiệm ghi bù đúng lúc 18/12 → lãi từ 18/12 giảm theo; chuyển trước lúc chốt không cộng trừ; chỉnh 1 sổ rồi ghi bù 500.000 không bị cộng 2 lần: ' + JSON.stringify(t83));
+      await A.showFor('#mvBox'); ok(/lúc bấm Chuyển/.test(await text(A, '#mvTH')) && await A.isHidden('#mvTN') && await A.isHidden('#mvTX'), '#83 Chuyển quỹ có ô Ngày + Giờ, bỏ trống = lúc bấm Chuyển');
+      const hq = await A.evaluate(() => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }), f0 = await text(A, '#fdSpendG');
+      await A.fill('#mvDate', hq); await A.fill('#mvTime', '08:15');
+      ok(/Tính từ 08:15 ngày/.test(await text(A, '#mvTH')) && /trước lúc chốt Số dư/.test(await text(A, '#mvTN')), '#83 chọn hôm qua 08:15 → báo tính từ lúc đó, nhắc trước lúc chốt');
+      await A.selectOption('#mvDir', 'save'); await A.fill('#mvAmt', '1000'); await A.click('#mvBtn'); await waitText(A, '#mvList', /lúc 08:15/);
+      ok((await text(A, '#fdSpendG')) === f0 && /trước lúc chốt/.test(await text(A, '#mvList')) && (await A.inputValue('#mvDate')) === '' && (await A.inputValue('#mvTime')) === '', '#83 chuyển quỹ trước lúc chốt: có trong lịch sử, số dư giữ nguyên, 2 ô trống lại');
+      const tm2 = await A.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+      await A.fill('#mvDate', tm2); await A.fill('#mvAmt', '1000'); await A.click('#mvBtn');
+      ok(/chưa tới/.test(await text(A, '#mvTN')) && (await A.inputValue('#mvAmt')) === '1.000', '#83 ngày chưa tới → nhắc, không chuyển'); await A.click('#mvTX'); await A.fill('#mvAmt', '');
       await A.showFor('#liSvg'); await A.waitForTimeout(300);
       ok(await A.isVisible('#liSvg') && /Chưa có tiền lãi nào|Trung bình \+/.test(await text(A, '#liSum')) && /gần nhất/.test(await text(A, '#liLbl')), '#73 Thống kê › Tiền lãi mở được: ' + (await text(A, '#liLbl')) + ' | ' + (await text(A, '#liSum')).slice(0, 60));
       // #72 Excel có sheet "Số dư" (Tiền chi tiêu, từng sổ, tổng); Google Sheet thêm tab SO_DU

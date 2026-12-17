@@ -334,6 +334,9 @@ details summary{min-height:44px;display:flex;align-items:center;font-weight:600;
       <label for="mvDir">Chuyển</label><select id="mvDir"><option value="save">Tiết kiệm → Tiền chi tiêu (rút ra tiêu)</option><option value="spend">Tiền chi tiêu → Tiết kiệm</option></select>
       <div id="mvPkW" hidden><label for="mvPk" id="mvPkL">Rút từ sổ</label><select id="mvPk"></select><p class="note" id="mvPkHint" hidden></p></div>
       <div class="two"><div><label for="mvAmt">Số tiền</label><input id="mvAmt" inputmode="decimal" placeholder="0"></div><div><label for="mvNote">Ghi chú</label><input id="mvNote" maxlength="100" placeholder="Không bắt buộc"></div></div>
+      <div class="two"><div><label for="mvDate">Ngày chuyển</label><input type="date" id="mvDate"></div><div><label for="mvTime">Giờ chuyển</label><input type="time" id="mvTime"></div></div>
+      <div class="tmx"><span class="cap" id="mvTH">Bỏ trống = lúc bấm Chuyển</span><button type="button" class="lnk" id="mvTX" hidden>Bỏ ngày giờ đã chọn</button></div>
+      <p class="cap" id="mvTN" hidden></p>
       <div class="actions"><button class="btn ghost" id="mvBtn" type="button">Chuyển</button></div>
       <div class="mvl" id="mvList"></div>
     </div>
@@ -683,7 +686,9 @@ function resetForm(){S.dupOk='';S.dupInto=null;S.dupCand=null;if($('dupBox'))$('
 function timePick(date){const t=$('time').value;if(!/^\d{2}:\d{2}$/.test(t))return null;const d=new Date((date||today())+'T'+t+':00');return isNaN(d)?null:{at:d.toISOString(),tset:true}}
 function timeNote(){const t=$('time').value,x=$('timeX'),n=$('timeN');if(!x)return;x.hidden=!t;$('timeH').textContent=t?'Lưu đúng '+t+' ngày '+(($('date').value||today()).split('-').reverse().join('/')):'Bỏ trống = giờ lúc bấm Lưu';let m='';
   const tp=timePick($('date').value),f=BOOK&&BOOK.funds;if(tp&&f&&f.since&&!(tp.at>f.since))m='Giờ này trước lúc chốt Số dư ('+hmD(f.since)+') nên không cộng / trừ vào Số dư nữa (số chốt đã gồm khoản này).';
-  else if(tp&&new Date(tp.at)>new Date())m='Giờ này chưa tới.';n.textContent=m}
+  else if(tp&&new Date(tp.at)>new Date())m='Giờ này chưa tới.';
+  else if(!t&&!S.editId&&f&&f.since&&$('date').value&&$('date').value<today()&&$('date').value<=ymdL(new Date(f.since)))m='Ngày này trước / đúng ngày chốt Số dư ('+hmD(f.since)+'). Nếu số chốt đã gồm khoản này thì chọn Giờ, không thì app cộng / trừ thêm lần nữa.';   // #83
+  n.textContent=m}
 $('time').addEventListener('input',timeNote);$('time').addEventListener('change',timeNote);$('date').addEventListener('change',timeNote);
 $('timeX').onclick=()=>{$('time').value='';timeNote()};
 $('cancel').onclick=resetForm;
@@ -1007,7 +1012,7 @@ function drawFundSec(b){const f=BOOK&&BOOK.funds;
   $('rtInfo').innerHTML=b&&rt?'Đang tính '+String(rt).replace('.',',')+'%/năm (≈ '+(rt/365).toFixed(4).replace('.',',')+'%/ngày). Lãi đã cộng từ lúc chốt: <b data-amt="'+b.interest+'">+'+vnd(b.interest)+'</b>'+(b.ev&&b.ev.length?' · lần gần nhất '+new Date(b.ev[b.ev.length-1].at).toLocaleDateString('vi-VN')+' +'+vnd(b.ev[b.ev.length-1].amount):'')+'. <button class="lnk" type="button" data-int="*">Lịch sử tiền lãi ›</button>':b?'Chưa tính lãi.':'';
   $('fdInfo').textContent=b?'Đã chốt lúc '+new Date(f.since).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'})+' với Tiền chi tiêu '+vnd(f.spend)+', Tiết kiệm '+vnd(f.save)+'. Từ đó: '+b.count+' khoản ghi, '+(f.moves||[]).length+' lần chuyển quỹ. Số trên app lệch số thật (quên ghi, phí ngân hàng…) thì sửa 2 ô trên rồi bấm "Chỉnh số dư" — không ảnh hưởng thống kê thu chi.':'';
   const pn=id=>{const p=b&&b.pockets.find(x=>x.id===(id||''));return p?p.name:''},multi=b&&b.pockets.length>1;
-  $('mvList').innerHTML=(f&&f.moves||[]).filter(m=>!(m.mg!=null&&m.from==='spend')).slice().reverse().slice(0,10).map(m=>`<div><span>${new Date(m.at).toLocaleDateString('vi-VN')} · ${m.adj?esc(m.note||'Chỉnh số dư')+(multi&&!/sổ|Tiết kiệm/i.test(m.note||'')?' ('+esc(pn(m.pk))+')':''):m.open||m.close||m.mg!=null?esc(m.note||''):(m.from==='save'?'Tiết kiệm → Chi tiêu':'Chi tiêu → Tiết kiệm')+(multi?' ('+esc(pn(m.pk))+')':'')+(m.note?' · '+esc(m.note):'')}</span><b data-amt="${Math.abs(+m.amount||0)}">${m.adj?sgn(+m.amount||0):vnd(m.amount)}</b></div>`).join('');
+  $('mvList').innerHTML=(f&&f.moves||[]).filter(m=>!(m.mg!=null&&m.from==='spend')).slice().reverse().sort((x,y)=>String(x.at)<String(y.at)?1:String(x.at)>String(y.at)?-1:0).slice(0,10).map(m=>`<div><span>${new Date(m.at).toLocaleDateString('vi-VN')}${m.tset?' lúc '+pad(new Date(m.at).getHours())+':'+pad(new Date(m.at).getMinutes()):''} · ${m.tset&&!(String(m.at)>f.since)?'(trước lúc chốt) ':''}${m.adj?esc((m.note||'Chỉnh số dư').replace(/ [+−][\d.,]+$/,''))+(multi&&!/sổ|Tiết kiệm/i.test(m.note||'')?' ('+esc(pn(m.pk))+')':''):m.open||m.close||m.mg!=null?esc(m.note||''):(m.from==='save'?'Tiết kiệm → Chi tiêu':'Chi tiêu → Tiết kiệm')+(multi?' ('+esc(pn(m.pk))+')':'')+(m.note?' · '+esc(m.note):'')}</span> <b data-amt="${Math.abs(DB.moveAmt(m,b))}">${m.adj?sgn(DB.moveAmt(m,b)):vnd(m.amount)}</b></div>`).join('');
   drawPockets(b)}
 /* ===== #62 Sổ tiết kiệm: mỗi sổ một lãi suất (lãi hằng ngày / có kỳ hạn) ===== */
 const pctY=r=>r?String(r).replace('.',',')+'%/năm':'chưa nhập lãi suất',dmy=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
@@ -1086,7 +1091,7 @@ $('fdSet').onclick=()=>{const sp=numIn($('fdSpend').value),sv=numIn($('fdSave').
   if(!isFinite(sp)){$('fdSpend').focus();toast('Nhập số Tiền chi tiêu đang có');return}
   if(!isFinite(sv)){$('fdSave').focus();toast('Nhập số Tiết kiệm đang có (không có thì nhập 0)');return}
   if(!BOOK||!BOOK.id)return;const had=!!(BOOK.funds&&BOOK.funds.since);
-  const f0=BOOK.funds,b0=fundNow(),hist=f0&&f0.since?[...(f0.hist||[]),...(f0.moves||[]),...(b0&&b0.ev||[]).map(e=>({...e,from:'interest'}))]:[];   /* #73 giữ sổ, số trước / sau của từng lần cộng lãi */   // giữ lịch sử để tính lùi số dư (#56)
+  const f0=BOOK.funds,b0=fundNow(),hist=f0&&f0.since?[...(f0.hist||[]),...(f0.moves||[]).map(m=>m.adj?{...m,amount:DB.moveAmt(m,b0)}:m),...(b0&&b0.ev||[]).map(e=>({...e,from:'interest'}))]:[];   /* #73 giữ sổ, số trước / sau của từng lần cộng lãi */   // giữ lịch sử để tính lùi số dư (#56)
   const nowIso=new Date().toISOString(),pks=b0?b0.pockets.filter(p=>p.id&&!p.closed).map(p=>{const o=(f0.pockets||[]).find(x=>x.id===p.id)||{};const rs=(o.rates||[]).slice(-1);
     return p.kind==='term'?{...o,bal:p.cur,start:p.start,rates:rs}:{...o,since:nowIso,bal:p.bal,rates:rs}}):[];   // #62 chốt lại: mỗi sổ giữ số đang có (sổ kỳ hạn giữ kỳ đang gửi)
   DB.setFunds(BOOK.id,sp,sv,f0&&f0.rates,hist,{pockets:pks,mainName:f0&&f0.mainName}).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)));
@@ -1096,14 +1101,26 @@ $('rtSet').onclick=()=>{const f=BOOK&&BOOK.funds;if(!f||!f.since)return;
   if(!isFinite(r)||r<0||r>100){$('rtVal').focus();toast('Nhập lãi suất %/năm, VD 4,5');return}
   try{DB.setRate(BOOK.id,r).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)))}catch(e){toast(e.message);return}
   document.activeElement.blur();toast(r?'Đã lưu lãi suất '+String(r).replace('.',',')+'%/năm — mỗi ngày cộng lãi vào Tiết kiệm':'Đã thôi tính lãi tiết kiệm')};
+/* #83 ngày giờ cho Chuyển quỹ: trống = lúc bấm; chỉ chọn ngày cũ → 12:00 trưa ngày đó; chỉ chọn giờ → hôm nay */
+function mvPick(){const d=$('mvDate').value,t=$('mvTime').value,has=/^\d{2}:\d{2}$/.test(t);if(!has&&(!d||d===today()))return null;
+  const x=new Date((d||today())+'T'+(has?t:'12:00')+':00');return isNaN(x)?null:x.toISOString()}
+function mvNoteT(){const at=mvPick(),f=BOOK&&BOOK.funds,d=at&&new Date(at);$('mvTX').hidden=!$('mvDate').value&&!$('mvTime').value;
+  $('mvTH').textContent=at?'Tính từ '+pad(d.getHours())+':'+pad(d.getMinutes())+' ngày '+dmy(ymdL(d)):'Bỏ trống = lúc bấm Chuyển';
+  const m=!at?'':d>new Date()?'Giờ này chưa tới.':f&&f.since&&!(at>f.since)?'Lúc này trước lúc chốt Số dư ('+hmD(f.since)+') nên chỉ lưu lịch sử, không cộng / trừ nữa (số chốt đã gồm lần chuyển này).':'';
+  $('mvTN').textContent=m;$('mvTN').hidden=!m}
+for(const id of ['mvDate','mvTime'])for(const e of ['input','change'])$(id).addEventListener(e,mvNoteT);
+$('mvTX').onclick=()=>{$('mvDate').value='';$('mvTime').value='';mvNoteT()};
 $('mvBtn').onclick=()=>{const a=numIn($('mvAmt').value),f=BOOK&&BOOK.funds;if(!f||!f.since)return;
   if(!(a>0)){$('mvAmt').focus();toast('Nhập số tiền cần chuyển');return}
   const from=$('mvDir').value;
   const pk=$('mvPkW').hidden?'':$('mvPk').value,b=fundNow(),pp=b&&b.pockets.find(x=>x.id===pk);
-  if(from==='save'&&pp&&pp.id&&a>pp.bal+0.5){$('mvAmt').focus();toast('Sổ "'+pp.name+'" chỉ có '+vnd(pp.bal)+(pp.kind==='term'?' — rút hết thì bấm "Rút & đóng sổ"':''));return}
-  try{DB.moveFunds(BOOK.id,f,from,a,$('mvNote').value.trim(),pk).catch(e=>toast('Chưa chuyển được: '+(e.code||e.message)))}catch(e){toast(e.message);return}
-  $('mvAmt').value='';$('mvNote').value='';document.activeElement.blur();
-  toast('Đã chuyển '+vnd(a)+(from==='save'?' từ '+(pp&&!$('mvPkW').hidden?'sổ "'+pp.name+'"':'Tiết kiệm')+' sang Tiền chi tiêu':' từ Tiền chi tiêu sang '+(pp&&!$('mvPkW').hidden?'sổ "'+pp.name+'"':'Tiết kiệm')))};
+  const at=mvPick(),old=at&&!(at>f.since);
+  if(at&&new Date(at)>new Date()){$('mvTime').focus();toast('Ngày giờ chuyển chưa tới');return}
+  if(at&&!old&&pp&&pp.id&&pp.since&&!(at>pp.since)){$('mvTime').focus();toast('Sổ "'+pp.name+'" mở lúc '+hmD(pp.since)+' — chọn lúc sau đó');return}
+  if(from==='save'&&!old&&pp&&pp.id&&a>pp.bal+0.5){$('mvAmt').focus();toast('Sổ "'+pp.name+'" chỉ có '+vnd(pp.bal)+(pp.kind==='term'?' — rút hết thì bấm "Rút & đóng sổ"':''));return}
+  try{DB.moveFunds(BOOK.id,f,from,a,$('mvNote').value.trim(),pk,at,!!at).catch(e=>toast('Chưa chuyển được: '+(e.code||e.message)))}catch(e){toast(e.message);return}
+  $('mvAmt').value='';$('mvNote').value='';$('mvDate').value='';$('mvTime').value='';mvNoteT();document.activeElement.blur();
+  toast('Đã chuyển '+vnd(a)+(from==='save'?' từ '+(pp&&!$('mvPkW').hidden?'sổ "'+pp.name+'"':'Tiết kiệm')+' sang Tiền chi tiêu':' từ Tiền chi tiêu sang '+(pp&&!$('mvPkW').hidden?'sổ "'+pp.name+'"':'Tiết kiệm'))+(at?' · lúc '+hmD(at)+(old?' (trước lúc chốt, không cộng trừ)':''):''))};
 
 /* ===== Tải dữ liệu ===== */
 function load(){H.af='';if(BOOK&&BOOK.id){watchMonth();scheduleTrend()}}   // #71 đổi tháng → bỏ lọc "App tự ghi"
