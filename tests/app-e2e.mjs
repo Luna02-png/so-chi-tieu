@@ -927,6 +927,16 @@ try {
         const r = go(mv(L(18, 10))), o = go(mv(L(16, 10))), x = go(aj), y = go(aj, [bu]), k = go([]);
         return { rut: [r.spend, r.ev.map(e => e.amount)], cu: [o.spend === k.spend, o.save === k.save], aj: [x.adjs.a, y.adjs.a, x.save - y.save], ba: DB.balanceAfter({ ...f, moves: aj }, y, [bu], bu).save }; });
       ok(JSON.stringify(t83) === '{"rut":[2000000,[2646,2515,2516,2516,2516,2516,2517]],"cu":[true,true],"aj":[499999,-1,66],"ba":20622004}', '#83 rút tiết kiệm ghi bù đúng lúc 18/12 → lãi từ 18/12 giảm theo; chuyển trước lúc chốt không cộng trừ; chỉnh 1 sổ rồi ghi bù 500.000 không bị cộng 2 lần: ' + JSON.stringify(t83));
+      // #84 mốc số dư: lãi các đoạn trước được tính lại (không đóng băng), ghi bù vào đoạn cũ tự sửa lịch sử, số dư hiện tại vẫn là số thật
+      const t84 = await A.evaluate(() => { const L = (d, h = 0, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), m = (id, from, amount, at) => ({ id, from, amount, at }), rates = [{ at: L(7), r: 4.8 }];
+        const mv = [m('a', 'spend', 11e6, L(8, 9, 24)), m('b', 'spend', 15e5, L(9, 0, 23)), m('c', 'spend', 4088024, L(9, 13, 33)), m('d', 'save', 4069800, L(9, 14, 53)), m('e', 'spend', 44988, L(10, 8, 38)), m('f', 'spend', 1e6, L(12, 10)), m('g', 'spend', 2e6, L(12, 18, 9)),
+          m('h', 'spend', 7e5, L(13, 12, 19)), m('i', 'save', 2e6, L(14, 12, 22)), m('j', 'spend', 15e5, L(15, 13, 24)), m('k', 'spend', 5e5, L(16, 18, 38)), m('l', 'save', 13e4, L(16, 23, 21)), m('n', 'spend', 13e4, L(16, 23, 21))];
+        const now = new Date(2026, 11, 18, 11).getTime(), full = { since: L(7), spend: 0, save: 3837764, rates, moves: mv }, at = t => DB.fundBalances(full, [], Date.parse(t)).save;
+        const cur = { since: L(15, 9), spend: 0, save: at(L(15, 9)), rates, anchors: [{ since: L(7), spend: 0, save: 3837764, rates }, { since: L(12, 12), spend: 0, save: at(L(12, 12)), rates }],
+          hist: [...mv.filter(x => x.at <= L(15, 9)), { from: 'interest', amount: 999, at: L(14, 3), b0: 1, b1: 2 }], moves: mv.filter(x => x.at > L(15, 9)) };
+        const b = DB.fundBalances(cur, [], now), c = { ...cur, hist: [...cur.hist, m('z', 'save', 1e6, L(13, 15))] }, b2 = DB.fundBalances(c, [], now);
+        return { lai: DB.intEvents(cur, b).reverse().map(e => e.amount).join(), save: b.save, tong: DB.interestIn(cur, b, '', ''), bu: DB.intEvents(c, b2).reverse().map(e => e.amount).slice(6, 8).join(), save2: b2.save }; });
+      ok(JSON.stringify(t84) === '{"lai":"505,505,1417,2152,2158,2158,2159,2382,2383,2563,2646","save":20122004,"tong":21028,"bu":"2027,2251","save2":20122004}', '#84 3 lần chỉnh số dư: lịch sử lãi tính lại đúng chuỗi thật (bỏ số cũ sai 999), ghi bù rút 1tr ngày 13/12 → lãi 14–15/12 tự giảm, số dư hiện tại giữ 20.122.004: ' + JSON.stringify(t84));
       await A.showFor('#mvBox'); ok(/lúc bấm Chuyển/.test(await text(A, '#mvTH')) && await A.isHidden('#mvTN') && await A.isHidden('#mvTX'), '#83 Chuyển quỹ có ô Ngày + Giờ, bỏ trống = lúc bấm Chuyển');
       const hq = await A.evaluate(() => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }), f0 = await text(A, '#fdSpendG');
       await A.fill('#mvDate', hq); await A.fill('#mvTime', '08:15');

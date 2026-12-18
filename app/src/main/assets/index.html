@@ -853,7 +853,7 @@ function stopFunds(){if(FD.unsub){try{FD.unsub()}catch(e){}}FD.unsub=null;FD.sin
 function watchFunds(){const f=BOOK&&BOOK.funds,since=f&&f.since||'';
   if(since===FD.since&&(FD.unsub||!since))return;
   stopFunds();FD.since=since;if(!since)return;const id=BOOK.id;
-  const d0=new Date(since);d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-7);   // #76, #80 lấy cả khoản 7 ngày trước ngày chốt (tiền nạp cuối tuần / trước lễ chưa có lãi); fundBalances vẫn chỉ cộng trừ khoản sau lúc chốt
+  const a0=(BOOK.funds.anchors||[]).map(a=>a.since).filter(Boolean).sort()[0]||since,d0=new Date(a0<since?a0:since);d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-7);   // #84 lấy khoản từ mốc số dư đầu tiên để tính lại lãi các đoạn trước   // #76, #80 lấy cả khoản 7 ngày trước ngày chốt (tiền nạp cuối tuần / trước lễ chưa có lãi); fundBalances vẫn chỉ cộng trừ khoản sau lúc chốt
   FD.unsub=DB.watchSince(id,d0.toISOString(),rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
 const FNm={f:null,rows:null,min:0,v:null};   // tính lãi theo từng khoản có thể nhiều vòng → nhớ kết quả trong 1 phút nếu số liệu không đổi
 function fundNow(){const f=BOOK&&BOOK.funds;if(!f||!f.since)return null;const min=Math.floor(Date.now()/6e4);
@@ -1094,7 +1094,7 @@ $('fdSet').onclick=()=>{const sp=numIn($('fdSpend').value),sv=numIn($('fdSave').
   const f0=BOOK.funds,b0=fundNow(),hist=f0&&f0.since?[...(f0.hist||[]),...(f0.moves||[]).map(m=>m.adj?{...m,amount:DB.moveAmt(m,b0)}:m),...(b0&&b0.ev||[]).map(e=>({...e,from:'interest'}))]:[];   /* #73 giữ sổ, số trước / sau của từng lần cộng lãi */   // giữ lịch sử để tính lùi số dư (#56)
   const nowIso=new Date().toISOString(),pks=b0?b0.pockets.filter(p=>p.id&&!p.closed).map(p=>{const o=(f0.pockets||[]).find(x=>x.id===p.id)||{};const rs=(o.rates||[]).slice(-1);
     return p.kind==='term'?{...o,bal:p.cur,start:p.start,rates:rs}:{...o,since:nowIso,bal:p.bal,rates:rs}}):[];   // #62 chốt lại: mỗi sổ giữ số đang có (sổ kỳ hạn giữ kỳ đang gửi)
-  DB.setFunds(BOOK.id,sp,sv,f0&&f0.rates,hist,{pockets:pks,mainName:f0&&f0.mainName}).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)));
+  DB.setFunds(BOOK.id,sp,sv,f0&&f0.rates,hist,{pockets:pks,mainName:f0&&f0.mainName,anchors:f0&&f0.since?[...(f0.anchors||[]),{since:f0.since,spend:f0.spend,save:f0.save,rates:f0.rates||[],pockets:f0.pockets||[],...(f0.mainName?{mainName:f0.mainName}:{})}]:[]}).catch(e=>toast('Chưa lưu được: '+(e.code||e.message)));
   FD.typed=false;document.activeElement.blur();toast((had?'Đã chỉnh số dư: ':'Đã lưu số dư: ')+'Tiền chi tiêu '+vnd(sp)+' · '+(pks.length?(f0&&f0.mainName||'Tiết kiệm chung')+' '+vnd(sv)+' (+ '+pks.length+' sổ khác giữ nguyên)':'Tiết kiệm '+vnd(sv)))};
 $('rtSet').onclick=()=>{const f=BOOK&&BOOK.funds;if(!f||!f.since)return;
   const v=String($('rtVal').value||'').trim().replace(/\s|%/g,'').replace(',','.'),r=v===''?0:Number(v);

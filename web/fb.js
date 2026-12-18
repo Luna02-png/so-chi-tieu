@@ -361,7 +361,28 @@ function termCalc(p, nowMs, wds = []) {
 /** #82 Lúc tiền thật sự vào sổ: khoản ghi bù cho ngày trước (ngày của khoản < ngày ghi) → lấy trưa ngày đó, không sớm hơn lúc chốt / mở sổ (`min`). */
 const paidAt = (r, min = 0) => { const t = Date.parse(r.at), m = String(r.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m && r.date < ymdLocal(t) ? Math.max(min, new Date(+m[1], +m[2] - 1, +m[3], 12).getTime()) : t; };
+/** #84 Mốc số dư thật: mỗi lần "Chỉnh số dư" lưu số cũ vào f.anchors. Lãi từng đoạn giữa 2 mốc được TÍNH LẠI mỗi lần mở app
+ *  từ số thật ở mốc đầu đoạn + mọi khoản / chuyển quỹ trong đoạn (kể cả ghi bù sau này) → lịch sử lãi không bị đóng băng sai.
+ *  Mốc sau luôn là tiền thật nên số dư hiện tại không bị ảnh hưởng bởi sai sót ở đoạn trước. */
+const anchorsOf = f => (Array.isArray(f && f.anchors) ? f.anchors : []).filter(a => a && ISO_AT.test(String(a.since || ''))).slice().sort((a, b) => String(a.since).localeCompare(String(b.since)));
 export function fundBalances(f, rows, nowMs = Date.now()) {
+  const b = fundCore(f, rows, nowMs), as = anchorsOf(f);
+  if (!b || !as.length) return b;
+  const hm = (f.hist || []).filter(m => m.from !== 'interest'), past = [];
+  as.forEach((a, i) => {
+    const end = i + 1 < as.length ? as[i + 1].since : f.since, endMs = Date.parse(end);
+    const seg = { ...a, moves: hm.filter(m => String(m.at || '') > a.since && String(m.at || '') <= end).map(m => m.adj ? { ...m, adj: true } : m), hist: hm.filter(m => String(m.at || '') <= a.since) };
+    try { const s = fundCore(seg, (rows || []).filter(r => !(String(r.at || '') > end)), endMs); if (s) past.push(...s.ev.filter(e => Date.parse(e.at) <= endMs)); } catch (e) {}
+  });
+  return { ...b, pastEv: past, anchor0: as[0].since };
+}
+/** Lịch sử chuyển quỹ + lãi để tính lùi / hiện: lãi trước mốc đầu tiên giữ như cũ, từ mốc đầu tiên trở đi lấy bản tính lại (#84). */
+export function histOf(f, now) {
+  const h = (f && f.hist) || [], a0 = now && now.anchor0;
+  if (!a0) return h;
+  return [...h.filter(m => m.from !== 'interest' || String(m.at || '') <= a0), ...(now.pastEv || []).map(e => ({ ...e, from: 'interest' }))];
+}
+function fundCore(f, rows, nowMs) {
   if (!f || !f.since) return null;
   const ps = pocketsOf(f), known = new Set(ps.map(p => p.id)), pk = x => known.has(String(x && x.pk || '')) ? String(x.pk || '') : '';
   let spend = Number(f.spend) || 0, n = 0;
@@ -442,7 +463,7 @@ export function balanceAfter(f, now, rows, t) {
   }
   const tk = txKey(t);
   let interest = 0;
-  for (const m of [...(f.hist || []), ...(f.moves || [])]) {   // hist = chuyển quỹ / lãi trước lần chốt gần nhất
+  for (const m of [...histOf(f, now), ...(f.moves || [])]) {   // hist = chuyển quỹ / lãi trước lần chốt gần nhất
     if (!((dayOf(m.at) + String(m.at || '')) > tk)) continue;
     const v = moveAmt(m, now);
     if (m.from === 'interest') { save -= v; interest += v; continue; }
@@ -461,7 +482,7 @@ export function runningBalances(f, now, rows) {
   if (!f || !now) return {};
   const items = [], seen = new Set();
   for (const r of rows || []) { if (!r || seen.has(r.id)) continue; seen.add(r.id); items.push({ k: txKey(r), id: String(r.id || ''), r }); }
-  for (const m of [...(f.hist || []), ...(f.moves || [])]) items.push({ k: dayOf(m.at) + String(m.at || ''), id: '', m });
+  for (const m of [...histOf(f, now), ...(f.moves || [])]) items.push({ k: dayOf(m.at) + String(m.at || ''), id: '', m });
   for (const e of now.ev || []) items.push({ k: dayOf(e.at) + String(e.at || ''), id: '', m: { from: 'interest', amount: e.amount } });
   items.sort((a, b) => a.k < b.k ? 1 : a.k > b.k ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
   let spend = Number(now.spend) || 0, save = Number(now.save) || 0;
@@ -488,9 +509,10 @@ export function setFunds(bookId, spend, save, rates, hist, extra) {
   const f = { since: new Date().toISOString(), spend: r2(Number(spend) || 0), save: r2(Number(save) || 0), moves: [], by: me ? me.uid : '' };
   if (Array.isArray(rates) && rates.length) f.rates = rates.slice(-1);   // chốt lại vẫn giữ lãi suất đang dùng
   // chuyển quỹ + lãi trước lúc chốt lại: không tính vào số dư nữa, chỉ giữ để "số dư ngay sau khoản" tính lùi qua lúc chốt (#56)
-  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-800).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.pk && m.from !== 'interest' ? { pk: String(m.pk).slice(0, 40) } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}),
+  if (Array.isArray(hist) && hist.length) f.hist = hist.slice(-800).map(m => ({ from: m.adj ? 'adj' : m.from === 'save' ? 'save' : m.from === 'interest' ? 'interest' : 'spend', amount: r2(Number(m.amount) || 0), at: String(m.at || ''), ...(m.adj ? { adj: true } : {}), ...(m.id ? { id: String(m.id).slice(0, 40) } : {}), ...(m.open ? { open: true } : {}), ...(m.mg != null ? { mg: String(m.mg).slice(0, 40) } : {}), ...(m.pk && m.from !== 'interest' ? { pk: String(m.pk).slice(0, 40) } : {}), ...(m.close && m.sv != null ? { close: true, sv: r2(Number(m.sv) || 0) } : {}),
     // #73 lần cộng lãi giữ sổ nào, số trước / sau, lãi của ngày / kỳ nào → Lịch sử tiền lãi vẫn đủ sau khi chốt lại số dư
     ...(m.from === 'interest' && m.b0 != null ? { pk: String(m.pk || '').slice(0, 40), b0: r2(Number(m.b0) || 0), b1: r2(Number(m.b1) || 0), ...(m.day ? { day: String(m.day).slice(0, 10) } : {}), ...(m.pt ? { pf: String(m.pf || '').slice(0, 10), pt: String(m.pt).slice(0, 10) } : {}) } : {}) }));
+  if (extra && Array.isArray(extra.anchors) && extra.anchors.length) f.anchors = extra.anchors.slice(-40);   // #84
   if (extra && extra.mainName) f.mainName = String(extra.mainName).slice(0, 40);
   if (extra && Array.isArray(extra.pockets) && extra.pockets.length) f.pockets = extra.pockets.slice(0, 30);
   return updateDoc(bookRef(bookId), { funds: f }).then(() => f);
@@ -589,7 +611,7 @@ export function bankBalances(rows) {
 }
 /** #72 Lãi tiết kiệm nhận trong khoảng ngày [from, to] (yyyy-mm-dd, giờ điện thoại; bỏ trống = không giới hạn): cả lãi trước lần chốt lại (hist). */
 export function interestIn(f, now, from, to) {
-  const evs = [...((now && now.ev) || []), ...((f && f.hist) || []).filter(m => m.from === 'interest')];
+  const evs = [...((now && now.ev) || []), ...histOf(f, now).filter(m => m.from === 'interest')];
   let v = 0;
   for (const e of evs) { const d = dayOf(e.at); if (!d || (from && d < from) || (to && d > to)) continue; v += Number(e.amount) || 0; }
   return r2(v);
@@ -604,7 +626,7 @@ export function intEvents(f, now) {
   const nm = id => names.get(String(id || '')) || (id ? 'Sổ đã đóng' : (f && f.mainName) || 'Tiết kiệm chung');
   const out = [];
   for (const e of (now && now.ev) || []) out.push({ ...e, date: dayOf(e.at), name: nm(e.pk) });
-  for (const m of (f && f.hist) || []) if (m.from === 'interest') out.push({ at: m.at, amount: Number(m.amount) || 0, date: dayOf(m.at), pk: m.pk || '', name: m.b0 != null ? nm(m.pk) : '', ...(m.b0 != null ? { b0: m.b0, b1: m.b1 } : {}), ...(m.day ? { day: m.day } : {}), ...(m.pt ? { pf: m.pf, pt: m.pt } : {}) });
+  for (const m of histOf(f, now)) if (m.from === 'interest') out.push({ at: m.at, amount: Number(m.amount) || 0, date: dayOf(m.at), pk: m.pk || '', name: m.b0 != null ? nm(m.pk) : '', ...(m.b0 != null ? { b0: m.b0, b1: m.b1 } : {}), ...(m.day ? { day: m.day } : {}), ...(m.pt ? { pf: m.pf, pt: m.pt } : {}) });
   return out.filter(e => e.date && e.amount > 0).sort((a, b) => String(b.at).localeCompare(String(a.at)) || String(a.name).localeCompare(String(b.name)));
 }
 
