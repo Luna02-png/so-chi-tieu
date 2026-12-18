@@ -306,12 +306,12 @@ function dailyCalc(p, evs, nowMs, pre = []) {
   let total = 0, bal = Number(p.bal) || 0, i = 0, guard = 0, paid = 0, day0 = -Infinity;   // paid = lãi hôm trước, trả lúc 3 giờ sáng ngày day0
   const ev = [];
   // chỉnh trước 3 giờ sáng: số thật lúc đó chưa có lãi trả sáng hôm ấy → cộng lại
-  const put = x => { if (x.real != null) x.d = r2(x.real + (x.t < day0 + 3 * 36e5 ? paid : 0) - bal); bal += x.d; };
+  const put = x => { if (x.real != null) x.d = r2(x.real + (x.t < day0 + PAY_H ? paid : 0) - bal); bal += x.d; };
   if (rs.length && isFinite(start)) {
     const rateAt = rateFn(rs), nextDay = t => midnightOf(midnightOf(t) + DAY + 3 * 36e5);
     let wait = pre.map(x => ({ s: earnFrom(x.t), d: x.d }));   // tiền đã nằm trong sổ nhưng chưa tới ngày có lãi
     for (let d = midnightOf(start); guard++ < 20000 && d < closedAt; d = nextDay(d)) {
-      const e = nextDay(d), pay = e + 3 * 36e5;
+      const e = nextDay(d), pay = e + PAY_H;
       day0 = d;
       if (pay > nowMs) break;
       bal += paid;
@@ -364,6 +364,8 @@ const paidAt = (r, min = 0) => { const t = Date.parse(r.at), m = String(r.date |
 /** #84 Mốc số dư thật: mỗi lần "Chỉnh số dư" lưu số cũ vào f.anchors. Lãi từng đoạn giữa 2 mốc được TÍNH LẠI mỗi lần mở app
  *  từ số thật ở mốc đầu đoạn + mọi khoản / chuyển quỹ trong đoạn (kể cả ghi bù sau này) → lịch sử lãi không bị đóng băng sai.
  *  Mốc sau luôn là tiền thật nên số dư hiện tại không bị ảnh hưởng bởi sai sót ở đoạn trước. */
+/** #85 Giờ ví cộng lãi: sao kê Infina 01–14/12/2026 ghi "Tiền lời hằng ngày" lúc 00:41–00:50 (màn hình ZaloPay hiện 02:26–03:15 là giờ gửi thông báo). */
+const PAY_H = 0.75 * 36e5;
 const anchorsOf = f => (Array.isArray(f && f.anchors) ? f.anchors : []).filter(a => a && ISO_AT.test(String(a.since || ''))).slice().sort((a, b) => String(a.since).localeCompare(String(b.since)));
 export function fundBalances(f, rows, nowMs = Date.now()) {
   const b = fundCore(f, rows, nowMs), as = anchorsOf(f);

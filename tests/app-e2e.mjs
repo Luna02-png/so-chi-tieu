@@ -927,6 +927,18 @@ try {
         const r = go(mv(L(18, 10))), o = go(mv(L(16, 10))), x = go(aj), y = go(aj, [bu]), k = go([]);
         return { rut: [r.spend, r.ev.map(e => e.amount)], cu: [o.spend === k.spend, o.save === k.save], aj: [x.adjs.a, y.adjs.a, x.save - y.save], ba: DB.balanceAfter({ ...f, moves: aj }, y, [bu], bu).save }; });
       ok(JSON.stringify(t83) === '{"rut":[2000000,[2646,2515,2516,2516,2516,2516,2517]],"cu":[true,true],"aj":[499999,-1,66],"ba":20622004}', '#83 rút tiết kiệm ghi bù đúng lúc 18/12 → lãi từ 18/12 giảm theo; chuyển trước lúc chốt không cộng trừ; chỉnh 1 sổ rồi ghi bù 500.000 không bị cộng 2 lần: ' + JSON.stringify(t83));
+      // #85 sao kê Infina 01–14/12/2026 (đủ từng giao dịch): luật hiện tại khớp 11/13 ngày, 2 ngày còn lại lệch 1 ₫ và bù trừ nhau
+      const t85 = await A.evaluate(() => { const L = (d, h, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), mv = [];
+        const T = { 1: [[10, 26, -2e6], [11, 52, -2e6], [12, 28, -3e4], [13, 10, 55e3], [19, 13, -248709]], 2: [[11, 2, -34417], [14, 59, 4e6], [17, 1, -97391], [17, 2, 300], [18, 33, -44961], [20, 25, -49300]],
+          3: [[8, 38, -1e6], [12, 31, 1e6], [12, 34, -3e4], [13, 46, -96e3], [18, 2, 12e5], [18, 42, -5e3], [22, 18, 123e4]], 4: [[11, 4, 6292e3], [18, 44, -39e3], [19, 38, -651900], [22, 39, 876e3], [23, 3, -865050]],
+          5: [[12, 43, -18e4], [13, 57, -200751], [14, 0, -1e6], [19, 53, -7e4], [21, 42, 1555840]], 6: [[13, 8, 12e6], [13, 11, -1197e4], [14, 56, -15e6], [15, 1, 16e6], [15, 2, -3e6], [20, 28, -1051e4], [20, 32, 4e6], [20, 35, -1212e4]],
+          8: [[9, 24, 11e6]], 9: [[0, 23, 15e5], [13, 33, 4088024], [14, 53, -4069800]], 10: [[8, 38, 44988]], 12: [[10, 40, 1e6], [18, 9, 2e6]], 13: [[12, 19, 7e5]] };
+        for (const d in T) for (const [h, mi, a] of T[d]) mv.push({ id: d + '_' + h + mi, from: a > 0 ? 'spend' : 'save', amount: Math.abs(a), at: L(+d, h, mi) });
+        const b = DB.fundBalances({ since: L(1, 0, 48), spend: 0, save: 16861480, rates: [{ at: L(1, 0), r: 4.8 }], moves: mv }, [], new Date(2026, 11, 14, 12).getTime());
+        return { lai: b.ev.map(e => e.amount), save: b.save }; });
+      const sk = [1655, 1633, 2011, 2257, 2067, 505, 505, 1417, 2151, 2158, 2158, 2159];
+      ok(t85.lai.length === 12 && t85.lai.filter((x, i) => x === sk[i]).length === 10 && t85.lai.every((x, i) => Math.abs(x - sk[i]) <= 1) && t85.lai.reduce((a, x) => a + x, 0) === sk.reduce((a, x) => a + x, 0) && t85.save === 20112029,
+        '#85 sao kê 01–14/12: CN 06/12 rút hết phần có lãi → 0 ₫; nạp T6 04/12 có lãi từ T2; số dư cuối 20.112.029 đúng sao kê: ' + JSON.stringify(t85));
       // #84 mốc số dư: lãi các đoạn trước được tính lại (không đóng băng), ghi bù vào đoạn cũ tự sửa lịch sử, số dư hiện tại vẫn là số thật
       const t84 = await A.evaluate(() => { const L = (d, h = 0, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), m = (id, from, amount, at) => ({ id, from, amount, at }), rates = [{ at: L(7), r: 4.8 }];
         const mv = [m('a', 'spend', 11e6, L(8, 9, 24)), m('b', 'spend', 15e5, L(9, 0, 23)), m('c', 'spend', 4088024, L(9, 13, 33)), m('d', 'save', 4069800, L(9, 14, 53)), m('e', 'spend', 44988, L(10, 8, 38)), m('f', 'spend', 1e6, L(12, 10)), m('g', 'spend', 2e6, L(12, 18, 9)),
