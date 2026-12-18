@@ -1,0 +1,1 @@
+12-18 06:36:17.235  6442  6442 I SoChiTieuLock: thong bao ghim bi vuot bo -> ghim lai

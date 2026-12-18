@@ -1,0 +1,5 @@
+12-18 06:36:50.051  8153  8153 I SoChiTieuOta: start bundled=1 active=false current=1
+12-18 06:36:53.502  8153  8282 I SoChiTieuOta: manifest web=116 current=1
+12-18 06:36:53.827  8153  8282 I SoChiTieuOta: downloaded web=116
+12-18 06:36:53.836  8153  8153 I SoChiTieuOta: start bundled=1 active=true current=116
+12-18 06:36:56.491  8153  8305 I SoChiTieuOta: manifest web=116 current=116

@@ -1,0 +1,2 @@
+12-18 06:35:28.531  6442  7406 I SoChiTieuSms: doc duoc chi 50.000 BIDV | smoke test
+12-18 06:35:28.538  6442  7406 I SoChiTieuSms: chua dang nhap, de lan sau
