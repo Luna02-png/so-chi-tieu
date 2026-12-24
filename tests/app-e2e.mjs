@@ -980,6 +980,26 @@ try {
       return { a: [a.ev.map(e => e.amount), a.save, a.spend, a.pockets[0].bal], c: [c.ev.map(e => e.amount), c.pockets[1].cur, c.pockets[1].atMaturity] }; });
     ok(JSON.stringify(tw.a) === '[[118356,121442],8239798,2000000,0]' && JSON.stringify(tw.c) === '[[147945,151802],9299747,140643]',
       'rút bớt sổ kỳ hạn: rút 2.000.000 ngày 10/02 → kỳ đó lãi trên 8.000.000 (118.356), kỳ sau 121.442, sổ chung không bị trừ; rút 1.000.000 trong kỳ đang gửi → gốc còn 9.299.747, lãi đến hạn 140.643: ' + JSON.stringify(tw));
+    // #86 Chi "Rút từ tiết kiệm" = tiêu thẳng từ tiết kiệm: trừ sổ tiết kiệm, Tiền chi tiêu giữ nguyên
+    const t86 = await A.evaluate(() => { const L = (d, h = 0, mi = 0) => new Date(2026, 11, d, h, mi).toISOString(), now = new Date(2026, 11, 24, 13).getTime();
+      const f = { since: L(18, 12), spend: 1000000, save: 20000000, rates: [], moves: [], pockets: [{ id: 'v', name: 'Ví', kind: 'daily', since: L(18, 12), bal: 1000000, rates: [], src: 'have' }, { id: 'k', name: 'KH', kind: 'term', since: L(18, 12), bal: 5000000, rates: [], start: '2026-12-01', termM: 3, src: 'have' }] };
+      const R = o => ({ id: 'x', type: 'chi', cat: 'Rút từ tiết kiệm', amount: 467137, date: '2026-12-24', at: L(24, 12, 50), ...o }), go = rows => DB.fundBalances(f, rows, now), p = b => [b.spend, ...b.pockets.map(x => x.bal)];
+      const x = R(), y = R({ id: 'y', cat: 'Ăn uống', amount: 20000, at: L(24, 11) }), b = go([y, x]), rb = DB.runningBalances(f, b, [y, x]);
+      return { chung: p(go([x])), vi: p(go([R({ pk: 'v' })])), kh: p(go([R({ pk: 'k' })])), lui: [DB.balanceAfter(f, b, [y, x], y).save, rb.y.save, rb.y.spend, rb.x.save],
+        la: [DB.isDraw(R({ cat: 'Rút tiền tiết kiệm cho mượn', at: L(14, 0, 22) })), DB.isDraw(R({ cat: 'Tiết kiệm' })), DB.isDraw(R({ cat: 'Rút tiền mặt' })), DB.isDraw(R({ type: 'thu' }))] }; });
+    ok(JSON.stringify(t86) === '{"chung":[1000000,19532863,1000000,5000000],"vi":[1000000,20000000,532863,5000000],"kh":[1000000,20000000,1000000,4532863],"lui":[26000000,26000000,980000,25532863],"la":[false,false,false,false]}',
+      '#86 Chi "Rút từ tiết kiệm" 467.137 → trừ đúng sổ (chung / Ví / kỳ hạn), Tiền chi tiêu 1.000.000 giữ nguyên, tính lùi đúng; khoản cũ 14/12 giữ cách cũ: ' + JSON.stringify(t86));
+    { const sp0 = await text(A, '#fdSpendG'), sv0 = num(await text(A, '#fdSaveG'));
+      await A.showFor('#amt'); await A.click('#tOut'); await A.fill('#amt', '12345'); await A.click('#cats [data-c="Khác"]'); await A.fill('#newCat', 'Rút từ tiết kiệm'); await A.fill('#note', 'chi tu tk 86');
+      ok(await A.isVisible('#pkRow') && (await text(A, '#pkLbl')) === 'Trừ từ sổ tiết kiệm' && await A.isHidden('#pkGo') && /trừ thẳng vào sổ tiết kiệm, Tiền chi tiêu giữ nguyên/.test(await text(A, '#pkNote')), '#86 chọn danh mục "Rút từ tiết kiệm" → ô "Trừ từ sổ tiết kiệm" + ghi rõ Tiền chi tiêu giữ nguyên');
+      await A.selectOption('#pkSel', ''); await A.click('#save');
+      await A.waitForFunction(v => Math.abs(Number(document.querySelector('#fdSaveG').textContent.replace(/[^\d,]/g, '').replace(',', '.')) - v) < 1, sv0 - 12345, { timeout: 10000 }).catch(() => {});
+      ok(Math.abs(num(await text(A, '#fdSaveG')) - (sv0 - 12345)) < 1 && (await text(A, '#fdSpendG')) === sp0, '#86 lưu Chi "Rút từ tiết kiệm" 12.345 → Tiết kiệm giảm 12.345, Tiền chi tiêu không đổi: ' + (await text(A, '#fdSaveG')) + ' / ' + (await text(A, '#fdSpendG')));
+      await A.showFor('#list'); const r86 = A.locator('#list .tx', { hasText: 'chi tu tk 86' }).first(); await r86.locator('.rb.sv').waitFor({ timeout: 10000 }).catch(() => {});
+      ok(/trừ sổ Tiết kiệm chung/.test(await r86.textContent()) && /TK /.test(await r86.textContent()) && await r86.locator('.a.sv').count() === 0, '#86 Sổ ghi: "trừ sổ Tiết kiệm chung", có "TK …", số tiền vẫn màu đỏ như khoản chi: ' + (await r86.textContent()).slice(0, 120));
+      const id = await r86.getAttribute("data-id"); await A.evaluate(i => window.DB.delTx(BOOK.id, i).catch(() => {}), id);
+      await A.waitForFunction(i => !document.querySelector('#list .tx[data-id="' + i + '"]'), id, { timeout: 10000 }).catch(() => {});
+      await A.waitForTimeout(500); ok(Math.abs(num(await text(A, '#fdSaveG')) - sv0) < 1, '#86 xoá khoản đó → Tiết kiệm trở lại như cũ'); }
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });
   }
 

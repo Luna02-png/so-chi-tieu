@@ -262,14 +262,20 @@ export async function importTx(bookId, rows, onProgress) {
  *   Lãi suất đầu tiên tính từ lúc chốt; đổi lãi suất → áp dụng từ ngày đổi. r = 0 → thôi tính lãi.
  * Số dư = số chốt + các khoản GHI SAU lúc chốt (theo `at` = lúc tạo khoản, sửa không đổi):
  *   Thu → cộng Tiền chi tiêu · Chi → trừ Tiền chi tiêu · Chi danh mục "Tiết kiệm" → trừ Tiền chi tiêu, cộng Tiết kiệm
+ *   Chi danh mục "Rút … tiết kiệm" → trừ thẳng sổ tiết kiệm, Tiền chi tiêu giữ nguyên (#86)
  *   Chuyển quỹ (moves) → chuyển giữa 2 quỹ, không tính thu/chi. "Chỉnh số dư" = chốt lại (since mới, moves rỗng). */
 const noDia = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-// danh mục có chữ "tiết kiệm" = bỏ tiền vào tiết kiệm; riêng danh mục có chữ "rút" (VD "Rút tiền tiết kiệm cho mượn") là khoản chi thường,
-// không phải bỏ vào (#79 — trước đó app cộng nhầm vào Tiết kiệm). Rút tiết kiệm ra thì dùng Chuyển quỹ.
+// danh mục có chữ "tiết kiệm" = bỏ tiền vào tiết kiệm; riêng danh mục có chữ "rút" (VD "Rút tiền tiết kiệm cho mượn") không phải bỏ vào (#79)
+// mà là tiêu thẳng từ tiết kiệm → isDraw (#86).
 export const isSaveCat = c => { const s = noDia(c); return s.includes('tiet kiem') && !/(^|[^a-z])rut([^a-z]|$)/.test(s); };
 const r2 = v => Math.round(v * 100) / 100;
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T/;
 const sameMix = r => Array.isArray(r.mix) && r.mix.length > 1;
+/** #86 Khoản Chi danh mục có chữ "rút" + "tiết kiệm" (VD "Rút từ tiết kiệm") = tiêu thẳng bằng tiền tiết kiệm: trừ sổ tiết kiệm (r.pk, không có = sổ chung),
+ *  KHÔNG trừ Tiền chi tiêu; thống kê vẫn là khoản Chi. Khoản ghi trước 15/12/2026 giữ cách cũ (#79: trừ Tiền chi tiêu) vì lúc đó chủ app đã rút riêng bằng Chuyển quỹ. */
+const DRAW_FROM = '2026-12-14T17:00:00.000Z';
+export const isDrawCat = c => { const s = noDia(c); return s.includes('tiet kiem') && !isSaveCat(c); };
+export const isDraw = r => !!r && r.type !== 'thu' && !sameMix(r) && isDrawCat(r.cat) && ISO_AT.test(String(r.at || '')) && String(r.at) >= DRAW_FROM;
 const DAY = 864e5;
 const midnightOf = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const sortRates = rates => (Array.isArray(rates) ? rates : []).filter(x => x && isFinite(Date.parse(x.at))).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -397,6 +403,10 @@ function fundCore(f, rows, nowMs) {
       continue;
     }
     const v = Number(r.amount) || 0, sv = isSaveCat(r.cat) && !sameMix(r); n++;
+    if (isDraw(r)) {   // #86 chi từ tiết kiệm: trừ sổ đã chọn (cả sổ kỳ hạn = rút bớt gốc); sổ chưa mở / đã đóng lúc đó → sổ chung
+      let p = ps.find(x => x.id === pk(r)); if (p.id && (!(at > String(p.since || '')) || (p.closed && at > p.closed))) p = ps[0];
+      evOf.get(p.id).push({ t: paidAt(r, Date.parse(p.since)), d: -v }); continue;
+    }
     if (r.type === 'thu') { if (!sv) { spend += v; continue; } }   // #77 Thu "Tiết kiệm": tiền vào thẳng sổ đã chọn, không qua Tiền chi tiêu
     else spend -= v;
     if (sv) {   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
@@ -459,6 +469,7 @@ export function balanceAfter(f, now, rows, t) {
   for (const r of rows || []) {
     if (!r || seen.has(r.id) || !afterTx(r, t)) continue; seen.add(r.id);
     const v = Number(r.amount) || 0; later++;
+    if (isDraw(r)) { save += v; continue; }   // #86
     const sv = isSaveCat(r.cat) && !(Array.isArray(r.mix) && r.mix.length > 1);
     if (r.type === 'thu') { if (sv) save -= v; else spend -= v; }   // #77 Thu "Tiết kiệm" vào thẳng sổ
     else { spend += v; if (sv) save -= v; }
@@ -494,7 +505,7 @@ export function runningBalances(f, now, rows) {
       out[it.r.id] = { spend: r2(spend), save: r2(save) };
       const v = Number(it.r.amount) || 0;
       const sv = isSaveCat(it.r.cat) && !sameMix(it.r);
-      if (it.r.type === 'thu') { if (sv) save -= v; else spend -= v; } else { spend += v; if (sv) save -= v; }   // #77 Thu "Tiết kiệm" vào thẳng sổ
+      if (isDraw(it.r)) save += v; else if (it.r.type === 'thu') { if (sv) save -= v; else spend -= v; } else { spend += v; if (sv) save -= v; }   // #77 Thu "Tiết kiệm" vào thẳng sổ
     } else {
       const v = moveAmt(it.m, now);
       if (it.m.from === 'interest' || it.m.adj) save -= v; else if (it.m.from === 'save') { save += it.m.close && it.m.sv != null ? Number(it.m.sv) || 0 : v; spend -= v; } else { spend += v; save -= v; }
