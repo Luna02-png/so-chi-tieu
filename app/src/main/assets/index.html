@@ -864,7 +864,7 @@ function watchFunds(){const f=BOOK&&BOOK.funds,since=f&&f.since||'';
   if(since===FD.since&&(FD.unsub||!since))return;
   stopFunds();FD.since=since;if(!since)return;const id=BOOK.id;
   const a0=(BOOK.funds.anchors||[]).map(a=>a.since).filter(Boolean).sort()[0]||since,d0=new Date(a0<since?a0:since);d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-7);   // #84 lấy khoản từ mốc số dư đầu tiên để tính lại lãi các đoạn trước   // #76, #80 lấy cả khoản 7 ngày trước ngày chốt (tiền nạp cuối tuần / trước lễ chưa có lãi); fundBalances vẫn chỉ cộng trừ khoản sau lúc chốt
-  FD.unsub=DB.watchSince(id,d0.toISOString(),rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds()},()=>{});}
+  FD.unsub=DB.watchSince(id,d0.toISOString(),rows=>{if(!BOOK||BOOK.id!==id||FD.since!==since)return;FD.rows=rows;drawFunds();if(Object.keys(RB.bal).length)try{drawList()}catch(e){}},()=>{});}   // #86 số dư đổi → vẽ lại số nhỏ "còn … / TK …" ở Sổ ghi (kể cả khi mất mạng)
 const FNm={f:null,rows:null,min:0,v:null};   // tính lãi theo từng khoản có thể nhiều vòng → nhớ kết quả trong 1 phút nếu số liệu không đổi
 function fundNow(){const f=BOOK&&BOOK.funds;if(!f||!f.since)return null;const min=Math.floor(Date.now()/6e4);
   if(FNm.f===f&&FNm.rows===FD.rows&&FNm.min===min)return FNm.v;

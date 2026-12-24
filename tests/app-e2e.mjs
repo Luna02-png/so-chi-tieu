@@ -997,7 +997,12 @@ try {
       ok(Math.abs(num(await text(A, '#fdSaveG')) - (sv0 - 12345)) < 1 && (await text(A, '#fdSpendG')) === sp0, '#86 lưu Chi "Rút từ tiết kiệm" 12.345 → Tiết kiệm giảm 12.345, Tiền chi tiêu không đổi: ' + (await text(A, '#fdSaveG')) + ' / ' + (await text(A, '#fdSpendG')));
       await A.showFor('#list'); const r86 = A.locator('#list .tx', { hasText: 'chi tu tk 86' }).first(); await r86.locator('.rb.sv').waitFor({ timeout: 10000 }).catch(() => {});
       ok(/trừ sổ Tiết kiệm chung/.test(await r86.textContent()) && /TK /.test(await r86.textContent()) && await r86.locator('.a.sv').count() === 0, '#86 Sổ ghi: "trừ sổ Tiết kiệm chung", có "TK …", số tiền vẫn màu đỏ như khoản chi: ' + (await r86.textContent()).slice(0, 120));
-      const id = await r86.getAttribute("data-id"); await A.evaluate(i => window.DB.delTx(BOOK.id, i).catch(() => {}), id);
+      { // số nhỏ "TK …" của khoản vừa ghi phải bằng Tiết kiệm mới (không giữ số cũ trước khi trừ)
+        await A.waitForFunction(v => { const e = [...document.querySelectorAll('#list .tx')].find(x => /chi tu tk 86/.test(x.textContent)), t = e && e.querySelector('.rb.sv'); return t && Math.abs(Number(t.dataset.amt) - v) < 1; }, sv0 - 12345, { timeout: 6000 }).catch(() => {});
+        const tk = await r86.locator('.rb.sv').textContent(); ok(Math.abs(num(tk) - (sv0 - 12345)) < 1, '#86 số nhỏ dưới khoản = Tiết kiệm sau khi trừ: ' + tk); }
+      const fsv = p => `http://${EMU.firestore}/v1/projects/so-chi-tieu-eb0c0/databases/(default)/documents/${p}`, own = { headers: { Authorization: 'Bearer owner' } };
+      const id = await r86.getAttribute('data-id'), b86 = (await (await fetch(fsv('users/' + await A.evaluate(() => window.DB.authUid())), own)).json()).fields.activeBookId.stringValue;
+      await fetch(fsv(`books/${b86}/tx/${id}`), { method: 'DELETE', ...own });
       await A.waitForFunction(i => !document.querySelector('#list .tx[data-id="' + i + '"]'), id, { timeout: 10000 }).catch(() => {});
       await A.waitForTimeout(500); ok(Math.abs(num(await text(A, '#fdSaveG')) - sv0) < 1, '#86 xoá khoản đó → Tiết kiệm trở lại như cũ'); }
     await A.showFor('#fundG'); await A.screenshot({ path: SHOTS + '/14-so-du.png' });

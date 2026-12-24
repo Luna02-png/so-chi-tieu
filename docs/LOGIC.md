@@ -190,7 +190,7 @@ Ghi theo thứ tự. Lời yêu cầu được rút gọn sát ý chủ app. C�
 | Android | `app/src/main/java/vn/sochitieu/*.java` | WebView, đăng nhập Google, quyền Drive, chia sẻ file, thông báo + bảng ghi nhanh màn hình khoá (`QuickAddActivity`, `QuickAdd`); tự ghi từ tin ngân hàng: `BankSms` (hiểu tin, thuần Java), `CatGuess` (đoán danh mục, thuần Java), `SmsAuto` (đọc thông báo, ghi lên sổ, quét tin cũ), `NotiListener` |
 | Luật bảo mật | `firestore.rules` | Ai đọc/ghi được gì (đã xuất bản lên Firebase thật) |
 | Máy chủ Sheet cũ | `apps-script/Code.gs` | Apps Script cho file QUAN_LY_CHI_TIEU (chỉ dùng ở mục Nâng cao) |
-| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (281), `ParseTest` + `MoneyTest` + `BankSmsTest` (6) + `CatGuessTest` (2) + `PickTimeTest` (3) (unit), `smoke.sh` (Android ảo) |
+| Test | `tests/` | `test.js` (Code.gs, 55 bài), `rules.test.mjs` (45), `app-e2e.mjs` (282), `ParseTest` + `MoneyTest` + `BankSmsTest` (6) + `CatGuessTest` (2) + `PickTimeTest` (3) (unit), `smoke.sh` (Android ảo) |
 
 WebView tải giao diện qua `https://appassets.androidplatform.net/assets/index.html` (WebViewAssetLoader) để Firebase (đăng nhập, lưu ngoại tuyến IndexedDB) chạy đúng.
 
