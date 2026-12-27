@@ -1,0 +1,5 @@
+12-27 08:37:15.700  8081  8081 I SoChiTieuOta: start bundled=1 active=false current=1
+12-27 08:37:19.244  8081  8207 I SoChiTieuOta: manifest web=121 current=1
+12-27 08:37:19.524  8081  8207 I SoChiTieuOta: downloaded web=121
+12-27 08:37:19.534  8081  8081 I SoChiTieuOta: start bundled=1 active=true current=121
+12-27 08:37:22.205  8081  8228 I SoChiTieuOta: manifest web=121 current=121

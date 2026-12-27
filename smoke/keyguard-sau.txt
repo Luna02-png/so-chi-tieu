@@ -1,0 +1,4 @@
+    isKeyguardShowing=true
+  KeyguardController:
+    mKeyguardShowing=true
+   KeyguardShowing=true AodShowing=false KeyguardGoingAway=false DismissalRequested=false  Occluded=true DismissingKeyguardActivity=null TurnScreenOnActivity=null at display=0

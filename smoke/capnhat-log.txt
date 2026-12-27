@@ -1,0 +1,2 @@
+12-27 08:36:54.262  7836  7836 I SoChiTieuLock: boot/cap nhat app: android.intent.action.MY_PACKAGE_REPLACED
+12-27 08:36:54.266  7836  7836 I SoChiTieuLock: ghim lai thong bao

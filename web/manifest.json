@@ -1,0 +1,16 @@
+{
+ "web": {
+  "version": 122,
+  "minNative": 22,
+  "files": {
+   "index.html": "cce4e92cafbe5d30077543abfd7042b51270333595aa83a422a97917ff533fad",
+   "fb.js": "bb43e2c1b55a635059a69df892a44e949745846ae9c44ad035d286a1b27e996e"
+  }
+ },
+ "apk": {
+  "versionCode": 35,
+  "versionName": "2.10.0",
+  "notes": "Bảng ghi nhanh trên màn hình khoá: chọn ngày và giờ cho khoản ghi (không chọn = hôm nay, lúc bấm Lưu); ô \"Vào sổ\" hiện cả khi ghi Khoản thu \"Tiết kiệm\" và khi mới có 1 sổ",
+  "sha256": "284cd93cdf2ba37d331ef26009a30b8a1dbe82c3eff1f40bfa0c4917748c0c61"
+ }
+}
