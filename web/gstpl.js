@@ -413,6 +413,10 @@ export function mergeSheet(app, sheet, base, { now = Date.now(), recentMs = 1200
       if (!changed) continue;   // app vừa sửa, file còn bản cũ → giữ app
       const n = { ...a, date: x.date, type: x.type, cat: x.cat || a.cat, note: x.note, amount: x.amount, method: x.method, who: x.who };
       if (n.cat !== a.cat) delete n.mix;
+      if (a.tset && n.date !== a.date) {   // #88 khoản đã chọn Giờ mà sửa ngày trong file → giữ giờ đó, chuyển sang ngày mới (như sửa trong app)
+        const o = new Date(a.at), m = String(n.date).split('-').map(Number), t = new Date(m[0], m[1] - 1, m[2], o.getHours(), o.getMinutes());
+        if (!isNaN(t) && !isNaN(o)) n.at = t.toISOString();
+      }
       upd.push(n);
     } else if (!x.id || seen.has(x.id)) {
       if (valid) add.push(fresh()); else bad.push(x.line);
