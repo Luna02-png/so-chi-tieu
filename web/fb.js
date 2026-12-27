@@ -260,7 +260,7 @@ export async function importTx(bookId, rows, onProgress) {
  *   hist: [{from:'save'|'spend'|'interest', amount, at}] (chuyển quỹ + lãi trước lần chốt gần nhất, chỉ để tính lùi #56), by }
  * Lãi tiết kiệm (#57, #61, #80): xem dailyCalc — lãi ngày d = (số trong sổ − tiền nạp chưa tới ngày có lãi) × r/100/365, trả 3 giờ sáng d+1; nạp T6–CN có lãi từ thứ 2.
  *   Lãi suất đầu tiên tính từ lúc chốt; đổi lãi suất → áp dụng từ ngày đổi. r = 0 → thôi tính lãi.
- * Số dư = số chốt + các khoản GHI SAU lúc chốt (theo `at` = lúc tạo khoản, sửa không đổi):
+ * Số dư = số chốt + các khoản SAU lúc chốt (theo `at` = lúc tạo khoản / Giờ đã chọn; ngày của khoản khác ngày ghi → theo ngày của khoản, xem effAt #87):
  *   Thu → cộng Tiền chi tiêu · Chi → trừ Tiền chi tiêu · Chi danh mục "Tiết kiệm" → trừ Tiền chi tiêu, cộng Tiết kiệm
  *   Chi danh mục "Rút … tiết kiệm" → trừ thẳng sổ tiết kiệm, Tiền chi tiêu giữ nguyên (#86)
  *   Chuyển quỹ (moves) → chuyển giữa 2 quỹ, không tính thu/chi. "Chỉnh số dư" = chốt lại (since mới, moves rỗng). */
@@ -365,8 +365,31 @@ function termCalc(p, nowMs, wds = []) {
     accrued: Math.round(Math.max(0, P) * r / 100 * ran / 365), atMaturity: Math.round(Math.max(0, P) * r / 100 * Math.round((next - t) / DAY) / 365), renewed: k };
 }
 /** #82 Lúc tiền thật sự vào sổ: khoản ghi bù cho ngày trước (ngày của khoản < ngày ghi) → lấy trưa ngày đó, không sớm hơn lúc chốt / mở sổ (`min`). */
-const paidAt = (r, min = 0) => { const t = Date.parse(r.at), m = String(r.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m && r.date < ymdLocal(t) ? Math.max(min, new Date(+m[1], +m[2] - 1, +m[3], 12).getTime()) : t; };
+const noonOf = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getTime() : NaN; };
+/* #87 ngày của khoản SAU ngày ghi (sửa ngày tới sau) → cũng theo ngày của khoản; ngày chưa tới (`max` = lúc đang tính) → giữ lúc ghi. */
+const paidAt = (r, min = 0, max = Infinity) => { const t = Date.parse(r.at), n = noonOf(r.date), dt = ymdLocal(t);
+  if (!isFinite(n) || r.date === dt) return t;
+  return r.date < dt ? Math.max(min, n) : midnightOf(n) <= max ? Math.max(min, Math.min(n, max)) : t; };
+/** #87 Lúc dùng để xếp khoản vào đúng giai đoạn giữa 2 lần chốt số dư (sinces = mọi lúc chốt, cũ → mới). Khoản có ngày trùng ngày ghi (gồm khoản chọn Giờ) → chính `at`.
+ *  Ghi bù / sửa ngày mà để trống Giờ → theo NGÀY của khoản: ngày trước ngày chốt → nằm trước lần chốt (số chốt là tiền thật, đã gồm khoản đó → không cộng trừ lại,
+ *  lãi các ngày cũ tính lại). Đúng ngày chốt mà ghi sau lúc chốt → coi như sau lúc chốt (như trước; muốn khác thì chọn Giờ). */
+export function effAt(r, sinces, nowMs = Date.now()) {
+  const at = String(r && r.at || ''), n = noonOf(r && r.date);
+  if (!ISO_AT.test(at) || !isFinite(n)) return at;
+  const d = r.date, day = s => ymdLocal(Date.parse(s)), da = day(at);
+  if (d < da) {
+    const L = sinces.filter(s => s < at), k = L.filter(s => day(s) <= d).pop();
+    if (!L.length || k === L[L.length - 1]) return at;
+    return new Date(k ? Math.max(n, Date.parse(k) + 1) : n).toISOString();
+  }
+  if (d > da && midnightOf(n) <= nowMs) {   // sửa ngày tới sau lần chốt → tính vào sau lần chốt
+    if (!sinces.some(s => s >= at && day(s) < d)) return at;
+    const nx = sinces.find(s => s >= at && day(s) >= d);
+    return new Date(nx ? Math.min(n, Date.parse(nx) - 1) : n).toISOString();
+  }
+  return at;
+}
+export const sincesOf = f => f && f.since ? [...anchorsOf(f).map(a => String(a.since)), String(f.since)].sort() : [];
 /** #84 Mốc số dư thật: mỗi lần "Chỉnh số dư" lưu số cũ vào f.anchors. Lãi từng đoạn giữa 2 mốc được TÍNH LẠI mỗi lần mở app
  *  từ số thật ở mốc đầu đoạn + mọi khoản / chuyển quỹ trong đoạn (kể cả ghi bù sau này) → lịch sử lãi không bị đóng băng sai.
  *  Mốc sau luôn là tiền thật nên số dư hiện tại không bị ảnh hưởng bởi sai sót ở đoạn trước. */
@@ -374,13 +397,17 @@ const paidAt = (r, min = 0) => { const t = Date.parse(r.at), m = String(r.date |
 const PAY_H = 0.75 * 36e5;
 const anchorsOf = f => (Array.isArray(f && f.anchors) ? f.anchors : []).filter(a => a && ISO_AT.test(String(a.since || ''))).slice().sort((a, b) => String(a.since).localeCompare(String(b.since)));
 export function fundBalances(f, rows, nowMs = Date.now()) {
-  const b = fundCore(f, rows, nowMs), as = anchorsOf(f);
+  if (!f || !f.since) return null;
+  const as = anchorsOf(f), ss = sincesOf(f);
+  rows = (rows || []).map(r => { const e = effAt(r, ss, nowMs); return e === String(r.at || '') ? r : { ...r, _e: e }; });   // #87
+  const b = fundCore(f, rows, nowMs);
   if (!b || !as.length) return b;
-  const hm = (f.hist || []).filter(m => m.from !== 'interest'), past = [];
+  // #87 chuyển quỹ ghi bù cho lúc trước lần chốt gần nhất còn nằm trong f.moves → cũng tính vào lãi giai đoạn cũ
+  const hm = [...(f.hist || []).filter(m => m.from !== 'interest'), ...(f.moves || []).filter(m => !m.adj && !m.open && !m.close && m.mg == null && !(String(m.at || '') > f.since))], past = [];
   as.forEach((a, i) => {
     const end = i + 1 < as.length ? as[i + 1].since : f.since, endMs = Date.parse(end);
     const seg = { ...a, moves: hm.filter(m => String(m.at || '') > a.since && String(m.at || '') <= end).map(m => m.adj ? { ...m, adj: true } : m), hist: hm.filter(m => String(m.at || '') <= a.since) };
-    try { const s = fundCore(seg, (rows || []).filter(r => !(String(r.at || '') > end)), endMs); if (s) past.push(...s.ev.filter(e => Date.parse(e.at) <= endMs)); } catch (e) {}
+    try { const s = fundCore(seg, rows.filter(r => !(String(r._e || r.at || '') > end)), endMs); if (s) past.push(...s.ev.filter(e => Date.parse(e.at) <= endMs)); } catch (e) {}
   });
   return { ...b, pastEv: past, anchor0: as[0].since };
 }
@@ -398,21 +425,21 @@ function fundCore(f, rows, nowMs) {
   for (const r of rows || []) {
     const at = String(r.at || '');   // chỉ tính khoản có lúc tạo dạng ISO (khoản nhập từ Sheet cũ có `at` = mã dòng → bỏ qua)
     if (!ISO_AT.test(at)) continue;
-    if (!(at > f.since)) {   // #76, #80 tiền bỏ vào trước lúc chốt (gồm mấy ngày trước đó, VD cuối tuần): không cộng thêm (số chốt đã gồm) nhưng có thể chưa tới ngày có lãi
-      if (isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.get(p.id).push({ t: paidAt(r), d: Number(r.amount) || 0 }); }
+    if (!((r._e || at) > f.since)) {   // #76, #80 tiền bỏ vào trước lúc chốt (gồm mấy ngày trước đó, VD cuối tuần): không cộng thêm (số chốt đã gồm) nhưng có thể chưa tới ngày có lãi
+      if (isSaveCat(r.cat) && !sameMix(r)) { const p = ps.find(x => x.id === pk(r)); if (p && p.kind !== 'term' && p.since === f.since) pre.get(p.id).push({ t: paidAt(r, 0, Date.parse(f.since)), d: Number(r.amount) || 0 }); }
       continue;
     }
     const v = Number(r.amount) || 0, sv = isSaveCat(r.cat) && !sameMix(r); n++;
     if (isDraw(r)) {   // #86 chi từ tiết kiệm: trừ sổ đã chọn (cả sổ kỳ hạn = rút bớt gốc); sổ chưa mở / đã đóng lúc đó → sổ chung
       let p = ps.find(x => x.id === pk(r)); if (p.id && (!(at > String(p.since || '')) || (p.closed && at > p.closed))) p = ps[0];
-      evOf.get(p.id).push({ t: paidAt(r, Date.parse(p.since)), d: -v }); continue;
+      evOf.get(p.id).push({ t: paidAt(r, Date.parse(p.since), nowMs), d: -v }); continue;
     }
     if (r.type === 'thu') { if (!sv) { spend += v; continue; } }   // #77 Thu "Tiết kiệm": tiền vào thẳng sổ đã chọn, không qua Tiền chi tiêu
     else spend -= v;
     if (sv) {   // ghi chung (không biết phần tiết kiệm bao nhiêu) → chỉ trừ Tiền chi tiêu
       const p = ps.find(x => x.id === pk(r));
-      if (p.kind === 'term' || (p.id && !(at > String(p.since || '')))) evOf.get('').push({ t: paidAt(r, Date.parse(f.since)), d: v });   // sổ kỳ hạn không nhận thêm → vào sổ chung
-      else evOf.get(p.id).push({ t: paidAt(r, Date.parse(p.since)), d: v });
+      if (p.kind === 'term' || (p.id && !(at > String(p.since || '')))) evOf.get('').push({ t: paidAt(r, Date.parse(f.since), nowMs), d: v });   // sổ kỳ hạn không nhận thêm → vào sổ chung
+      else evOf.get(p.id).push({ t: paidAt(r, Date.parse(p.since), nowMs), d: v });
     }
   }
   for (const m of f.hist || []) if (m.from === 'spend' && !m.adj) {   // #80 chuyển quỹ vào sổ trước lúc chốt
